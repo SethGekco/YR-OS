@@ -19,6 +19,8 @@
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "types/weapontypeclass.h"
@@ -317,6 +319,65 @@ void TestRing(Scene & s)
 	At(6, 6).OccupationFlags = 0;
 }
 
+// LIBRARY Delta4 (Phobos 0.4): a carrier (a Spawner= weapon) close
+// enough but standing at a bridge head, where GetFireError answers CANT.
+// gamemd stays: null, nothing set. From Delta 4 it looks for a spot all
+// the same and takes none at a bridge head.
+void TestCarrierUnderBridge(Scene & s)
+{
+	Vehicle & carrier = s.vehicle;
+	s.weapon.Spawner = true;
+	At(5, 5).Flags |= 0x100u;
+	carrier.Reset();
+	carrier.Target = &s.victim;
+	carrier.CloseEnough = true;
+	Library::Clear();
+	Check("carrier at a bridge head: gamemd, stays", carrier.FootClass::ApproachTarget(false) == nullptr
+		&& carrier.DestinationsSet == 0 && carrier.TargetsSet == 0);
+	Library::Select(Library::Id::Delta4);
+	carrier.Reset();
+	carrier.Target = &s.victim;
+	carrier.CloseEnough = true;
+	Check("carrier at a bridge head: Delta4, the first ring spot (6, 6)",
+		carrier.FootClass::ApproachTarget(false) == &At(6, 6) && carrier.LastDestinationSet == &At(6, 6));
+	// (6, 6) a bridge head too: not that one, nor one beside a bridge head.
+	At(6, 6).Flags |= 0x100u;
+	carrier.Reset();
+	carrier.Target = &s.victim;
+	carrier.CloseEnough = true;
+	AbstractClass * const spot = carrier.FootClass::ApproachTarget(true);
+	bool atHead = false;
+	for (int y = 0; y < World::Side && spot != nullptr; ++y) {
+		for (int x = 0; x < World::Side; ++x) {
+			if (spot == &At(x, y)) {
+				atHead = Library::Delta4::Bridge_Spot(Centre(x, y));
+			}
+		}
+	}
+	Check("carrier, (6, 6) a bridge head too: Delta4, a spot away from both", spot != nullptr && spot != &At(6, 6)
+		&& !atHead);
+	// Not a carrier: as gamemd.
+	s.weapon.Spawner = false;
+	carrier.Reset();
+	carrier.Target = &s.victim;
+	carrier.CloseEnough = true;
+	Check("not a carrier at a bridge head: Delta4, stays", carrier.FootClass::ApproachTarget(false) == nullptr
+		&& carrier.DestinationsSet == 0);
+	// In the air: it may launch there (GetFireError), so it stays.
+	s.weapon.Spawner = true;
+	carrier.Reset();
+	carrier.Target = &s.victim;
+	carrier.CloseEnough = true;
+	carrier.InAir = true;
+	Check("carrier in the air at a bridge head: Delta4, stays", carrier.FootClass::ApproachTarget(false) == nullptr
+		&& carrier.DestinationsSet == 0);
+	Library::Clear();
+	s.weapon.Spawner = false;
+	At(5, 5).Flags &= ~0x100u;
+	At(6, 6).Flags &= ~0x100u;
+	carrier.Reset();
+}
+
 void TestFallback(Scene & s)
 {
 	Vehicle & foot = s.vehicle;
@@ -439,6 +500,7 @@ int main()
 		TestGivingUp(scene);
 		TestQueueAndDestination(scene);
 		TestRing(scene);
+		TestCarrierUnderBridge(scene);
 		TestFallback(scene);
 		TestUnit(scene);
 		scene.victim.InLimbo = true;

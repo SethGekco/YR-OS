@@ -227,7 +227,10 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 			return nullptr;
 		}
 	}
-	if (closeEnough && IsInPlayfield && !offGround) { // +0x3D5
+	// LIBRARY Delta4 (Phobos 0.4): a carrier whose spawns may not leave
+	// from under a bridge moves out, to a spot away from bridge heads.
+	bool const offBridge = Library::Points && Library::Delta4::Spawner_Under_Bridge(this, weaponIndex);
+	if (closeEnough && IsInPlayfield && !offGround && !offBridge) { // +0x3D5
 		return nullptr;
 	}
 
@@ -399,6 +402,9 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 						: MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->IsGroundBuildable())) {
 					continue;
 				}
+				if (offBridge && Library::Delta4::Bridge_Spot(spot)) {
+					continue;
+				}
 				spot.Z = MapClass::Instance.GetZPos(spot);
 				if (BridgeHeadAt(MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y}))) {
 					spot.Z += Unsorted::BridgeHeight;
@@ -434,6 +440,9 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 						cell.X = static_cast<short>(cell.X + offset.X);
 						cell.Y = static_cast<short>(cell.Y + offset.Y);
 						spot = CoordStruct{MiddleOf(cell.X), MiddleOf(cell.Y), 0};
+						if (offBridge && Library::Delta4::Bridge_Spot(spot)) {
+							continue;
+						}
 						at = Target->GetCoords(&scratch);
 						gap = PlaneDistance(spot.X - at->X, spot.Y - at->Y);
 						if ((!InRange(&spot, Target, GetWeapon(weaponIndex)->WeaponType)

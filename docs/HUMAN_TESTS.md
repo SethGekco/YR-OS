@@ -116,6 +116,12 @@ Delta 4 series):
   aircraft carrier (or a vehicle with Spawns=) on an elevated bridge and
   let it attack: its aircraft should come back and dock. Only the
   landing checks and the flight level are tested, not a flight.
+- **Carriers near bridges.** Put a carrier (a vehicle or ship with a
+  Spawner= weapon) under or right beside an elevated bridge with an
+  enemy in range: it should move out from the bridge and launch. A
+  flying carrier (a jumpjet with Spawner=) over a bridge should launch
+  where it is. The fire check and the spot search are tested, not a
+  real attack.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -160,7 +166,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 15 Delta 4 rows still being built, and Delta 5
+Not on that list: the 13 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

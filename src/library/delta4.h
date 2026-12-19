@@ -1112,6 +1112,26 @@ ObjectClass * Deck_Occupant(CellClass const * cell, ObjectClass * ground);
 // held 416 over the deck and never came within 20 leptons of the
 // carrier. Before: 0.
 int Deck_Under(CoordStruct const & destination);
+// Launches_In_Air (TechnoClass::GetFireError, a Spawner= weapon; 0.4's fix
+// for carriers in the air near bridges): from Delta 4 true for a techno in
+// the air (ObjectClass::IsInAir), whose spawns are not kept in by a deck.
+// gamemd answers CANT for any carrier not on a bridge whose cell, or the
+// next one along a bridge, is a bridge head (TechnoClass::IsAtBridgeHead),
+// a flying one too. Else false.
+bool Launches_In_Air(TechnoClass const * techno);
+// Spawner_Under_Bridge (FootClass::ApproachTarget; 0.4's fix for carriers
+// under bridges): from Delta 4 true for a foot on the ground whose weapon
+// `weaponIndex` is a Spawner= one and which stands at a bridge head
+// (IsAtBridgeHead, so GetFireError answers CANT): it looks for a spot in
+// range even when close enough, and takes none that is at a bridge head
+// (Bridge_Spot). gamemd's close enough foot stays, its spawns held in for
+// good. Else false.
+bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex);
+// Bridge_Spot: whether a techno off the deck standing at `spot` would be
+// at a bridge head as TechnoClass::IsAtBridgeHead judges it (its cell a
+// bridge head, or the one north or south along a BridgeDir bridge, or
+// west or east along another). Before Delta 4: false.
+bool Bridge_Spot(CoordStruct const & spot);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

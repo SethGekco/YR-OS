@@ -14,6 +14,7 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "library/library.h"
+#include "spawn/spawnmanagerclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -223,6 +224,27 @@ void TestTechno(Things & t)
 	t.Unit.Paralyzed = true;
 	Check("fire error: a paralyzed spawner", Base(t, &t.Target) == 6);
 	t.Unit.Paralyzed = false;
+	// LIBRARY Delta4 (Phobos 0.4): a carrier at a bridge head (its own
+	// cell one, not on the deck). gamemd: CANT, in the air too. From
+	// Delta 4 one in the air goes on to its spawns (none: REARM); on the
+	// ground still CANT.
+	{
+		SpawnManagerClass manager{};
+		t.Unit.SpawnManager = &manager;
+		worldPointer->At(5, 5).Flags |= 0x100u;
+		Library::Clear();
+		Check("fire error: a carrier at a bridge head: gamemd, CANT", Base(t, &t.Target) == 6);
+		t.Unit.Flying = true;
+		Check("fire error: a carrier in the air at a bridge head: gamemd, CANT", Base(t, &t.Target) == 6);
+		Library::Select(Library::Id::Delta4);
+		Check("fire error: a carrier in the air at a bridge head: Delta4, its spawns (REARM)",
+			Base(t, &t.Target) == 3);
+		t.Unit.Flying = false;
+		Check("fire error: a carrier on the ground at a bridge head: Delta4, CANT", Base(t, &t.Target) == 6);
+		Library::Clear();
+		worldPointer->At(5, 5).Flags &= ~0x100u;
+		t.Unit.SpawnManager = nullptr;
+	}
 	t.Weapon.Spawner = false;
 
 	// The other weapon's wave and the weapon's own.

@@ -237,6 +237,12 @@
 //   was the deck's height over the ground, counted again from the deck,
 //   416 leptons too high to dock (SpawnManagerClass::Update docks within
 //   20). So the carrier never took its aircraft back.
+// - A carrier (a Spawner= weapon) in the air launches near a bridge
+//   (TechnoClass::GetFireError; Launches_In_Air), and one under or beside
+//   a bridge head moves out to launch (FootClass::ApproachTarget;
+//   Spawner_Under_Bridge, Bridge_Spot). gamemd answers CANT for a carrier
+//   at a bridge head off the deck, flying ones too, and its approach
+//   leaves a carrier in range where it is: it never attacked.
 
 #include "library/delta4.h"
 
@@ -795,6 +801,46 @@ int Deck_Under(CoordStruct const & destination)
 		return 0;
 	}
 	return destination.Z >= MapClass::Instance.GetZPos(destination) + Unsorted::BridgeHeight ? Unsorted::BridgeHeight : 0;
+}
+
+bool Launches_In_Air(TechnoClass const * techno)
+{
+	return In_Series() && techno != nullptr && techno->IsInAir();
+}
+
+bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex)
+{
+	if (!In_Series() || foot == nullptr || weaponIndex < 0 || foot->IsInAir()) {
+		return false;
+	}
+	WeaponStruct const * const slot = foot->GetWeapon(weaponIndex);
+	if (slot == nullptr || slot->WeaponType == nullptr || !slot->WeaponType->Spawner) {
+		return false;
+	}
+	return foot->IsAtBridgeHead();
+}
+
+bool Bridge_Spot(CoordStruct const & spot)
+{
+	if (!In_Series()) {
+		return false;
+	}
+	unsigned const head = static_cast<unsigned>(CellFlag::BridgeHead);
+	unsigned const along = 0x800u; // BridgeDir
+	CellStruct const cell{static_cast<short>(spot.X / 256), static_cast<short>(spot.Y / 256)};
+	auto flags = [&](int dx, int dy) {
+		CellStruct const next{static_cast<short>(cell.X + dx), static_cast<short>(cell.Y + dy)};
+		return MapClass::Instance.GetCellAt(next)->Flags;
+	};
+	if ((flags(0, 0) & head) != 0) {
+		return true;
+	}
+	unsigned const south = flags(0, 1);
+	unsigned const north = flags(0, -1);
+	unsigned const east = flags(1, 0);
+	unsigned const west = flags(-1, 0);
+	return ((south & head) != 0 && (south & along) != 0) || ((north & head) != 0 && (north & along) != 0)
+		|| ((west & head) != 0 && (west & along) == 0) || ((east & head) != 0 && (east & along) == 0);
 }
 
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at)

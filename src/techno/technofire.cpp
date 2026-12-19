@@ -243,7 +243,8 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		return ILLEGAL;
 	}
 	if (weapon->Spawner) { // +0x131
-		if (IsAtBridgeHead()) { // 0x703B10
+		// LIBRARY Delta4 (Phobos 0.4): not in the air.
+		if (IsAtBridgeHead() && !(Library::Points && Library::Delta4::Launches_In_Air(this))) { // 0x703B10
 			return CANT;
 		}
 		if (IsParalyzed()) { // slot 224

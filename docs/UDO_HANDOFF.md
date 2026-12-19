@@ -561,3 +561,50 @@ game.
 Port: yes, if Udo's Revenge has the Delta 4 library: two arguments of
 one IsClearToMove call, the occupant looked up in two functions, one
 term in the flight level.
+
+### Add the Delta 4 fixes for carriers near elevated bridges (2026-12-19)
+
+Files: `src/techno/technofire.cpp` (`TechnoClass::GetFireError`),
+`src/foot/footapproach.cpp` (`FootClass::ApproachTarget`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Launches_In_Air`, `Spawner_Under_Bridge`,
+`Bridge_Spot`), `tests/w11u_fire_test.cpp`,
+`tests/w21a_approach_test.cpp`, `docs/LIBRARIES.md`,
+`docs/HUMAN_TESTS.md`.
+
+Two Phobos 0.4 rows: carriers under elevated bridges cannot find a
+place to attack from, and carriers in the air near bridges cannot
+attack.
+
+Cause: `GetFireError` (0x6FC0B0) answers CANT for a Spawner= weapon
+when `IsAtBridgeHead` (0x703B10) holds: the carrier is not OnBridge and
+its cell, or its neighbour along the bridge (north/south for a
+BridgeDir bridge, west/east otherwise), is a bridge head. A carrier
+flying over that cell counts too. On CANT `UnitClass::UpdateFiring`
+only resets the spawn manager's target. `ApproachTarget` (0x4D5690)
+returns null at once when the carrier is close enough, so a carrier in
+range under a bridge never moved and never launched.
+
+With Delta 4:
+- `GetFireError`: a carrier `IsInAir` skips the bridge head test.
+- `ApproachTarget`: a carrier on the ground at a bridge head with a
+  Spawner= weapon selected does not return at "close enough". It runs
+  the ring search, and both spot tests (the ring spot and the
+  neighbour walk) skip any spot `IsAtBridgeHead` would count
+  (`Bridge_Spot` is the same five-cell test). If no spot is left, the
+  function ends as usual: the target is dropped and the carrier goes to
+  a free cell nearby.
+
+What it changes in the game: nothing without Delta 4. With it, ground
+carriers move out from under bridges to launch, and flying carriers
+launch over them.
+
+Checked: native and win32 builds of `w11u_fire_test` (gamemd CANT on
+the ground and in the air; Delta 4 in the air reaches the spawn count,
+on the ground still CANT) and `w21a_approach_test` (gamemd stays;
+Delta 4 takes (6, 6), then a spot away from two bridge heads; not a
+carrier or in the air: stays), and `w7u_techno_test`, pass. Not checked
+in a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one condition in
+GetFireError, one flag and two `continue`s in ApproachTarget.
