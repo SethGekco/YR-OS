@@ -12,12 +12,18 @@
 // - Light_Flags (the spotlight's flags there): CLIsBlack=yes makes it the
 //   black flash of a hit on an Iron Curtained object (flag 1), whatever
 //   the CLDisable keys say.
+// - 0.4's bug, kept before Delta 6 (0.5's migration notes): gamemd makes a
+//   coloured light (a CLDisable flag set) whatever the detail level and
+//   frame rate; 0.4's detail level skipped it as well. Delta 6 leaves a
+//   coloured light alone unless CombatLightDetailLevel.CheckColored= (the
+//   warhead's, else [AudioVisual]'s, no) says yes.
 
 #include "library/delta4.h"
 
 #include "game/gameoptionsclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "runtime/randomizer.h"
 #include "types/warheadtypeclass.h"
@@ -34,10 +40,12 @@ struct LightKeys
 	int Level = -1;      // CombatLightDetailLevel= (-1: the rules')
 	double Chance = 1.0; // CombatLightChance=
 	bool Black = false;  // CLIsBlack=
+	int CheckColored = -1; // CombatLightDetailLevel.CheckColored= (Delta 6; -1: the rules')
 };
 
 std::unordered_map<WarheadTypeClass const *, LightKeys> lights;
 int lightLevel = 0; // [AudioVisual] CombatLightDetailLevel=
+bool checkColored = false; // [AudioVisual] CombatLightDetailLevel.CheckColored= (Delta 6)
 
 double Read_Chance(INIClass * ini, char const * section, char const * key, double current)
 {
@@ -70,6 +78,9 @@ void Read_Light_Rules(CCINIClass * ini)
 		return;
 	}
 	lightLevel = ini->ReadInteger("AudioVisual", "CombatLightDetailLevel", lightLevel);
+	if (Delta6::In_Series()) {
+		checkColored = ini->ReadBool("AudioVisual", "CombatLightDetailLevel.CheckColored", checkColored);
+	}
 }
 
 void Read_Light_Keys(WarheadTypeClass const * warhead, INIClass * ini)
@@ -79,23 +90,30 @@ void Read_Light_Keys(WarheadTypeClass const * warhead, INIClass * ini)
 	}
 	char const * const section = warhead->ID;
 	if (!ini->Exists(section, "CombatLightDetailLevel") && !ini->Exists(section, "CombatLightChance")
-		&& !ini->Exists(section, "CLIsBlack")) {
+		&& !ini->Exists(section, "CLIsBlack") && !Delta6::Given(ini, section, "CombatLightDetailLevel.CheckColored")) {
 		return;
 	}
 	LightKeys & keys = lights[warhead];
+	if (Delta6::Given(ini, section, "CombatLightDetailLevel.CheckColored")) {
+		keys.CheckColored = ini->ReadBool(section, "CombatLightDetailLevel.CheckColored", keys.CheckColored == 1) ? 1 : 0;
+	}
 	keys.Level = ini->ReadInteger(section, "CombatLightDetailLevel", keys.Level);
 	keys.Chance = Read_Chance(ini, section, "CombatLightChance", keys.Chance);
 	keys.Black = ini->ReadBool(section, "CLIsBlack", keys.Black);
 }
 
-bool Light_Skipped(WarheadTypeClass const * warhead)
+bool Light_Skipped(WarheadTypeClass const * warhead, unsigned flags)
 {
 	if (!In_Series()) {
 		return false;
 	}
 	LightKeys const * const keys = Keys_Of(warhead);
 	int const level = keys != nullptr && keys->Level >= 0 ? keys->Level : lightLevel;
-	if (GameOptionsClass::Instance.DetailLevel < level) {
+	bool checked = true;
+	if (Delta6::In_Series() && (flags & 0xFu) != 0) {
+		checked = keys != nullptr && keys->CheckColored >= 0 ? keys->CheckColored == 1 : checkColored;
+	}
+	if (checked && GameOptionsClass::Instance.DetailLevel < level) {
 		return true;
 	}
 	if (keys == nullptr || keys->Chance >= 1.0) {
@@ -122,6 +140,7 @@ void Reset_Lights()
 {
 	lights.clear();
 	lightLevel = 0;
+	checkColored = false;
 }
 
 } // namespace Delta4

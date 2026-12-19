@@ -188,7 +188,10 @@ Delta 4 series):
   - an aircraft without `LandingDir` landing in the field should face as
     in the original game (Delta 4 and 5: nearly north, 0.4's bug), and
     one on an airfield with `AircraftDockingDir.DefaultToPoseDir=no`
-    should face as the airfield does.
+    should face as the airfield does;
+  - with a low detail level, coloured combat lights (a `CLDisable` key
+    set) should still show, unless `CombatLightDetailLevel.CheckColored=yes`
+    (Delta 4 and 5: hidden, 0.4's bug).
   Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
@@ -234,7 +237,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the Delta 6 rows not built yet (475 of 513), and Delta 7
+Not on that list: the Delta 6 rows not built yet (473 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

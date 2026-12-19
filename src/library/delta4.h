@@ -1615,7 +1615,10 @@ void Reset_Sparkles();
 // spotlight's flags).
 void Read_Light_Rules(CCINIClass * ini);
 void Read_Light_Keys(WarheadTypeClass const * warhead, INIClass * ini);
-bool Light_Skipped(WarheadTypeClass const * warhead);
+// `flags`: the spotlight's disable flags; a coloured light (any of the
+// low four) is checked against the detail level only before Delta 6 (0.4's
+// bug) or with CombatLightDetailLevel.CheckColored=yes (0.5).
+bool Light_Skipped(WarheadTypeClass const * warhead, unsigned flags);
 unsigned Light_Flags(WarheadTypeClass const * warhead, unsigned flags);
 void Reset_Lights();
 // Scorch= and Flamer= fires (delta4fires.cpp): artmd.ini

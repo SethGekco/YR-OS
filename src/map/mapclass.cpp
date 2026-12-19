@@ -1886,7 +1886,8 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 	if constexpr (Library::Points) {
 		// LIBRARY Delta4 CombatLightDetailLevel=, CombatLightChance= (Phobos
 		// 0.4).
-		if (Library::Delta4::Light_Skipped(warhead)) {
+		// LIBRARY Delta6 CombatLightDetailLevel.CheckColored= (Phobos 0.5).
+		if (Library::Delta4::Light_Skipped(warhead, disableFlags)) {
 			return;
 		}
 	}

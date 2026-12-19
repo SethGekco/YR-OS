@@ -1151,3 +1151,30 @@ building's facing again, as gamemd does.
 
 **Port:** yes, with the Phobos libraries. Port the Delta 4/5 change even
 without Delta 6.
+
+### Delta 6: coloured combat lights and CombatLightDetailLevel.CheckColored (2026-12-19)
+
+**Files:**
+- `src/library/delta4lights.cpp`, `src/library/delta4.h`: `Light_Skipped` now
+  takes the spotlight flags.
+- `src/map/mapclass.cpp`: `FlashbangWarheadAt` passes `disableFlags`.
+- `tests/w8m_first_test.cpp`.
+- Docs: `docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`,
+  `docs/HUMAN_CHECKS_ROWS.md`.
+
+**Cause.** gamemd always makes a coloured combat light (a light with a
+CLDisable flag set), whatever the detail level or frame rate. Phobos 0.4's
+`CombatLightDetailLevel` skipped coloured lights as well, and the 0.5
+migration notes call that a bug. 0.5 restores gamemd's rule and adds
+`CombatLightDetailLevel.CheckColored` to bring back 0.4's behaviour. The
+key is read per warhead, else from `[AudioVisual]`, and defaults to no.
+
+**What it changes in the game:**
+- **Delta 4 and 5:** unchanged. These series keep 0.4's bug.
+- **Delta 6:** coloured lights are made below the detail level unless
+  `CheckColored=yes`.
+
+**Checked:** `w8m_first_test` passes on native and win32 builds. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6.

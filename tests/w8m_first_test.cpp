@@ -631,6 +631,47 @@ void TestFlashbang()
 		Check("delta4: chance 50%, some of 200 (between 60 and 140)", made > 60 && made < 140);
 		Check("delta4: the game's own generator untouched",
 			std::memcmp(&scenario, &ScenarioClass::Instance->Random, sizeof(Randomizer)) == 0);
+
+		// A coloured light (a CLDisable flag): gamemd makes it whatever the
+		// detail; 0.4's level skipped it (kept in Delta 4 and 5); Phobos
+		// 0.5 (Delta 6) leaves it unless CombatLightDetailLevel.CheckColored=.
+		auto readAs = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Warhead_Type(lit, &ini);
+		};
+		ini.WriteString("D4LIGHT", "CombatLightChance", "100%");
+		ini.WriteString("D4LIGHT", "CLIsBlack", "no");
+		GameOptionsClass::Instance.DetailLevel = 0;
+		readAs(Library::Id::Delta5);
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
+		Check("delta5: coloured, under the level: none", SpotlightClass::Array.Count == before);
+		readAs(Library::Id::Delta6);
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
+		Check("delta6: coloured: made", SpotlightClass::Array.Count == before + 1 && Last()->DisableFlags == 0x4);
+		DropNew();
+		GameOptionsClass::Instance.DetailLevel = 0;
+		FPSCounter::CurrentFrameRate = 1000;
+		ini.WriteString("D4LIGHT", "CombatLightDetailLevel.CheckColored", "yes");
+		readAs(Library::Id::Delta6);
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
+		Check("delta6: the warhead's CheckColored=yes: none", SpotlightClass::Array.Count == before);
+		ini.WriteString("D4LIGHT", "CombatLightDetailLevel.CheckColored", "no");
+		ini.WriteString("AudioVisual", "CombatLightDetailLevel.CheckColored", "yes");
+		readAs(Library::Id::Delta6);
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
+		Check("delta6: the warhead's no over the rules' yes: made", SpotlightClass::Array.Count == before + 1);
+		DropNew();
+		CCINIClass rulesOnly;
+		rulesOnly.WriteString("AudioVisual", "CombatLightDetailLevel", "2");
+		rulesOnly.WriteString("AudioVisual", "CombatLightDetailLevel.CheckColored", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&rulesOnly);
+		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
+		Check("delta6: the rules' CheckColored=yes: none", SpotlightClass::Array.Count == before);
+		FPSCounter::CurrentFrameRate = savedRate;
 		Library::Clear();
 		GameOptionsClass::Instance.DetailLevel = 2;
 		MapClass::FlashbangWarheadAt(100, lit, at, true, 0x4);
