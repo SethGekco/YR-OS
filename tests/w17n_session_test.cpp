@@ -432,7 +432,7 @@ void TestSettings()
 	session.Write_Settings_To(ini);
 	Check("Write_Settings: MultiPlayer", Read(ini, "MultiPlayer", "PhoneIndex") == "2"
 		&& Read(ini, "MultiPlayer", "WOLLimitResolution") == "yes" && Read(ini, "MultiPlayer", "LastNickSlot") == "1"
-		&& Read(ini, "MultiPlayer", "Handle") == "52,65,78," && Read(ini, "MultiPlayer", "Color") == "3"
+		&& Read(ini, "MultiPlayer", "Handle") == "41,64,61," && Read(ini, "MultiPlayer", "Color") == "3"
 		&& Read(ini, "MultiPlayer", "ColorEx") == "-1" && Read(ini, "MultiPlayer", "Side") == "<random>"
 		&& Read(ini, "MultiPlayer", "SideEx") == "-2" && Read(ini, "MultiPlayer", "GameMode") == "0");
 	Check("Write_Settings: the three option sets", Read(ini, "Skirmish", "Credits") == "5000"

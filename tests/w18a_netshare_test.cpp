@@ -242,7 +242,7 @@ void TestNames()
 	Check("IsHandleNetworkName: same", NetShare::IsHandleNetworkName());
 	std::strcpy(Session.Handle, "ADA");
 	Check("IsHandleNetworkName: case counts", !NetShare::IsHandleNetworkName());
-	std::strcpy(Session.Handle, "Re");
+	std::strcpy(Session.Handle, "Ad");
 	Check("IsHandleNetworkName: a prefix", !NetShare::IsHandleNetworkName());
 
 	std::strcpy(Session.Handle, "Ann");

@@ -36,7 +36,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.path.join(ROOT, 're', 'gamemd-spawn.exe')
 DIS = os.path.join(ROOT, 're', 'text.dis')
 OUT = os.path.join(ROOT, 're', 'packets')
-YRPP = '~/Claude/DossierExt/YRpp'
+YRPP = os.path.expanduser('~/Claude/DossierExt/YRpp')
 HEX = re.compile(r'0x(?:00)?([0-9a-fA-F]{6})\b')
 
 

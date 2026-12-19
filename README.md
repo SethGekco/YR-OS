@@ -1,4 +1,73 @@
-# OpenYR
+# YR OS
+
+An attempt at a carbon copy of the program of Command & Conquer: Red
+Alert 2 - Yuri's Revenge (`gamemd.exe`, version 1.001), rebuilt as open
+source C++.
+
+**No fixes, no optimizations.** The goal is a program that plays exactly
+like the original, its bugs and quirks included, so that every mod made
+for the original works the same. The source has fixes too, but only
+behind a build switch (`-DOPENYR_FIXES=ON`), and the downloads are built
+without them. Besides the plugins below, which are off unless chosen,
+the only changes in the downloads make Wine behave like Windows where the
+original game trips over the difference (`docs/FIXES.md` lists the fixes,
+`src/platform/` the Wine shims).
+
+It plays, but not every part has been checked against the original yet:
+`docs/HUMAN_TESTS.md` lists what still needs a person in a game. Anything
+that plays differently from the original is a bug here: please open an
+issue.
+
+## Downloads
+
+The [Releases](../../releases) page has a Windows build and a Linux build
+(the same program, with a Wine launcher). Each has a `README.txt` with
+the steps.
+
+You need your own copy of Yuri's Revenge. This repository and its
+downloads contain none of the game's files: YR OS uses your copy's
+archives, and its setup copies the original program's dialogs, icons and
+text from your own `gamemd.exe` (`tools/setup/yros_setup.cpp`).
+
+## Plugins
+
+YR OS has plugins (*libraries* in the code) that reproduce the INI tags
+and behavior of RockPatch, NPatch, Ares and Phobos, written from their
+public documentation. They are off unless a game folder turns them on.
+[docs/PLUGINS.md](docs/PLUGINS.md) explains how to use them and how to
+write your own; [docs/LIBRARIES.md](docs/LIBRARIES.md) lists what each
+covers.
+
+## Building
+
+On Linux, with CMake, ninja, Python 3, a C++20 compiler and mingw-w64:
+
+```bash
+cmake -S . -B build -G Ninja && ninja -C build && ctest --test-dir build
+cmake -S . -B build-win32 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
+ninja -C build-win32 app/openyr.exe
+```
+
+The first line builds and runs the tests (they need no game files); the
+other two build the game, a 32-bit Windows program. With
+`re/gamemd-spawn.exe` (your own copy, never committed) the build links
+the original's resources in; without it, `yros-setup` adds them later.
+`tools/release.sh` makes the two downloads.
+
+## License
+
+YR OS is free software under the GNU General Public License, version 3
+or later ([LICENSE](LICENSE)). It is copyleft: anyone may use, study,
+change and share it, but every copy and every changed version they share
+must stay under the same license, with its source. Nobody can take a
+version of it and make it closed.
+
+YR OS is not made, endorsed or supported by Electronic Arts. Command &
+Conquer, Red Alert 2 and Yuri's Revenge are trademarks of Electronic
+Arts, which owns the original game, its program and its files. The
+license covers this project's own work.
+
+## How it is made
 
 Red Alert 2: Yuri's Revenge, rebuilt as C++ from its own executable.
 
@@ -122,12 +191,6 @@ The wave 25b agents found 24 more code starts in those runs (functions
 reached only from switch cases or from code Ghidra had not made a
 function); they were seeded the same way (`re/decomp-hidden1`), 19,961
 functions in all.
-
-## Building
-
-```bash
-cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build
-```
 
 ## Checking against the executable
 

@@ -1,0 +1,343 @@
+# Making your own plugin
+
+YR OS's plugins are called *libraries* in the code (`src/library/`). A
+library adds to the game what a community extension added: its INI tags
+and its changes to how the game behaves. YR OS comes with libraries for
+RockPatch, NPatch, Ares and Phobos, written from those projects' public
+documentation, never from their code. `docs/LIBRARIES.md` lists what each
+one covers, row by row, and what is still open.
+
+This guide has three parts:
+
+1. Turning on the libraries YR OS already has. That needs no code.
+2. Making a library of your own, with a worked example you can copy.
+3. What is hard about it today, so you know before you start.
+
+## 1. Turning on a library (no code)
+
+With no library chosen, YR OS is the original game: none of the code
+below runs. A game folder chooses libraries in either of two ways:
+
+- **A file named `openyr-libraries.ini`** in the game folder:
+
+  ```ini
+  [Libraries]
+  1=Gamma12
+  2=Delta4
+  ```
+
+- **`-LIBRARY=<name>`** on the command line, once per library, in order:
+  `openyr.exe -LIBRARY=Gamma12 -LIBRARY=Delta4`.
+
+The names:
+
+| Name | Reproduces |
+|---|---|
+| `Alpha1` to `Alpha8` | RockPatch, from 1.00 to 1.10 |
+| `Beta1` to `Beta3` | NPatch 1.00, SE and AE |
+| `Gamma1` to `Gamma12`, `Gamma12A` | Ares, from 0.1 to 3.0p1 (`Gamma12A`: 3.0p1 as Antares rebuilds it) |
+| `Delta1` to `Delta4` | Phobos, from 0.1 to 0.4.0.1 |
+
+`src/library/library.h` gives the exact releases each name covers.
+
+Each family (a Greek letter) has one series at a time: choosing `Gamma11`
+and then `Gamma12` keeps only `Gamma12`. Phobos (`Delta`) is a family of
+its own, so it can be chosen beside an Ares series, as mods often stack
+the two. When two libraries change the same thing, the one listed later
+wins.
+
+## 2. Making a library of your own
+
+### What you need
+
+- **Linux**, or WSL on Windows. YR OS has only ever been built on Linux.
+- **A C++20 compiler** for the tests (`g++` 13 or newer; YR OS is built
+  with 15).
+- **mingw-w64** for the game itself, which is a 32-bit Windows program
+  (`i686-w64-mingw32-g++`, 13 here).
+- **CMake, ninja and Python 3.**
+- **Wine**, to run the Windows build and its tests.
+- **Your own copy of Yuri's Revenge**, to play. Nothing of the game is in
+  this repository.
+
+Build the native tests, then the game:
+
+```bash
+cmake -S . -B build -G Ninja
+ninja -C build
+ctest --test-dir build
+cmake -S . -B build-win32 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake
+ninja -C build-win32 app/openyr.exe
+```
+
+The full build is large: it takes hours on two cores and up to about
+100 GB of disk, mostly for the test programs. While you work, build only what you
+need: `ninja -C build tests/<name>_test`, or just `app/openyr.exe`.
+
+### The two rules
+
+1. **The original game's path stays as it is.** Every change you make to
+   a game function goes inside `if constexpr (Library::Points) { ... }`.
+   Inside it, the change runs only when your library is chosen. With
+   nothing chosen, the game must do exactly what the original does.
+2. **Your plugin's state lives in its own tables.** Never add members to
+   the game's classes: their layouts are the original's, and mods,
+   saved games and the byte comparison depend on them. Keep your keys in
+   maps keyed by the type (see `src/library/delta4terrain.cpp`).
+
+If your plugin reproduces another extension, write it from that
+extension's documentation and from how it behaves in the game, never
+from its code. `docs/LIBRARIES.md` "Rules" explains why.
+
+### Worked example: Fly harvesters into refineries
+
+This is a real change from the Phobos library (Delta 4), turned into a
+library of its own named `Example1` with an INI switch. In the original
+game, a harvester with `MovementZone=Fly` shows the "can't go there"
+cursor over every building, including your own refinery. With this
+plugin and `Example.FlyHarvestersDock=yes` under `[General]`, it shows
+the Enter cursor over a refinery that will take it.
+
+The code of every step below compiles. Only the test in step 6 is a
+sketch: adapt it from the test file named there.
+
+#### Step 1: find the function
+
+Every game function in `src/` has a comment on the line before it
+with its address in the original executable and its name. Search for the
+class and function name. The cursor a vehicle shows over an object is
+`// gamemd 0x73FD50 UnitClass::MouseOverObject` in
+`src/unit/unitmouse.cpp`, and its branch for flying vehicles reads:
+
+```cpp
+if (Type->MovementZone == 9) { // +0x5B4; Fly
+    action = 0x1F;             // NoEnter
+```
+
+`action` is the cursor's action: 3 is Enter, 0x1F is NoEnter.
+
+#### Step 2: name your library
+
+In `src/library/library.h`, add your library to `enum class Id` just
+before `Count`:
+
+```cpp
+    Delta4, // Phobos 0.4 to 0.4.0.1 (P4)
+    Example1, // docs/PLUGINS.md's worked example
+    Count
+```
+
+In `src/library/library.cpp`:
+
+- Add `"Example1",` at the end of `Names[]`, in the same place. The
+  `static_assert` under it catches a missing name.
+- Give it a family of its own in `Family()`, a number no other family
+  uses: `case Id::Example1: return 100;`.
+- Call your reset in `Clear()`: `Example1::Reset();`.
+- Read your keys in `Read_General()`, in its `switch`:
+  `case Id::Example1: Example1::Read_General(ini); break;`.
+- Include your header: `#include "library/example1.h"`.
+
+Wherever a `switch` over `Library::Id` has no `default`, the compiler
+warns that your new name is missing. Give it a case there, or a `break`
+where your library has nothing to do.
+
+#### Step 3: write the library
+
+`src/library/example1.h`:
+
+```cpp
+#pragma once
+
+// Library Example 1: the worked example of docs/PLUGINS.md. With
+// [General] Example.FlyHarvestersDock=yes, a harvester with
+// MovementZone=Fly gets the Enter cursor over a refinery that takes it
+// (gamemd shows NoEnter over every building for a Fly vehicle).
+
+class CCINIClass;
+class ObjectClass;
+class UnitClass;
+
+namespace Library {
+namespace Example1 {
+
+// Forgets what Read_General read (Library::Clear).
+void Reset();
+
+// [General] Example.FlyHarvestersDock= (no).
+void Read_General(CCINIClass * ini);
+
+// Whether `unit` may go into `object` with the Enter cursor
+// (UnitClass::MouseOverObject).
+bool Fly_Docks(UnitClass const * unit, ObjectClass const * object);
+
+} // namespace Example1
+} // namespace Library
+```
+
+Game headers include library headers, so a library header only
+declares classes (`class UnitClass;`) and never includes the game's
+headers.
+
+`src/library/example1.cpp`:
+
+```cpp
+// Library Example 1 (docs/PLUGINS.md); example1.h.
+
+#include "library/example1.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+namespace Library {
+namespace Example1 {
+
+namespace {
+
+bool flyDocks = false; // [General] Example.FlyHarvestersDock=
+
+} // namespace
+
+void Reset()
+{
+    flyDocks = false;
+}
+
+void Read_General(CCINIClass * ini)
+{
+    if (!Active(Id::Example1) || ini == nullptr) {
+        return;
+    }
+    flyDocks = ini->ReadBool("General", "Example.FlyHarvestersDock", flyDocks);
+}
+
+bool Fly_Docks(UnitClass const * unit, ObjectClass const * object)
+{
+    if (!Active(Id::Example1) || !flyDocks || unit->Type == nullptr || !unit->Type->Harvester
+        || object == nullptr || object->WhatAmI() != AbstractType::Building) {
+        return false;
+    }
+    BuildingTypeClass const * const type = static_cast<BuildingClass const *>(object)->Type;
+    return type != nullptr && type->Refinery;
+}
+
+} // namespace Example1
+} // namespace Library
+```
+
+New files under `src/` are picked up by the next build (CMake finds
+them). Each function asks `Active(Id::Example1)` first, so with your
+library not chosen it does nothing.
+
+Keys of a type (a unit, a weapon, a warhead) work the same way through
+`Library::Read_Techno_Type`, `Read_Weapon_Type` and the other `Read_*`
+calls in `library.h`. Keep them in a map keyed by the type, as
+`src/library/delta4terrain.cpp` does with `std::unordered_map`.
+
+#### Step 4: add the extension point
+
+Back in `UnitClass::MouseOverObject`, after the original's line, add
+your change inside `Library::Points`, with a `// LIBRARY` comment
+saying what it does:
+
+```cpp
+if (Type->MovementZone == 9) { // +0x5B4; Fly
+    action = 0x1F;
+    if constexpr (Library::Points) {
+        // LIBRARY Delta4 (Phobos 0.4): a Fly harvester may go into a
+        // refinery.
+        // LIBRARY Example1: the same, with Example.FlyHarvestersDock=yes.
+        if (Library::Delta4::Fly_Docks(this, object) || Library::Example1::Fly_Docks(this, object)) {
+            action = 3;
+        }
+    }
+```
+
+and `#include "library/example1.h"` at the top of the file. Where
+another library already has a point at the same place, as Delta 4 has
+here, add yours to it rather than making a second one.
+
+`Library::Points` is a compile-time switch: building with
+`-DOPENYR_LIBRARIES=OFF` removes every extension point, and the byte
+comparison with the original executable (`tools/vc6`) always treats it
+as off. So your change cannot alter the original's code, only add to it.
+
+#### Step 5: try it in the game
+
+Put this in the game folder's `openyr-libraries.ini`:
+
+```ini
+[Libraries]
+1=Example1
+```
+
+Put this in the mod's `rulesmd.ini`:
+
+```ini
+[General]
+Example.FlyHarvestersDock=yes
+```
+
+Give a harvester `MovementZone=Fly` and point it at your refinery.
+
+#### Step 6: write a test
+
+Tests need no game files. Each `tests/<name>_test.cpp` is its own
+program that returns 0 when everything passed, and CMake finds new ones
+by their name. Copy the setup from the test of the function you changed;
+here that is the "Entering buildings" part of
+`tests/w13a_mouseover_test.cpp`. The library half looks like this:
+
+```cpp
+Library::Clear();
+Library::Select(Library::Id::Example1);
+CCINIClass ini;
+ini.WriteString("General", "Example.FlyHarvestersDock", "yes");
+Library::Read_General(&ini);
+CheckIs("Example1: a Fly harvester at a refinery: Enter",
+    unit->UnitClass::MouseOverObject(depot, false), 3);
+Library::Clear();
+CheckIs("no library: NoEnter", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+```
+
+Test both ways: chosen, the new behavior; not chosen, or with the key
+off, the original's. Then run it:
+
+```bash
+ninja -C build tests/w13a_mouseover_test
+build/tests/w13a_mouseover_test
+```
+
+#### Step 7: document it
+
+Add a row for each tag or change to `docs/LIBRARIES.md` under your
+library's own heading, saying what it does and what tests it. If you
+send the change back to this project, that row is how others find it.
+
+## 3. What is hard today
+
+- **No plugin loading.** YR OS cannot load plugin DLLs, and Syringe
+  extension DLLs cannot attach to it. A new library means building the
+  game again.
+- **Combining plugins.** Two people's libraries are combined by merging
+  their source, not by dropping two files in a folder.
+- **No stable interface.** A library calls the game's functions
+  directly. When YR OS changes a function you use, your copy has to take
+  that change in.
+- **Saved games.** A library's own state (the tables above) is not saved
+  in saved games yet. A game saved with a library's feature in use loses
+  that state when it is loaded.
+- **Windows builds.** Building on Windows itself has never been tried.
+  WSL is the likely way.
+
+## Sharing your plugin
+
+YR OS is under the GNU GPL, version 3 or later (`LICENSE`). Anyone may
+use, change and share it. If you give someone a game built with your
+library, you must also make your source available to them under the
+same license, so nobody can lock a version away. The fastest way to
+share is a fork of this repository with your library in it.

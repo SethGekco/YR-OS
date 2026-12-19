@@ -26,7 +26,10 @@
 - Tests must run without the game's files.
 - Commit directly on `main`. Subject line imperative, 72 characters or fewer,
   no body. No Co-authored-by or AI-attribution trailers of any kind.
-- No remote until the owner adds one; never push on your own.
+- The public repository is https://github.com/SethGekco/YR-OS (from
+  2026-12-19). It gets a rewritten copy of `main` (no private address or
+  words), made and pushed only by `tools/publish.sh`, only when the owner
+  asks. Never `git push` this checkout and never add a remote to it.
 - Build under a memory cap: `systemd-run --user --scope -p MemoryMax=10G`.
   Never run the game, Wine or Ghidra while the owner's own game is running.
 - Several sessions may share this checkout. Commit with explicit paths, touch

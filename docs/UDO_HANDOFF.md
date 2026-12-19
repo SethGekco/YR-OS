@@ -342,3 +342,53 @@ What it changes in the game: nothing (documents and a tool).
 Port: section 2 of `docs/HUMAN_TESTS.md` holds for Udo's Revenge too.
 Run the tool again after `docs/LIBRARIES.md` changes
 (`--check` exits 1 when the list is stale).
+
+### Publish YR OS under the GPL, with a plugin guide (2026-12-19)
+
+Files: new `LICENSE` (GNU GPL version 3), `README.md` (a public front
+page above the old one), new `docs/PLUGINS.md`, new `tools/setup/`
+(`yros_setup.cpp`, `play-yros.sh`, `README-PLAY.txt`), new
+`tools/release.sh`, `tools/publish.sh`, `tools/publish_filter.py`,
+`AGENTS.md` (the push rule), `docs/RULES.md` and `tools/packets.py` (a
+home folder path), four tests (`w17m_netshare`, `w17n_session`,
+`w18a_netshare`, `w26b06_batch`: a test player's name).
+
+The owner asked for YR OS, plugins included, to go public on GitHub as
+an attempt at a carbon copy of vanilla Yuri's Revenge with no fixes or
+optimizations, with Windows and Linux downloads, under a copyleft
+license. The license is the GNU GPL, version 3 or later: anyone may use,
+change and share it, but every shared version must stay under the GPL
+with its source.
+
+- `docs/PLUGINS.md`: turning on the libraries (`openyr-libraries.ini`,
+  `-LIBRARY=`), and a worked example of a library of one's own
+  (`Example1`, a [General] switch at Delta 4's Fly harvester point),
+  with the hard parts (no DLL loading, merging, no saved state).
+- The downloads carry none of the game's files. `openyr.exe` is linked
+  without `app/gamemd_rsrc.obj`; `yros-setup` adds the resources from
+  the player's own `gamemd.exe` (a new last `.rsrc` section, the data
+  entries moved; checked equal by `tools/rsrc.py compare`).
+  `play-yros.sh` runs it under Wine with its own prefix and disc
+  stand-in, as `tools/launch.sh` does. The Windows download has
+  `YR1-stand-in-disc.iso` (the owner's choice): an image labelled YR1
+  holding one empty `YR1.dsk`, which is all `CDDriveManagerClass::
+  GetCDNumber` (0x4A80D0) looks for, for players with no disc (EA's
+  digital releases have none). Windows mounts it as a CD-ROM drive.
+- The public history is a rewrite of `main` (`tools/publish_filter.py`):
+  the commits' address becomes the account's GitHub no-reply one, and
+  private words (in the untracked `re/publish-words.tsv`) are replaced
+  in every version of every file. The rewrite is deterministic, so later
+  publishes only add commits. Commit ids on GitHub differ from this
+  checkout's; the ids in this handoff are this checkout's.
+
+What it changes in the game: nothing. The four tests only renamed a
+player.
+
+Port: nothing to port in the game. On the license: the owner holds
+YR OS's own copyright, so the GPL does not bind the owner's own fork.
+But code other people contribute to the public YR OS comes under the
+GPL, and taking such code into Udo's Revenge would make Udo's Revenge
+subject to it when shared (shared under the GPL, with its source).
+`tools/setup/` and `tools/release.sh` work for Udo's Revenge with its
+own executable; the plugin guide applies as it is.
+
