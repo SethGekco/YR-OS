@@ -462,3 +462,51 @@ Delta 4 lands and arrives). Not checked in a game.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: one expression in
 each `Movement_AI`, the step's length.
+
+### Add the Delta 4 fixes for hover units lifted by a magnetron (2026-12-19)
+
+Files: `src/locomotion/jumpjetlocomotionclass.cpp` (`Movement_AI`),
+`src/unit/unitdrawvxl.cpp` (`UnitClass::DrawAsVXL`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Lifted_Off_Bridge`, `Lifted_Shadow`),
+`tests/w12m_jumpjetstates_test.cpp`, `tests/delta4_shadows_test.cpp`,
+`docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`.
+
+Two Phobos 0.4 rows. The magnetron's warhead (IsLocomotor=yes) lifts
+with the Jumpjet locomotor, and a hover vehicle floats
+`[General] HoverHeight=` (120 leptons) over the ground or a bridge deck.
+
+- "IsLocomotor=yes warhead rendering hover units unselectable and
+  undamageable on elevated bridge": the jumpjet's climb in
+  `JumpjetLocomotionClass::Movement_AI` (0x54D0F0) takes an object off
+  the deck (UnmarkAllOccupationBits, OnBridge = false) only at height 0.
+  A hover is never at 0, so it kept OnBridge while carried, was put in
+  each cell's bridge-level list (AltObject) and, set down off the
+  bridge, stayed there; clicks and blasts on a cell without a bridge
+  look at FirstObject only. With Delta 4 a foot held by a locomotor
+  warhead that is still OnBridge leaves the deck the same way, only
+  while the climb has it off the cells (`lift`), so its lists follow
+  the flag.
+- "wrong shadow when a vehicle has hover locomotor and is being lifted":
+  in `UnitClass::DrawAsVXL` a non-tracked, non-wheeled, non-BalloonHover
+  type's shadow key is the locomotor's key with the shadow point's Y
+  less 16, low five bits. On the ground (below 208 leptons, IsInAir) the
+  shadow is drawn against the canvas so the body is cut out of it; in
+  the air it is whole. Both go in one cache, so a lifted hover could
+  take its ground picture (with the hole) at heights 32 pixels apart,
+  and the grounded one the air's. With Delta 4 a vehicle held or let go
+  by a locomotor warhead draws its air shadow uncached (key -1).
+  Tracked and wheeled types already keep the two apart with bit 31.
+
+What it changes in the game: nothing without Delta 4. With it, lifted
+hovers draw a clean shadow and can be clicked and hit after being
+dropped off a bridge.
+
+Checked: native and win32 builds of `w12m_jumpjetstates_test` (gamemd,
+Delta 3, Delta 4 held and not held), `delta4_shadows_test`,
+`w13m_jumpjet_test` and `w12m_jumpjetmove_test` pass. The drawing hook
+is checked by review only. Not checked in a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one condition in
+the climb's height-0 test, one key reset after the shadow's surface is
+chosen.

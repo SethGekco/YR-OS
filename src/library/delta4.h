@@ -1068,6 +1068,25 @@ bool Mines_On_Leaving(UnitClass const * unit);
 // distance, so the walker lands on it. gamemd steps the whole speed and
 // can pass over the place each frame, back and forth. Before: `speed`.
 int Step_Within(int speed, int distance);
+// Lifted_Off_Bridge (JumpjetLocomotionClass::Movement_AI, climbing;
+// 0.4's fix for hover units lifted by IsLocomotor=yes on a bridge): from
+// Delta 4 true for a foot a locomotor warhead holds (IsAttackedByLocomotor)
+// that is still OnBridge: it leaves the deck as one at height 0 does (its
+// occupation bits given up, OnBridge cleared). gamemd asks height 0 only,
+// which a hover (HoverHeight= over the deck) never has, so it kept
+// OnBridge wherever it was carried and, set down off the bridge, stayed in
+// the cell's bridge-level list: no click or blast there finds it. Else
+// false.
+bool Lifted_Off_Bridge(FootClass const * foot);
+// Lifted_Shadow (UnitClass::DrawAsVXL; 0.4's fix for the shadow of a
+// hover lifted by IsLocomotor=yes): from Delta 4 true for a vehicle a
+// locomotor warhead holds or has let go (IsAttackedByLocomotor or
+// IsLetGoByLocomotor): its shadow in the air, when its key carries the
+// height bits (not BalloonHover, tracked or wheeled), is not cached. Such
+// a key does not tell the air's whole shadow from the ground's picture
+// with the body cut out (drawn against the canvas), so the two were taken
+// for each other at heights 32 pixels apart. Else false.
+bool Lifted_Shadow(FootClass const * foot);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

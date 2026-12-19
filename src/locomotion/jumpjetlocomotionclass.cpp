@@ -544,7 +544,10 @@ void JumpjetLocomotionClass::Movement_AI()
 				height -= BridgeHeightCopy;
 			}
 		}
-		if (height == 0) {
+		// LIBRARY Delta4 (Phobos 0.4): a hover held by a locomotor warhead
+		// leaves a bridge's deck from its hovering height (only while off
+		// the cells, `lift`, so its lists follow OnBridge).
+		if (height == 0 || (Library::Points && lift && Library::Delta4::Lifted_Off_Bridge(foot))) {
 			object->UnmarkAllOccupationBits(object->Location); // slot 61
 			object->OnBridge = false;
 		}

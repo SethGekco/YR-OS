@@ -210,6 +210,18 @@
 //   The Tunnel locomotor underground steps 19 leptons with a 20-lepton
 //   arrival in gamemd; a faster SubterraneanSpeed= arrives within one step
 //   (Tunnel_Arrival, built with that key).
+// - A hover a locomotor warhead lifts off a bridge's deck leaves the
+//   bridge level (JumpjetLocomotionClass::Movement_AI; Lifted_Off_Bridge).
+//   gamemd's climb takes an object off the deck only at height 0; a hover
+//   floats HoverHeight= (120) over it, so it kept OnBridge while carried,
+//   was put in each cell's bridge-level list, and set down off the bridge
+//   stayed there, out of reach of clicks and blasts until it moved.
+// - The shadow of a vehicle a locomotor warhead holds or drops is not
+//   cached in the air when its key carries the height bits (UnitClass::
+//   DrawAsVXL; Lifted_Shadow). A hover on the ground is drawn against the
+//   canvas (its body cut out of the shadow), in the air whole, under keys
+//   that differ only in the height's low five bits; the two pictures were
+//   taken for each other.
 
 #include "library/delta4.h"
 
@@ -725,6 +737,16 @@ int Step_Within(int speed, int distance)
 		return distance;
 	}
 	return speed;
+}
+
+bool Lifted_Off_Bridge(FootClass const * foot)
+{
+	return In_Series() && foot != nullptr && foot->IsAttackedByLocomotor && foot->OnBridge;
+}
+
+bool Lifted_Shadow(FootClass const * foot)
+{
+	return In_Series() && foot != nullptr && (foot->IsAttackedByLocomotor || foot->IsLetGoByLocomotor);
 }
 
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at)

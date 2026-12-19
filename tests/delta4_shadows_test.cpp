@@ -3,7 +3,8 @@
 // -1 the frame shown) and vehicle turret shadows ([AudioVisual]
 // DrawTurretShadow=, artmd.ini TurretShadow=). The sections are recorded
 // as they would be drawn, each with the motion frame RenderVoxelShadow
-// would take for it. The hooks (UnitClass::DrawAsVXL, AircraftClass's
+// would take for it. Also the uncached air shadow of a vehicle a
+// locomotor warhead lifts (Lifted_Shadow). The hooks (UnitClass::DrawAsVXL, AircraftClass's
 // drawing, TechnoClass::RenderVoxelShadow and DrawVoxelShadow's cache) are
 // checked by the code review.
 
@@ -123,6 +124,21 @@ int main()
 	read(Library::Id::Delta4);
 	Check("turret: DrawTurretShadow=yes, a turreted vehicle", Library::Delta4::Turret_Shadowed(&plain)
 		&& !Library::Delta4::Turret_Shadowed(&copter));
+
+	// A vehicle a locomotor warhead holds or has let go: its air shadow
+	// not cached (the hook in UnitClass::DrawAsVXL, for keys carrying the
+	// height bits, is checked by the code review).
+	gun.IsAttackedByLocomotor = true;
+	Check("lifted: not cached", Library::Delta4::Lifted_Shadow(&gun));
+	gun.IsAttackedByLocomotor = false;
+	gun.IsLetGoByLocomotor = true;
+	Check("let go, falling: not cached", Library::Delta4::Lifted_Shadow(&gun));
+	gun.IsLetGoByLocomotor = false;
+	Check("not held: cached", !Library::Delta4::Lifted_Shadow(&gun));
+	read(Library::Id::Delta3);
+	gun.IsAttackedByLocomotor = true;
+	Check("lifted, delta3: cached as gamemd", !Library::Delta4::Lifted_Shadow(&gun));
+	gun.IsAttackedByLocomotor = false;
 
 	Library::Clear();
 	Check("cleared", !Library::Delta4::Turret_Shadowed(&tank) && Library::Delta4::Shadow_Frame(&gun, &tank.MainVoxel, 1) == 0);

@@ -471,6 +471,43 @@ void TestMovement(World & world)
 		ClearTops(world);
 	}
 	{
+		// LIBRARY Delta4 (Phobos 0.4): a hover held by a locomotor warhead
+		// on a bridge, climbing from its hovering height (120 over the
+		// deck). gamemd (and Delta 3) leave it OnBridge with its bits; from
+		// Delta 4 it leaves the deck as one at height 0 does.
+		auto const lifted = [&](Library::Id id, bool select, bool held, int & unmarks, bool & onBridge) {
+			Library::Clear();
+			if (select) {
+				Library::Select(id);
+			}
+			Rig rig;
+			rig.Loco.State = JumpjetLocomotionClass::Ascending;
+			rig.Loco.MaxSpeed = 20.0;
+			rig.Loco.CurrentHeight = 300;
+			rig.Loco.DestinationCoords = Middle(8, 5);
+			rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
+			rig.Unit.OnBridge = true;
+			rig.Unit.IsAttackedByLocomotor = held;
+			rig.Unit.Location = Middle(5, 5, 120);
+			rig.Unit.Height = 120;
+			rig.Loco.Movement_AI();
+			unmarks = rig.Unit.Unmarks;
+			onBridge = rig.Unit.OnBridge;
+			rig.Unit.IsAttackedByLocomotor = false;
+			Library::Clear();
+		};
+		int unmarks = -1;
+		bool onBridge = false;
+		lifted(Library::Id::Delta4, false, true, unmarks, onBridge);
+		Check("lifted hover on a bridge: stays OnBridge", unmarks == 0 && onBridge);
+		lifted(Library::Id::Delta3, true, true, unmarks, onBridge);
+		Check("lifted hover on a bridge: Delta3 the same", unmarks == 0 && onBridge);
+		lifted(Library::Id::Delta4, true, true, unmarks, onBridge);
+		Check("lifted hover on a bridge: Delta4 leaves the deck", unmarks == 1 && !onBridge);
+		lifted(Library::Id::Delta4, true, false, unmarks, onBridge);
+		Check("hover on a bridge, not held: Delta4 as gamemd", unmarks == 0 && onBridge);
+	}
+	{
 		// Hovering over the destination: the wobble, Climb down, slowing
 		// by 1.5 Accel.
 		Rig rig;

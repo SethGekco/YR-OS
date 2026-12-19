@@ -458,6 +458,13 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 				}
 			}
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): a vehicle a locomotor warhead
+			// holds up (or drops) does not share its ground pictures' keys.
+			if (target == nullptr && !grounded && Library::Delta4::Lifted_Shadow(this)) {
+				shadowKey.Value = -1;
+			}
+		}
 		// The shadow point handed on: the locomotor's (its Y asked first),
 		// one lower above the ground.
 		int const lift = GetHeight() > 0 ? 1 : 0;

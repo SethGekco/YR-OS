@@ -103,6 +103,13 @@ Delta 4 series):
   stops where it is told. In the original it could swing back and forth
   around a cell's centre and never get there. Check a few speeds, uphill
   and diagonally: only straight steps on flat ground are tested.
+- **Hover units and the magnetron.** Lift a hover vehicle with a
+  magnetron, from open ground and from an elevated bridge, and let it go
+  off the bridge. Its shadow should look right all the way up and down
+  (in the original it could show the ground's shadow, with a hole, in
+  the air), and once set down it can be clicked and hit (in the original
+  one lifted off a bridge could not be until it moved). Only the rules
+  are tested, not the drawing or a real lift.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -142,12 +149,12 @@ Delta 4 series):
 - **Rows waiting on a failing case** (36). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (324, picked by keywords):
+- **Built rows only a person can judge** (325, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 19 Delta 4 rows still being built, and Delta 5
+Not on that list: the 17 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem
