@@ -193,7 +193,7 @@ Delta 4 series):
 `docs/HUMAN_CHECKS_ROWS.md` lists them, with their line in
 `docs/LIBRARIES.md`:
 
-- **Rows waiting on a failing case** (36). The extension's notes name a
+- **Rows waiting on a failing case** (42). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
 - **Built rows only a person can judge** (326, picked by keywords):
@@ -201,8 +201,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 6 Delta 4 rows still being built, and Delta 5
-to 7 and Epsilon, which are not started.
+Not on that list: Delta 5 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem
 

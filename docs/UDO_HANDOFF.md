@@ -866,3 +866,30 @@ gamemd order is unchanged. With Delta 4 the tip is the last draw, from
 
 Port: yes, if Udo's Revenge has the Delta 4 library: one condition on
 the layer-2 block and one call at the end of DrawObjects.
+
+### Record the last six Delta 4 rows as open (2026-12-19)
+
+Files: `docs/LIBRARIES.md`, `docs/HUMAN_TESTS.md`,
+`docs/HUMAN_CHECKS_ROWS.md`. No code.
+
+Six Phobos 0.4 rows had no fix because no cause was found. They are now
+marked "open 12-19", each with what was read:
+
+- railgun and fire particles cut off by elevation;
+- pathfinding after a building undeploys;
+- the jumpjet voxel shadow crash;
+- the invisible barrier left by soldiers entering vehicles;
+- spawned aircraft flying to the map edge while their carrier is under
+  EMP;
+- player spies forced into other tasks.
+
+The notes for these rows do not say how to make the bug happen. Each
+row says what case is needed.
+
+No Delta 4 row is still "planned": every row is built or open. Delta 5
+to 7 and Epsilon are not started.
+
+What it changes in the game: nothing.
+
+Port: nothing to port. If Udo's Revenge finds a case for one of these
+rows, the reading notes in LIBRARIES.md are where to start.
