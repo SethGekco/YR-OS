@@ -9,6 +9,8 @@
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
 #include "layer/layerclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "runtime/fixes.h"
@@ -81,6 +83,28 @@ bool FogHides(CoordStruct const & coords)
 
 constexpr unsigned char TechnoFlag = static_cast<unsigned char>(AbstractFlag::Techno);
 constexpr unsigned char FootFlag = static_cast<unsigned char>(AbstractFlag::Foot);
+
+// LIBRARY Delta4 (Phobos 0.4): the buildings' info tips and spied
+// production cameos, as DrawObjects' ground layer step draws them, from
+// the building's centre (GetCoords, slot 18, where DrawExtras puts its
+// pips) and after everything else.
+void Draw_Tips_Last(RectangleStruct const & bounds)
+{
+	DynamicVectorClass<BuildingClass *> const & buildings = BuildingClass::Array; // 0xA8EB40
+	for (int i = 0; i < buildings.Count; ++i) {
+		BuildingClass * const building = buildings.Items[i];
+		if (!building->IsOnMap || !building->IsVisible) { // +0x74, +0x99
+			continue;
+		}
+		CoordStruct buffer;
+		Point2D const client = Projected(*building->GetCoords(&buffer)); // slot 18
+		if (!NearView(client)) {
+			continue;
+		}
+		RectangleStruct const clip = bounds;
+		building->DrawInfoTipAndSpiedSelection(&client, &clip); // 0x43E7B0
+	}
+}
 
 } // namespace
 
@@ -208,7 +232,8 @@ void TacticalClass::DrawObjects(bool force)
 			}
 		}
 
-		if (layer == 2) {
+		// LIBRARY Delta4 (Phobos 0.4): the tips last instead (below).
+		if (layer == 2 && !(Library::Points && Library::Delta4::Tips_Last())) {
 			DynamicVectorClass<BuildingClass *> const & buildings = BuildingClass::Array; // 0xA8EB40
 			for (int i = 0; i < buildings.Count; ++i) {
 				BuildingClass * const building = buildings.Items[i];
@@ -256,6 +281,11 @@ void TacticalClass::DrawObjects(bool force)
 			if (TacticalClass::Instance->CoordsToClient(object->GetCoords(&buffer), &client)) {
 				object->DrawExtras(&client, &bounds);
 			}
+		}
+	}
+	if constexpr (Library::Points) {
+		if (Library::Delta4::Tips_Last()) {
+			Draw_Tips_Last(bounds);
 		}
 	}
 }

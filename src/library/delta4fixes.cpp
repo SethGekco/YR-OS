@@ -269,6 +269,10 @@
 //   (CellClass::ScatterContent; Elite_Asks): each object goes on its own
 //   reasons. gamemd moved an elite and its cellmates off on every
 //   aircraft attack pass and crusher's warning.
+// - The buildings' info tips and revealed production cameos are drawn
+//   last, from the building's centre (TacticalClass::DrawObjects;
+//   Tips_Last): gamemd drew them under the air and top layers and the
+//   extras, at the foundation's north corner.
 
 #include "library/delta4.h"
 
@@ -844,6 +848,11 @@ bool Spawner_Under_Bridge(FootClass * foot, int weaponIndex)
 		return false;
 	}
 	return foot->IsAtBridgeHead();
+}
+
+bool Tips_Last()
+{
+	return In_Series();
 }
 
 bool Elite_Asks(bool elite)

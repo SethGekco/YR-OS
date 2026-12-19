@@ -827,3 +827,42 @@ pass. Not checked in a game.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: one early return
 in the dock branch, and one term in ScatterContent.
+
+### Add the Delta 4 fix for the info tip and the spied production cameo (2026-12-19)
+
+Files: `src/tactical/tacticalobjects.cpp` (`TacticalClass::DrawObjects`,
+a new local `Draw_Tips_Last`), `src/library/delta4fixes.cpp`,
+`src/library/delta4.h` (`Library::Delta4::Tips_Last`),
+`tests/w18g_drawobjects_test.cpp`, `docs/LIBRARIES.md`,
+`docs/HUMAN_TESTS.md`.
+
+Phobos 0.4 row: the position and the layer of the info tip and of the
+revealed production cameo on a selected building were wrong.
+
+Cause:
+- `DrawObjects` (0x6D8DB0) calls
+  `BuildingClass::DrawInfoTipAndSpiedSelection` (0x43E7B0) for every
+  visible building inside the layer loop, right after layer 2 (ground).
+  Layers 3 and 4, and the second loop that calls every techno's
+  `DrawExtras`, come after it and paint over it.
+- The point is `Projected(GetRenderCoords())`: Location minus 128
+  leptons in X and Y, the foundation's north corner.
+
+With Delta 4:
+- The layer-2 call is skipped.
+- `Draw_Tips_Last` runs the same loop after the extras loop, from
+  `Projected(GetCoords())`, the building's centre and the point
+  DrawExtras uses.
+
+Modelled: the centre as the "fixed" position. The docs do not say
+which point.
+
+What it changes in the game: nothing without Delta 4.
+
+Checked: native and win32 builds of `w18g_drawobjects_test` pass. The
+gamemd order is unchanged. With Delta 4 the tip is the last draw, from
+(601, 143), where the extras are drawn, instead of the render corner
+(361, 23). Not checked by eye in a game.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: one condition on
+the layer-2 block and one call at the end of DrawObjects.

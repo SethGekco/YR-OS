@@ -1205,6 +1205,17 @@ bool Dock_Holds(BuildingClass * dock, TechnoClass * from);
 // elite with Scatter in EliteAbilities still scatters through the
 // ability. Before: `elite`.
 bool Elite_Asks(bool elite);
+// Tips_Last (TacticalClass::DrawObjects; 0.4's fix for the position and
+// layer of the info tip and the revealed production cameo): from Delta 4
+// true: the buildings' DrawInfoTipAndSpiedSelection runs after every
+// layer and every techno's DrawExtras, at the building's centre
+// (GetCoords). gamemd ran it right after the ground layer, so aircraft,
+// the top layer and the health bars and pips of anything near painted
+// over it, and at GetRenderCoords, the foundation's north corner (128
+// leptons up and left of Location), so the cameo and the power tip sat
+// at the top of a big building. Modelled: the centre, DrawExtras' own
+// point.
+bool Tips_Last();
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of

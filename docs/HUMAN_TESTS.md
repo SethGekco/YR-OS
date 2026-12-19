@@ -152,6 +152,11 @@ Delta 4 series):
   soldiers sharing its cell) should not be moved off unless
   PlayerScatter=yes or they have the Scatter ability. Only the cell's
   scatter question is tested.
+- **The power tip and a spied factory's cameo.** Select a power plant
+  (its power tip) and an enemy factory you have spied on (the cameo of
+  what it builds): both should sit over the building's middle and stay
+  on top when aircraft fly over or units stand next to it. Only the
+  draw order and the point are tested, not the picture.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -191,12 +196,12 @@ Delta 4 series):
 - **Rows waiting on a failing case** (36). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (325, picked by keywords):
+- **Built rows only a person can judge** (326, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 7 Delta 4 rows still being built, and Delta 5
+Not on that list: the 6 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

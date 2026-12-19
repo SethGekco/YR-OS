@@ -26,6 +26,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "layer/layerclass.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -377,6 +378,26 @@ void TestPass(TacticalClass & tactical)
 			}
 		}
 		Check("again: not forced", unforced);
+
+		// LIBRARY Delta4 (Phobos 0.4): the tips after everything else, at
+		// the building's centre (the extras' point, (601, 143)) instead of
+		// its render corner.
+		Library::Select(Library::Id::Delta4);
+		events.clear();
+		tactical.DrawObjects(false);
+		std::string const atCentre = "other1:B(290,-2) other1:D0 "
+			"walker:B(301,293) walker:D0 "
+			"tower:B(601,143) tower:E(601,143) tower:D1 ruin:D1 anim:D0 falling:D0 willow:D0 "
+			"high:B(1,117) high:D0 edgeX:B(-360,323) edgeX:D0 edgeY:B(301,580) edgeY:D0 "
+			"boxL:B(301,293) boxL:D0 boxT:B(301,293) boxT:D0 boxR:B(301,293) boxR:D0 boxB:B(301,293) boxB:D0 "
+			"walker:E(301,293) tower:E(601,143) "
+			"tower:T(591,153)(601,143) ";
+		std::string const last = Joined();
+		Check("Delta4: the tips last, from the building's centre", last == atCentre);
+		if (last != atCentre) {
+			std::printf("  got  %s\n  want %s\n", last.c_str(), atCentre.c_str());
+		}
+		Library::Clear();
 	}
 
 	ScenarioClass::Instance = nullptr;
