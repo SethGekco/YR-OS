@@ -380,6 +380,9 @@ with its source.
   in every version of every file. The rewrite is deterministic, so later
   publishes only add commits. Commit ids on GitHub differ from this
   checkout's; the ids in this handoff are this checkout's.
+- Published 2026-12-19: https://github.com/SethGekco/YR-OS (public,
+  GPL-3.0), with the release v2026.12.19 (the Windows zip, the Linux
+  tarball and their SHA256SUMS) built from `c0acfae1`.
 
 What it changes in the game: nothing. The four tests only renamed a
 player.
