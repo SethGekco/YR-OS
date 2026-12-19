@@ -189,6 +189,22 @@ struct Wheels : Motor
 	std::string Log;
 };
 
+// A locomotor marking as TeleportLocomotionClass does (0x71A090): Up
+// lifts the linked unit's occupation at its head-to point, Down does
+// nothing.
+struct Warper : Motor
+{
+	void OPENYR_SYSTEM_CALL Mark_All_Occupation_Bits(MarkType mark) override
+	{
+		if (mark == MarkType::Up && Rider != nullptr) {
+			// Slot 61, UnitClass's body (0x744210; the test double only
+			// counts).
+			Rider->UnitClass::UnmarkAllOccupationBits(Head_To_Coord());
+		}
+	}
+	UnitClass * Rider = nullptr;
+};
+
 // A building type whose placement answer (slot 42) is scripted.
 struct Plot : BuildingTypeClass
 {
@@ -1364,6 +1380,30 @@ void TestUnitObject()
 	plot->Shape = Foundation::_2x2;
 	unit->UnitClass::MouseOverObject(unit, false);
 	Check("deploy: a 2x2 corner", plot->LastCell.X == 5 && plot->LastCell.Y == 5);
+	// LIBRARY Delta4 (Phobos 0.4): a vehicle moving with a Teleport-like
+	// locomotor, its destination (8, 5) reserved. gamemd's lift clears the
+	// reservation (on this computer only); from Delta 4 it is put back.
+	{
+		Warper * const warp = new Warper; // never deleted
+		warp->Rider = unit;
+		warp->HeadScripted = true;
+		warp->Heading = Centre(8, 5);
+		unit->Locomotor = warp;
+		for (int library = 0; library < 2; ++library) {
+			Library::Clear();
+			if (library == 1) {
+				Library::Select(Library::Id::Delta4);
+			}
+			world->At(8, 5).OccupationFlags = 0x20;
+			unit->UnitClass::MouseOverObject(unit, false);
+			CheckIs(library == 0 ? "deploy, teleporting: gamemd, the destination's bit lost"
+								 : "deploy, teleporting: Delta4, the destination's bit kept",
+				static_cast<int>(world->At(8, 5).OccupationFlags), library == 0 ? 0 : 0x20);
+		}
+		Library::Clear();
+		world->At(8, 5).OccupationFlags = 0;
+		unit->Locomotor = own;
+	}
 	if constexpr (Fixes::Enabled) {
 		unit->Locomotor = nullptr;
 		unit->MarkLog.clear();

@@ -734,3 +734,45 @@ covers them either way.
 
 Port: yes, if Udo's Revenge has the Delta 4 library: one call before
 `OnBridge = false` in each enter branch.
+
+### Add the Delta 4 fix for teleport MCVs and the deploy cursor (2026-12-19)
+
+Files: `src/unit/unitmouse.cpp` (`UnitClass::MouseOverObject`, the
+DeploysInto branch), `src/library/delta4fixes.cpp`,
+`src/library/delta4.h` (`Library::Delta4::Cursor_Marks`),
+`tests/w13a_mouseover_test.cpp`, `docs/LIBRARIES.md`,
+`docs/HUMAN_TESTS.md`.
+
+Phobos 0.4 row: moving an MCV that uses the Teleport locomotor causes a
+reconnection error.
+
+Cause:
+- The deploy cursor asks whether the building fits by lifting the
+  vehicle: `Mark(Up)`, `Locomotor->Mark_All_Occupation_Bits(Up)`,
+  `CanPlaceHere`, then both Down. This runs only on the computer whose
+  mouse is over the vehicle.
+- `TeleportLocomotionClass::Mark_All_Occupation_Bits` (0x71A090)
+  handles only Up: it clears the unit's bits at `Head_To_Coord()`.
+  While the unit is moving, that is the destination
+  `Find_Destination` reserved.
+- Down puts nothing back, so on that one computer the reservation is
+  gone and the games diverge.
+- Other locomotors mark Up and Down alike.
+
+With Delta 4, the occupation bits (OccupationFlags and
+AltOccupationFlags) of the vehicle's cell and of the locomotor's
+head-to cell are saved before the lift and restored after it. Restoring
+is done head-to cell first, then the vehicle's cell. This works next to
+the existing `Cursor_Lift`, which keeps the cell list's order.
+
+What it changes in the game: nothing without Delta 4. With it, the
+cursor's question leaves no trace in the occupation bits.
+
+Checked: native and win32 builds of `w13a_mouseover_test` pass. A
+Teleport-like test locomotor calls UnitClass's real
+UnmarkAllOccupationBits: gamemd loses the destination's bit, Delta 4
+keeps it, and the existing lift cases are unchanged. Not checked in a
+network game. The desync is read from the code.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: two calls next to
+the existing Cursor_Lift calls.

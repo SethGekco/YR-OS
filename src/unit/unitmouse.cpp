@@ -188,9 +188,11 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 				// (E_POINTER) for a missing locomotor, here and when asking
 				// whether a transport is moving; this skips the locomotor's
 				// marks and counts the transport as not moving.
-				// LIBRARY Delta4 (Phobos 0.4): the cell's order kept.
+				// LIBRARY Delta4 (Phobos 0.4): the cell's order kept, and the
+				// occupation bits.
 				if constexpr (Library::Points) {
 					Library::Delta4::Cursor_Lift(self, true);
+					Library::Delta4::Cursor_Marks(self, true);
 				}
 				self->Mark(MarkType::Up); // slot 73
 				bool marks = true;
@@ -210,6 +212,7 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 				}
 				self->Mark(MarkType::Down);
 				if constexpr (Library::Points) {
+					Library::Delta4::Cursor_Marks(self, false);
 					Library::Delta4::Cursor_Lift(self, false);
 				}
 			} else if (Type->IsSimpleDeployer) { // +0xE13

@@ -255,6 +255,12 @@
 //   list before OnBridge is cleared (InfantryClass and UnitClass
 //   UpdatePosition; Leave_Deck). gamemd left a teleporter that arrived on
 //   the deck listed there, in limbo: a barrier, then a dangling pointer.
+// - The deploy cursor's lift of a vehicle leaves the occupation bits of
+//   its cell and of its locomotor's head-to cell as they were
+//   (UnitClass::MouseOverObject; Cursor_Marks). The Teleport locomotor
+//   clears the bits it reserved at its destination on the lift's Up and
+//   sets nothing on Down, so a moving teleport MCV under one player's
+//   mouse lost them on that computer only: a desync.
 
 #include "library/delta4.h"
 
@@ -1787,6 +1793,15 @@ namespace {
 CellClass * cursorCell = nullptr;
 std::vector<ObjectClass *> cursorFirst;
 std::vector<ObjectClass *> cursorAlt;
+// Cursor_Marks: the vehicle's cell and its locomotor's head-to cell, with
+// their occupation bits (ground, bridge) as they were before the lift.
+struct MarkedCell
+{
+	CellClass * Cell = nullptr;
+	unsigned Ground = 0;
+	unsigned Deck = 0;
+};
+MarkedCell cursorMarks[2];
 
 void Note_Order(ObjectClass * head, std::vector<ObjectClass *> & order)
 {
@@ -1825,6 +1840,32 @@ void Unpiggybacked(ObjectClass * object, ILocomotion * restored)
 		return;
 	}
 	restored->Power_On();
+}
+
+void Cursor_Marks(UnitClass * unit, bool before)
+{
+	if (!In_Series() || unit == nullptr) {
+		return;
+	}
+	if (before) {
+		CoordStruct const head = unit->Locomotor != nullptr ? unit->Locomotor->Head_To_Coord() : unit->Location; // ILocomotion slot 6
+		CoordStruct const at[2] = {unit->Location, head};
+		for (int i = 0; i < 2; ++i) {
+			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{at[i].X, at[i].Y});
+			cursorMarks[i] = MarkedCell{cell, cell != nullptr ? cell->OccupationFlags : 0u,
+				cell != nullptr ? cell->AltOccupationFlags : 0u};
+		}
+		return;
+	}
+	// The head-to cell first, then the vehicle's (the same cell twice holds
+	// the same bits).
+	for (int i = 1; i >= 0; --i) {
+		if (cursorMarks[i].Cell != nullptr) {
+			cursorMarks[i].Cell->OccupationFlags = cursorMarks[i].Ground;
+			cursorMarks[i].Cell->AltOccupationFlags = cursorMarks[i].Deck;
+		}
+		cursorMarks[i] = MarkedCell{};
+	}
 }
 
 void Cursor_Lift(UnitClass * unit, bool before)

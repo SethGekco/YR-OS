@@ -136,6 +136,11 @@ Delta 4 series):
   Afterwards drive units across that bridge cell: nothing should block
   them, and the game should not freeze or crash when the transport is
   destroyed later. Only the cell list is tested, not a teleport.
+- **A teleporting MCV in a network game.** Needs two computers (or two
+  game copies) and a mod whose MCV has Locomotor= Teleport. Order the
+  MCV to move and keep the mouse over it while it is under way, several
+  times: the game should not stop with a reconnection error. Only the
+  occupation bits around the cursor's lift are tested.
 
 ## 2. What only a person can judge (all of YR OS)
 
@@ -180,7 +185,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the 10 Delta 4 rows still being built, and Delta 5
+Not on that list: the 9 Delta 4 rows still being built, and Delta 5
 to 7 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

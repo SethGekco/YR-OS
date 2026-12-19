@@ -1008,6 +1008,18 @@ int Undeploy_Zone(BuildingClass const * building, int zone);
 // whether its building fits and put it down at the front of its cell's
 // list, on the one computer whose mouse was over it (0.4's desync fix).
 void Cursor_Lift(UnitClass * unit, bool before);
+// Cursor_Marks (the same lift; 0.4's fix for MCVs moving with the
+// Teleport locomotor): from Delta 4 the occupation bits (ground and
+// bridge) of the vehicle's cell and of its locomotor's head-to cell are
+// noted before the lift (`before` true) and put back after it. The lift
+// calls the locomotor's Mark_All_Occupation_Bits Up and Down;
+// TeleportLocomotionClass's Up clears the bits at its head-to point (the
+// destination it reserved in Find_Destination) and its Down does nothing,
+// so a teleport MCV moving under one player's mouse lost its reservation
+// on that computer only, and the games went apart (the reconnection
+// error). Other locomotors mark Up and Down alike; the bits come back the
+// same.
+void Cursor_Marks(UnitClass * unit, bool before);
 // Unpiggybacked (delta4fixes.cpp; the Drive, Jumpjet, Ship and Teleport
 // End_Piggyback): from Delta 4 the locomotor handed back to `object` is
 // powered on, unless the object is deactivated (EMP and the like) or it
