@@ -8,6 +8,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/delta4.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlay/overlayclass.h"
 #include "runtime/fixes.h"
@@ -85,6 +87,11 @@ bool BuildingClass::Mark(MarkType mark)
 	switch (mark) {
 	case MarkType::Up:
 		MapClass::Instance.RemoveContentAt(&origin, this);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 IsDestroyableObstacle= (Phobos 0.4): the
+			// zones without it.
+			Library::Delta4::Obstacle_Moved(this, false);
+		}
 		return true;
 
 	case MarkType::Down:
@@ -189,6 +196,13 @@ bool BuildingClass::Mark(MarkType mark)
 			}
 		}
 		RedrawAround(origin, width, height);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 IsDestroyableObstacle= (Phobos 0.4): the
+			// zones with it (not again for a redraw).
+			if (mark == MarkType::Down) {
+				Library::Delta4::Obstacle_Moved(this, true);
+			}
+		}
 		return true;
 	}
 

@@ -334,6 +334,7 @@ void Read_Techno_Type(TechnoTypeClass const * type, INIClass * ini)
 	Read_Parallel_Keys(type, ini);
 	Read_Income_Keys(type, ini);
 	Read_Building_Type_Keys(type, ini);
+	Read_Obstacle_Keys(type, ini);
 	Read_Deploy_Ammo_Keys(type, ini);
 	Read_Build_Limit_Keys(type, ini);
 	Read_Flh_Keys(type, ini);
@@ -403,6 +404,7 @@ void Reset()
 	Reset_Landing();
 	Reset_Anims();
 	Reset_Building_Type_Keys();
+	Reset_Obstacles();
 	Reset_Deploy_Ammo();
 	Reset_Flh();
 }

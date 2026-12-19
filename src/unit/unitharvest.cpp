@@ -292,8 +292,19 @@ int UnitClass::Mission_Harvest()
 				static_cast<short>(y + static_cast<short>(type->QueueingCell.Y))}; // +0x1618, +0x161C (low words)
 			CellStruct const none{0, 0};
 			CellStruct spot{};
-			MapClass::Instance.NearByLocation(spot, queue, 2, -1, static_cast<MovementZone>(0), false, 1, 1, false, false,
-				false, true, none, false, false); // 0x56DC20
+			// The free spot of a wheeled unit in the Normal zone.
+			int speedType = 2;
+			int movementZone = 0;
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): an amphibious harvester waits
+				// for a WaterBound refinery where it can go itself.
+				if (Library::Delta4::Waits_As_Itself(this, dock)) {
+					speedType = Type->SpeedType;       // +0x67C
+					movementZone = Type->MovementZone; // +0x5B4
+				}
+			}
+			MapClass::Instance.NearByLocation(spot, queue, speedType, -1, static_cast<MovementZone>(movementZone), false, 1, 1,
+				false, false, false, true, none, false, false); // 0x56DC20
 			if (IsNoCell(spot)) {
 				SetDestination(nullptr, true);
 			} else {

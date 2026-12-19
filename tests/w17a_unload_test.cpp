@@ -10,6 +10,8 @@
 // first-link send, destination, fire, the way out); the passengers record
 // the cell questions, Unlimbo and the slots they are sent. Not exercised:
 // LeaveTransportSound (no sounds in the test world) and the team join.
+// Library Delta 4 (Phobos 0.4): a burrowed subterranean vehicle waits to
+// come up before its DeployFire shot or its simple deploy (Emerges_First).
 // The dump's refinery smoke (BuildingClass::UpdateRefinerySmokeSystems,
 // 0x459900, pinned by w27c2_refinerysmoke_test) is checked as made: one
 // system of the refinery's type, for the refinery, with its lifetime.
@@ -36,6 +38,8 @@
 #include "session/sessionclass.h"
 #include "types/tiberiumclass.h"
 #include "unittype/unittypeclass.h"
+
+#include "saveload/classids.h"
 
 #include <cstring>
 #include <set>
@@ -232,6 +236,7 @@ int main()
 	Place(unit, Centre(5, 5));
 	unit.CurrentMission = Mission::Unload;
 	Wheels wheels;
+	wheels.RefCount = 1; // the unit's reference: a Query and Release leave it alive
 	unit.Locomotor = &wheels;
 	unit.UpdateRefinerySmokeSystems();
 	Check("slot 282: nothing for a vehicle", unit.IsAlive && unit.Animation.Value == 0);
@@ -495,6 +500,82 @@ int main()
 		type.ID[0] = '\0';
 		type.DeployFireWeapon = savedDeployWeapon;
 		unit.FireError = 1;
+	}
+	// LIBRARY Delta4 (Phobos 0.4): a subterranean vehicle below the ground,
+	// or on the ground with its Tunnel locomotor digging (Is_Moving), waits
+	// (10, a transport's answer while it moves) before the DeployFire shot
+	// or a simple deployer's deploy; gamemd fires and deploys there. A
+	// vehicle that is not subterranean, or on another locomotor (a Drive
+	// one carrying the Tunnel one on the surface), is not held.
+	{
+		struct Digger : Wheels
+		{
+			long OPENYR_SYSTEM_CALL GetClassID(ClassID * id) const override
+			{
+				*id = ClassIds::TunnelLocomotion;
+				return 0;
+			}
+		};
+		Digger digger;
+		digger.RefCount = 1;
+		type.IsSubterranean = true;
+		unit.FireError = 0;
+		auto fired = [&] {
+			reset();
+			int const answer = unit.Mission_Unload();
+			return answer >= 14 && answer <= 16 && unit.Fired.size() == 1;
+		};
+		auto held = [&] {
+			reset();
+			unit.Target = nullptr;
+			return unit.Mission_Unload() == 10 && unit.Fired.empty() && unit.Target == nullptr;
+		};
+		Library::Clear();
+		unit.Height = -100;
+		Check("delta4 burrow: none, below the ground: fires (gamemd)", fired());
+		Library::Select(Library::Id::Delta3);
+		Check("delta4 burrow: Delta3, below: fires", fired());
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		Check("delta4 burrow: below the ground: waits", held());
+		unit.Height = 0;
+		unit.Locomotor = &digger;
+		reset();
+		digger.Moving = true;
+		unit.Target = nullptr;
+		Check("delta4 burrow: digging in or out: waits", unit.Mission_Unload() == 10 && unit.Fired.empty());
+		reset();
+		digger.Moving = false;
+		{
+			int const answer = unit.Mission_Unload();
+			Check("delta4 burrow: up and idle: fires", answer >= 14 && answer <= 16 && unit.Fired.size() == 1);
+		}
+		unit.Locomotor = &wheels;
+		reset();
+		wheels.Moving = true;
+		{
+			int const answer = unit.Mission_Unload();
+			Check("delta4 burrow: driving on the surface: fires", answer >= 14 && answer <= 16 && unit.Fired.size() == 1);
+		}
+		unit.Height = -100;
+		type.IsSubterranean = false;
+		Check("delta4 burrow: not subterranean, below: fires", fired());
+		type.IsSubterranean = true;
+		// A simple deployer below: waits under Delta 4; deploys under none.
+		type.IsSimpleDeployer = true;
+		unit.Deployed = false;
+		Check("delta4 burrow: simple deployer below: waits", held() && !unit.Deployed);
+		Library::Clear();
+		reset();
+		unit.Mission_Unload();
+		Check("delta4 burrow: none, simple deployer below: deploys (gamemd)", unit.Deployed);
+		unit.Deployed = false;
+		type.IsSimpleDeployer = false;
+		type.IsSubterranean = false;
+		unit.Height = 0;
+		unit.Target = nullptr;
+		unit.FireError = 1;
+		Library::Clear();
 	}
 	// A simple deployer that fires on deploying is a deployer instead.
 	type.IsSimpleDeployer = true;

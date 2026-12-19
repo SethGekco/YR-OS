@@ -232,6 +232,14 @@ BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 				// length then.
 				aim = weapon != nullptr;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4.0.1's fix): a FeedbackWeapon=
+				// may have turned the aircraft into a type without weapon 0
+				// (Delta 4's conversion) as it fired; the length is kept.
+				if (weapon == nullptr && Library::Delta4::In_Series()) {
+					aim = false;
+				}
+			}
 			if (aim) {
 				ScaleTo(velocity, static_cast<double>(weapon->Speed)); // +0xA8
 			}

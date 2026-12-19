@@ -1574,6 +1574,14 @@ void CellClass::RecalcPassability()
 			AbstractType const kind = object->WhatAmI();
 			if (kind == AbstractType::Building) {
 				BuildingClass const * const building = static_cast<BuildingClass *>(object);
+				if constexpr (Library::Points) {
+					// LIBRARY Delta4 IsDestroyableObstacle= (Phobos 0.4): as
+					// a wall.
+					if (Library::Delta4::Obstacle_Cell(building, this)) {
+						Passability = 2;
+						return;
+					}
+				}
 				if (building->Type->FirestormWall) {
 					if (building->Owner->FirestormActive) {
 						Passability = 6;

@@ -969,6 +969,12 @@ void Ini_Sections_Freed(INIClass const * ini, void const * section);
 // SpawnManagerClass::UnlinkPointer keeps a spawn with health (so a docked
 // one going into limbo stays), and kept the deleted one's pointer.
 void Spawn_Removed(SpawnManagerClass * manager, AbstractClass * object, bool removed);
+// Keeps_Firer (delta4fixes.cpp; BulletClass::PointerExpired's Owner,
+// TechnoClass::PointerExpired's SpawnOwner, AbstractClass::
+// AnnounceExpiredPointer's call of BombListClass::PointerGotInvalid): from
+// Delta 4 an object announced without `removed` (cloaking, boarding) is
+// kept as its projectiles' firer, its spawns' carrier and its C4's planter.
+bool Keeps_Firer(AbstractClass const * object, bool removed);
 // Removed_Building, Drop_Removed (delta4fixes.cpp): from Delta 4 a
 // building taken off the map without dying (in limbo) cannot be occupied
 // or stormed (BuildingClass::CanBeOccupiedBy), and a foot on its way to
@@ -1022,6 +1028,33 @@ void Hover_Off(TechnoClass * techno);
 // another spot. Otherwise, or before Delta 4, gamemd's: the cell under
 // `at` is buildable ground.
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at);
+// Emerges_First (UnitClass::Mission_Unload; 0.4's fix): from Delta 4, a
+// subterranean vehicle below the ground or digging in or out (its Tunnel
+// locomotor moving) waits (answer 10, as a transport does) before a
+// DeployFire shot or an IsSimpleDeployer's deploy. Before: false.
+bool Emerges_First(UnitClass * unit);
+// Fly_Docks (UnitClass::MouseOverObject; 0.4's fix): from Delta 4 a
+// harvester whose MovementZone is Fly gets Enter (3), not NoEnter, over
+// an allied refinery that would take it. Before, or another building or
+// vehicle: false.
+bool Fly_Docks(UnitClass const * unit, ObjectClass const * object);
+
+// Both_Levels (MapClass::DamageArea; 0.4's fix): from Delta 4 a blast
+// takes the objects of both levels of each cell it reaches, those on a
+// bridge and those on the ground, each at its own distance. gamemd takes
+// one level for the whole blast (the bridge's when the blast is on a
+// bridge cell more than half a bridge height up, else the ground's).
+// Before Delta 4: false.
+bool Both_Levels();
+
+// Waits_As_Itself (UnitClass::Mission_Harvest; 0.4's fix): from Delta 4
+// true for a harvester whose MovementZone is AmphibiousDestroyer,
+// AmphibiousCrusher or Amphibious that waits for a WaterBound refinery:
+// its waiting place near the queueing cell is looked for with its own
+// SpeedType and MovementZone. gamemd looks as a wheeled unit in the
+// Normal zone (a land cell, perhaps out of the refinery's reach). Else
+// false.
+bool Waits_As_Itself(UnitClass const * unit, BuildingClass const * dock);
 // Palette_Count (ScenarioClass::RecalcLighting, UpdateHashPalLighting;
 // 0.4's fix): from Delta 4 a Palette= scheme list is retinted whole (its
 // `listed` schemes, two to a colour); gamemd stopped at the count of
@@ -1662,6 +1695,20 @@ void Read_Skirmish_Rules(CCINIClass * ini);
 void Reset_Skirmish();
 void Read_Building_Type_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Building_Type_Keys();
+
+// Buildings as destroyable path-finding obstacles (delta4destroyable.cpp),
+// [BuildingType] IsDestroyableObstacle=. Obstacle_Cell
+// (CellClass::RecalcPassability): a cell the building blocks, Destroyable
+// to the zones. Obstacle_Blocks (UnitClass's and InfantryClass's
+// IsCellOccupied): such a cell, and the foot's movement zone does not
+// cross walls (MapClass::MovementAdjustArray). Obstacle_Moved
+// (BuildingClass::Mark, put down: `placed`, and lifted): the cells' zones
+// worked out again in the game.
+bool Obstacle_Cell(BuildingClass const * building, CellClass const * cell);
+bool Obstacle_Blocks(FootClass const * foot, BuildingClass const * building, CellClass const * cell);
+void Obstacle_Moved(BuildingClass * building, bool placed);
+void Read_Obstacle_Keys(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Obstacles();
 
 // The simple deployer's ammo and reloading inside a transport
 // (delta4deployammo.cpp). Deploy_Locked

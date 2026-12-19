@@ -262,6 +262,13 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 		&& self->SendCommand(RadioCommand::QueryCanEnter, techno) == RadioCommand::AnswerPositive) { // slot 158
 		if (Type->MovementZone == 9) { // +0x5B4; Fly
 			action = 0x1F;
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a Fly harvester may go into a
+				// refinery.
+				if (Library::Delta4::Fly_Docks(this, object)) {
+					action = 3;
+				}
+			}
 		} else if (object != nullptr && static_cast<BuildingClass const *>(object)->Type->Grinding) { // +0x520, +0x16AD
 			action = 0xB;
 		} else {

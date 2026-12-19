@@ -474,6 +474,10 @@ int UnitClass::Mission_Unload()
 		return UnloadTransport(*this);
 	} else if (Type->DeployFire && !Type->IsSimpleDeployer) { // +0x6AC, +0xE13
 		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): a burrowed unit comes up first.
+			if (Library::Delta4::Emerges_First(this)) {
+				return 10;
+			}
 			// LIBRARY Delta2 (Phobos 0.2): DeployFireWeapon=, FireOnce=, a stop.
 			int delay = 0;
 			if (Library::Delta2::Deploy_Fire(this, delay)) {
@@ -494,6 +498,12 @@ int UnitClass::Mission_Unload()
 	}
 	if (Type->DeploysInto == nullptr) { // +0x404
 		if (Type->IsSimpleDeployer) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta4 (Phobos 0.4): a burrowed unit comes up first.
+				if (Library::Delta4::Emerges_First(this)) {
+					return 10;
+				}
+			}
 			if (Deployed) { // +0x6E0
 				Undeploy(); // 0x739CD0
 			} else {

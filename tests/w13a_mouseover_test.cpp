@@ -1215,6 +1215,28 @@ void TestUnitObject()
 	Check("enter: asked the building", unit->LastCommandTarget == depot);
 	unit->Type->MovementZone = 9;
 	CheckIs("enter: a flyer", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+	// LIBRARY Delta4 (Phobos 0.4): a Fly harvester gets Enter over a
+	// refinery that takes it; gamemd's NoEnter otherwise.
+	depot->Type->Refinery = true;
+	CheckIs("enter: a flyer at a refinery", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+	unit->Type->Harvester = true;
+	CheckIs("enter: a Fly harvester at a refinery (gamemd)", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+	Library::Clear();
+	Library::Select(Library::Id::Delta3);
+	CheckIs("enter: Delta3, a Fly harvester at a refinery", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	CheckIs("enter: Delta4, a Fly harvester at a refinery: Enter", unit->UnitClass::MouseOverObject(depot, false), 3);
+	unit->Answer = RadioCommand::AnswerNegative;
+	CheckIs("enter: Delta4, a refinery that will not take it", unit->UnitClass::MouseOverObject(depot, false), 7);
+	unit->Answer = RadioCommand::AnswerPositive;
+	depot->Type->Refinery = false;
+	CheckIs("enter: Delta4, a Fly harvester at another building", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+	unit->Type->Harvester = false;
+	depot->Type->Refinery = true;
+	CheckIs("enter: Delta4, a flyer at a refinery", unit->UnitClass::MouseOverObject(depot, false), 0x1F);
+	depot->Type->Refinery = false;
+	Library::Clear();
 	unit->Type->MovementZone = 0;
 	depot->Type->Grinding = true;
 	CheckIs("enter: a grinder", unit->UnitClass::MouseOverObject(depot, false), 0xB);

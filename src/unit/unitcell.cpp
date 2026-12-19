@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma10.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -272,6 +273,11 @@ int UnitClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 				// LIBRARY Gamma9 blocking enemy refineries and war factories
 				// (Ares 0.D): their passable cells are not crossed.
 				if (Library::Gamma9::Bars_Enemy(building, cell, Owner)) {
+					return 7;
+				}
+				// LIBRARY Delta4 IsDestroyableObstacle= (Phobos 0.4): a wall
+				// to a vehicle whose movement zone does not cross walls.
+				if (Library::Delta4::Obstacle_Blocks(this, building, cell)) {
 					return 7;
 				}
 			}

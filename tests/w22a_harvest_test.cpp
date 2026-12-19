@@ -19,7 +19,9 @@
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "spawn/slavemanagerclass.h"
 
@@ -487,6 +489,94 @@ void TestDocks()
 		&& r.Unit.MissionStatus == 2);
 }
 
+// A WaterBound refinery: its type's SpeedType is 5 (Float).
+BuildingTypeClass & WaterRefineryType()
+{
+	static BuildingTypeClass * type = [] {
+		BuildingTypeClass * const made = new BuildingTypeClass;
+		made->ArrayIndex = 4;
+		made->Refinery = true;
+		made->QueueingCell = Point2D{1, 2};
+		made->SpeedType = 5;
+		return made;
+	}();
+	return *type;
+}
+
+// LIBRARY Delta4 (Phobos 0.4): an amphibious harvester waiting for a
+// WaterBound refinery looks for the spot near its queueing cell as it
+// moves itself (SpeedType, MovementZone); gamemd as a wheeled unit in the
+// Normal zone.
+void TestWaterDock()
+{
+	RulesClass & rules = *RulesClass::Instance;
+	rules.HarvesterTooFarDistance = 5;
+	Rig r;
+	r.Type.SpeedType = 6;    // Amphibious
+	r.Type.MovementZone = 5; // Amphibious
+	Dock far;
+	far.Type = &WaterRefineryType();
+	far.Owner = &r.House;
+	far.Location = Centre(12, 5); // 1792 leptons away
+	r.Unit.Near = &far;
+	r.Unit.Any = &far;
+	r.Unit.Answer = RadioCommand::AnswerNegative;
+
+	// Water around the queueing cell (13, 7); the amphibious speed passes
+	// clear ground and water, the wheeled one (the world's) only ground.
+	GroundType::Data const savedWater = GroundType::Array[static_cast<int>(LandType::Water)];
+	float const savedClear = GroundType::Array[static_cast<int>(LandType::Clear)].Cost[6];
+	GroundType::Array[static_cast<int>(LandType::Water)].Cost[6] = 1.0f;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[6] = 1.0f;
+	for (int x = 11; x <= 15; ++x) {
+		for (int y = 5; y <= 9; ++y) {
+			CellAt(x, y)->Land = LandType::Water;
+		}
+	}
+	CellStruct const none{0, 0};
+	CellStruct const queue{13, 7};
+	CellStruct wheel{};
+	MapClass::Instance.NearByLocation(wheel, queue, 2, -1, static_cast<MovementZone>(0), false, 1, 1, false, false,
+		false, true, none, false, false);
+	CellStruct afloat{};
+	MapClass::Instance.NearByLocation(afloat, queue, 6, -1, static_cast<MovementZone>(5), false, 1, 1, false, false,
+		false, true, none, false, false);
+	Check("water dock: the wheeled spot is on land, the amphibious one on the water",
+		!Same(wheel, none) && CellAt(wheel.X, wheel.Y)->Land != LandType::Water
+		&& !Same(afloat, none) && CellAt(afloat.X, afloat.Y)->Land == LandType::Water);
+
+	auto const run = [&r](char const * name, CellStruct const & expected) {
+		r.Clear();
+		r.Unit.Destination = nullptr;
+		r.Unit.MissionStatus = 2;
+		r.Unit.UnitClass::Mission_Harvest();
+		Check(name, r.Unit.Sent.empty()
+			&& r.Unit.Destinations == std::vector<AbstractClass *>{MapClass::Instance.GetCellAt(expected)});
+	};
+	Library::Clear();
+	run("water dock: gamemd, the wheeled spot", wheel);
+	Library::Select(Library::Id::Delta3);
+	run("water dock: Delta3 as gamemd", wheel);
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	run("water dock: Delta4, its own spot", afloat);
+	r.Type.MovementZone = 0;
+	run("water dock: Delta4, a harvester of the Normal zone: the wheeled spot", wheel);
+	r.Type.MovementZone = 5;
+	far.Type = &RefineryType();
+	run("water dock: Delta4, a refinery that is not WaterBound: the wheeled spot", wheel);
+	Library::Clear();
+
+	for (int x = 11; x <= 15; ++x) {
+		for (int y = 5; y <= 9; ++y) {
+			CellAt(x, y)->Land = LandType::Clear;
+		}
+	}
+	GroundType::Array[static_cast<int>(LandType::Water)] = savedWater;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[6] = savedClear;
+	r.Unit.Destination = nullptr;
+}
+
 void TestEnterAndUseless()
 {
 	Rig r;
@@ -555,6 +645,7 @@ int main()
 	TestLookForOre();
 	TestLoad();
 	TestDocks();
+	TestWaterDock();
 	TestEnterAndUseless();
 
 	harvest = saved;

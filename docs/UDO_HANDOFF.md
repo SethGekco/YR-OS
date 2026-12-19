@@ -149,3 +149,136 @@ Checked: a scratch copy byte-matched per piece and as a whole tree; both
 builds compile the touched files. The full native and win32 suites run
 in the night window (01:00, `re/verify/night-run.sh`) before this
 commit lands; this entry is updated if anything changes.
+
+### Add Delta 4 destroyable building obstacles (2026-12-18)
+
+Files: `src/library/delta4destroyable.cpp` (new), `src/library/delta4.h`,
+`src/library/delta4.cpp`, `src/cell/cellclass.cpp`
+(CellClass::RecalcPassability), `src/unit/unitcell.cpp` and
+`src/infantry/infantryoccupy.cpp` (IsCellOccupied),
+`src/building/buildingmark.cpp` (BuildingClass::Mark),
+`tests/delta4_obstacle_test.cpp` (new), `docs/LIBRARIES.md` (the Delta 4
+row "Buildings considered as destroyable pathfinding obstacles").
+
+Phobos 0.4's `[BuildingType] IsDestroyableObstacle=`: the building's
+cells count as a wall's for path finding. Only the movement zones that
+cross walls plan through it and shoot their way through an enemy's; any
+other ground unit is stopped there. A building that is put down or lifted
+during the game recalculates its cells and their zones.
+
+What it changes in the game: nothing unless a mod picks Phobos 0.4 (the
+Delta 4 series) and sets the key. The hooks are behind
+`Library::Points`, like every library row.
+
+Port: yes, if Udo's Revenge carries the libraries. The four hooks are a
+few lines each, beside the Gamma 6 IsPassable= hooks in the same places.
+
+### Add two Delta 4 fixes: firer references and a converted aircraft's aim (2026-12-18)
+
+Files: `src/library/delta4fixes.cpp` (Keeps_Firer), `src/library/delta4.h`,
+`src/bullet/bulletclass.cpp` (BulletClass::PointerExpired),
+`src/techno/technoexpire.cpp` (TechnoClass::PointerExpired),
+`src/abstract/abstractclass.cpp` (AnnounceExpiredPointer's bomb list
+call), `src/aircraft/aircrafttarget.cpp` (AircraftClass::Fire),
+`tests/delta4_firer_test.cpp` (new), `tests/w13f_fire_test.cpp`,
+`docs/LIBRARIES.md` (two Delta 4 rows).
+
+Phobos 0.4's reference fix: an object that cloaks or boards a transport
+stays the firer of its projectiles in flight, the carrier of its spawns
+and the planter of its bombs, so their kills still give it experience.
+Phobos 0.4.0.1's fix: if a FeedbackWeapon= turns an aircraft into a type
+without weapon 0 as it fires, AircraftClass::Fire no longer reads that
+weapon's Speed through null.
+
+What it changes in the game: nothing unless a mod picks Phobos 0.4 (the
+Delta 4 series). Everything is behind `Library::Points`.
+
+Port: yes, if Udo's Revenge carries the libraries. Each hook sits next to
+an existing Gamma 6 or Fixes branch in the same function.
+
+### Add Delta 4 fixes for burrowed deploys and Fly harvesters (2026-12-18)
+
+Files: `src/library/delta4fixes.cpp` (Emerges_First, Fly_Docks),
+`src/library/delta4.h`, `src/unit/unitunload.cpp` (UnitClass::Mission_Unload),
+`src/unit/unitmouse.cpp` (UnitClass::MouseOverObject),
+`tests/w17a_unload_test.cpp`, `tests/w13a_mouseover_test.cpp`,
+`docs/LIBRARIES.md` (two Delta 4 rows).
+
+Phobos 0.4's fix: a subterranean vehicle below the ground, or digging in
+or out on its Tunnel locomotor, no longer fires its DeployFire weapon or
+deploys as an IsSimpleDeployer down there. The Unload mission answers 10
+and waits until it is up, the same wait gamemd already uses for a
+transport (its unloading waits while the locomotor moves).
+
+Second fix: a MovementZone=Fly harvester can be clicked into an allied
+refinery. gamemd showed NoEnter at every building for a Fly vehicle; now
+a Fly harvester gets Enter at a refinery that would take it. Other
+buildings still show NoEnter.
+
+What it changes in the game: nothing unless a mod picks Phobos 0.4 (the
+Delta 4 series). Everything is behind `Library::Points`.
+
+Port: yes, if Udo's Revenge carries the libraries. The unload hooks are
+the first lines of their branches in Mission_Unload; the mouse hook sits
+inside the Fly branch of the "enter an allied building" test.
+
+### Add the Delta 4 fix for blasts on both bridge levels (2026-12-19)
+
+Files: `src/map/mapclass.cpp` (`MapClass::DamageArea`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Both_Levels`), `tests/w11a_damage_test.cpp`,
+`docs/LIBRARIES.md`.
+
+Phobos 0.4: "widespread damage caused by detonation on the bridge/ground
+cannot affect objects on the ground/bridge who are in the opposite case".
+gamemd's `DamageArea` (0x489280) picks one list for the whole blast: a
+blast on a bridge cell more than half a bridge height up lists every
+reached cell's `AltObject` (what is on bridges), any other blast every
+cell's `FirstObject` (the ground). So a blast on a bridge spared the
+ground under and beside it, and a ground blast spared a bridge over it.
+With Delta 4 chosen, each reached cell's other list is gone through
+too, with the same checks (the source and DamageSelf, HarvesterImmune,
+a building's distance, the iron curtain) and each object's own 3D
+distance, so the warhead's spread decides who is hit: a blast on a
+400-lepton bridge reaches the ground under it from a CellSpread of about 1.56 up.
+
+What it changes in the game: nothing without Delta 4. With it, splash
+damage on and under bridges.
+
+Checked: compiles in both builds; the test cases (gamemd, Delta 3,
+Delta 4 on the bridge and on the ground, one cell's spread) run in the
+night suite.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: the same point
+after the object loop in its `DamageArea`.
+
+### Add the Delta 4 fix for amphibious harvesters at refineries on water (2026-12-19)
+
+Files: `src/unit/unitharvest.cpp` (`UnitClass::Mission_Harvest`),
+`src/library/delta4fixes.cpp`, `src/library/delta4.h`
+(`Library::Delta4::Waits_As_Itself`), `tests/w22a_harvest_test.cpp`,
+`docs/LIBRARIES.md`.
+
+Phobos 0.4: "harvesters with amphibious movement zone can not
+automatically return to refineries with WaterBound on water surface".
+When a full harvester's refinery is out of reach
+(HarvesterTooFarDistance) or refuses the link, MissionStatus 2 sends it
+to a free spot near the refinery's QueueingCell. gamemd looks for that
+spot as a wheeled unit in the Normal zone (`NearByLocation` with speed
+type 2 and movement zone 0, pushed at 0x73ED5E), so for a WaterBound
+refinery the spot is on land, and if that land is out of the
+refinery's reach the harvester drives there and waits for good. With
+Delta 4 chosen, a harvester whose MovementZone is AmphibiousDestroyer,
+AmphibiousCrusher or Amphibious looks with its own SpeedType and
+MovementZone when the refinery's type is WaterBound (kept as the
+type's SpeedType 5). Every other harvester and refinery is as gamemd.
+
+What it changes in the game: nothing without Delta 4. With it,
+amphibious harvesters waiting for a sea refinery wait on the water near
+it.
+
+Checked: compiles in both builds; the test (gamemd, Delta 3, Delta 4,
+a Normal-zone harvester, a land refinery) runs in the night suite.
+
+Port: yes, if Udo's Revenge has the Delta 4 library: the same two
+arguments of that `NearByLocation` call.

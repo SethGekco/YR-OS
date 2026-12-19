@@ -6,6 +6,7 @@
 #include "library/alpha2.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/gamma8.h"
 #include "library/library.h"
@@ -472,7 +473,8 @@ int BulletClass::GetAnimFrame() const
 void BulletClass::PointerExpired(AbstractClass * object, bool removed)
 {
 	ObjectClass::PointerExpired(object, removed); // 0x5F5230
-	if (Owner == object) { // +0xB0
+	// LIBRARY Delta4 (Phobos 0.4): a firer that cloaks or boards stays it.
+	if (Owner == object && !(Library::Points && Library::Delta4::Keeps_Firer(object, removed))) { // +0xB0
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): the firer's house kept.
 			Library::Delta3::Firer_Gone(this);

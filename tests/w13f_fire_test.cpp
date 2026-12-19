@@ -13,6 +13,7 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
@@ -310,6 +311,20 @@ void TestHoming(Things & t)
 		Check("homing, no weapon 0: not scaled", std::fabs(Length(shot.Velocity) - Length(shot.Launched))
 			<= 0.02 * Length(shot.Launched) + 0.02);
 	}
+	// LIBRARY Delta4 (Phobos 0.4.0.1's fix, a FeedbackWeapon= conversion):
+	// the same in every build in the Delta 4 series.
+	Library::Clear();
+	Library::Select(Library::Id::Delta4);
+	Ready(t, shot);
+	t.Shell.ROT = 1;
+	t.Jet.Location.Z = 1000;
+	Place(t.Target, Centre(10, 11));
+	t.Type.Weapon[0].WeaponType = nullptr;
+	t.Jet.Fire(&t.Target, 1);
+	t.Type.Weapon[0].WeaponType = &t.Gun;
+	Library::Clear();
+	Check("delta4, homing, no weapon 0: not scaled", std::fabs(Length(shot.Velocity) - Length(shot.Launched))
+		<= 0.02 * Length(shot.Launched) + 0.02);
 
 	// ROT 2 is left as launched.
 	Ready(t, shot);

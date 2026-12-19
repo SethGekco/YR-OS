@@ -155,6 +155,42 @@
 //   (Join_Members, Planning::JoinMembers). A member joined with another's
 //   order takes its own order to go in when it comes (Own_Entering_Order,
 //   Planning::AddOrder; gamemd keeps the first).
+// - An object that only leaves the map for a while (it cloaks, boards a
+//   transport, goes into a building: AnnounceExpiredPointer without
+//   `removed`) stays the firer of its projectiles in flight (BulletClass::
+//   PointerExpired's Owner), the carrier of its spawns (TechnoClass::
+//   PointerExpired's SpawnOwner) and the planter of its C4 (BombListClass::
+//   PointerGotInvalid), so their kills still count for it (Keeps_Firer).
+//   The page names these three as its examples. Its deletion (`removed`)
+//   still clears them.
+// - A subterranean vehicle (MovementZone=Subterrannean) below the ground
+//   or on its way down or up (its height under 0, or its Tunnel
+//   locomotor's digging under way: Is_Moving) waits to come up before it
+//   deploys: a DeployFire type fires at its cell, an IsSimpleDeployer
+//   deploys or undeploys (UnitClass::Mission_Unload; Emerges_First). A
+//   transport already waits so (gamemd's unloading waits while the
+//   locomotor moves, answer 10); these wait the same way. gamemd fired or
+//   deployed below the ground.
+// - A MovementZone=Fly harvester may be sent into an allied refinery that
+//   takes it (the mouse's Enter, UnitClass::MouseOverObject; Fly_Docks):
+//   gamemd shows NoEnter at every building for a Fly vehicle, so such a
+//   harvester docked only of its own accord. Other buildings keep NoEnter.
+// - A blast reaches both levels of every cell in its spread
+//   (MapClass::DamageArea; Both_Levels): what is on a bridge and what is
+//   on the ground, under the bridge or beside it, each at its own
+//   distance from the blast. gamemd lists one level for the whole blast:
+//   a bridge's objects when the blast is on a bridge cell more than half
+//   a bridge height up, else the ground's, so a blast on a bridge spared
+//   the ground beside it and one on the ground spared a bridge over it.
+// - An amphibious harvester (MovementZone AmphibiousDestroyer,
+//   AmphibiousCrusher or Amphibious) that waits for a WaterBound
+//   refinery looks for its waiting place near the refinery's queueing
+//   cell as it moves itself, its SpeedType and MovementZone
+//   (UnitClass::Mission_Harvest; Waits_As_Itself). gamemd looks for the
+//   place of a wheeled unit in the Normal zone, a land cell for a
+//   refinery on water, which can be out of the refinery's reach
+//   (HarvesterTooFarDistance): the harvester went there and waited for
+//   good instead of coming back to unload.
 
 #include "library/delta4.h"
 
@@ -166,6 +202,8 @@
 #include "foot/footclass.h"
 #include "target/targetclass.h"
 #include "planning/planningtokenclass.h"
+#include "platform/com.h"
+#include "saveload/classids.h"
 #include "event/eventclass.h"
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "locomotion/locomotionclass.h"
@@ -606,6 +644,57 @@ int Palette_Count(int colours, int listed)
 	return In_Series() ? listed : colours;
 }
 
+bool Emerges_First(UnitClass * unit)
+{
+	if (!In_Series() || unit->Type == nullptr || !unit->Type->IsSubterranean) { // +0xD2C
+		return false;
+	}
+	if (unit->GetHeight() < 0) { // slot 114
+		return true;
+	}
+	// On the ground: digging in or out only on the Tunnel locomotor itself
+	// (a Drive locomotor carrying it drives on the surface).
+	ILocomotion * const locomotor = unit->Locomotor; // +0x674
+	if (locomotor == nullptr) {
+		return false;
+	}
+	COM::IPersist * persist = nullptr;
+	LocomotionClass::AssignPersist(&persist, &locomotor); // 0x45AEA0
+	if (persist == nullptr) {
+		return false;
+	}
+	ClassID id{};
+	persist->GetClassID(&id); // IPersist slot 3
+	persist->Release();
+	return Platform_SameId(id, ClassIds::TunnelLocomotion) && locomotor->Is_Moving(); // ILocomotion slot 4
+}
+
+bool Fly_Docks(UnitClass const * unit, ObjectClass const * object)
+{
+	if (!In_Series() || unit->Type == nullptr || !unit->Type->Harvester || object == nullptr // +0xE0E
+		|| object->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	BuildingTypeClass const * const type = static_cast<BuildingClass const *>(object)->Type;
+	return type != nullptr && type->Refinery; // +0x16BB
+}
+
+bool Both_Levels()
+{
+	return In_Series();
+}
+
+bool Waits_As_Itself(UnitClass const * unit, BuildingClass const * dock)
+{
+	if (!In_Series() || unit == nullptr || dock == nullptr) {
+		return false;
+	}
+	int const zone = unit->Type->MovementZone;
+	bool const amphibious = zone == 3 || zone == 4 || zone == 5; // AmphibiousDestroyer, AmphibiousCrusher, Amphibious
+	// WaterBound= is kept as the building type's SpeedType 5 (Float).
+	return amphibious && dock->Type->SpeedType == 5;
+}
+
 bool Deploy_Here(UnitClass * unit, CoordStruct const & at)
 {
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y});
@@ -789,6 +878,11 @@ void Drop_Removed(FootClass * foot)
 	if (Removed_Target(foot->Target)) {
 		foot->SetTarget(nullptr);
 	}
+}
+
+bool Keeps_Firer(AbstractClass const * object, bool removed)
+{
+	return !removed && object != nullptr && In_Series();
 }
 
 void Spawn_Removed(SpawnManagerClass * manager, AbstractClass * object, bool removed)

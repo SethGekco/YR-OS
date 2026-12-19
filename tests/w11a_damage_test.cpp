@@ -41,6 +41,7 @@
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/initialvalues.h"
+#include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "runtime/fixes.h"
@@ -487,8 +488,47 @@ void TestAir()
 		at.Z = BridgeHeight / 2 + 1;
 		Blast(at, 100);
 		Check("bridge: above that the bridge's list", Hits(under) == 0 && Hits(above) == 1);
+
+		// LIBRARY Delta4 (Phobos 0.4): both levels of every cell, each at
+		// its own distance. Two cells' spread (512) reaches 400 down, and
+		// a cell beside at sqrt(256^2 + 400^2) = 474; one cell's does not.
+		warhead.CellSpread = 2.0f;
+		Struck beside(AbstractType::Infantry);
+		Place(beside, Centre(6, 5));
+		at.Z = BridgeHeight;
+		Library::Clear();
+		blows.clear();
+		Blast(at, 100);
+		Check("both levels: gamemd, a blast on the bridge spares the ground under it and beside it",
+			Hits(under) == 0 && Hits(beside) == 0 && Hits(above) == 1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta3);
+		blows.clear();
+		Blast(at, 100);
+		Check("both levels: Delta3 as gamemd", Hits(under) == 0 && Hits(beside) == 0 && Hits(above) == 1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta4);
+		blows.clear();
+		Blast(at, 100);
+		Check("both levels: Delta4, a blast on the bridge reaches the ground under it and beside it",
+			Hits(under) == 1 && Hits(beside) == 1 && Hits(above) == 1);
+		Check("both levels: Delta4, the ground under it at its distance",
+			Last(under) != nullptr && Last(under)->Distance == BridgeHeight);
+		at.Z = 0;
+		blows.clear();
+		Blast(at, 100);
+		Check("both levels: Delta4, a blast on the ground reaches the bridge over it",
+			Hits(under) == 1 && Hits(beside) == 1 && Hits(above) == 1);
+		warhead.CellSpread = 1.0f;
+		at.Z = BridgeHeight;
+		blows.clear();
+		Blast(at, 100);
+		Check("both levels: Delta4, one cell's spread does not reach the ground",
+			Hits(under) == 0 && Hits(beside) == 0 && Hits(above) == 1);
+		Library::Clear();
 		world.At(5, 5).FirstObject = nullptr;
 		world.At(5, 5).AltObject = nullptr;
+		world.At(6, 5).FirstObject = nullptr;
 	}
 	Clear();
 }

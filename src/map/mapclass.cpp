@@ -2408,6 +2408,77 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			}
 			add(object, distance);
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta4 (Phobos 0.4): the other level of the cell too,
+			// what is on the ground for a blast on a bridge and what is on
+			// a bridge for one on the ground, each at its own distance and
+			// taken as the listed level is (the source, HarvesterImmune, a
+			// building's distance, the iron curtain).
+			if (Library::Delta4::Both_Levels()) {
+				for (ObjectClass * object = useAlt ? here->FirstObject : here->AltObject; object != nullptr;
+					object = object->NextObject) {
+					// The source itself only when its type has DamageSelf, or for
+					// the crush warhead.
+					// LIBRARY Delta3 AllowDamageOnSelf= (Phobos 0.3): the warhead's say.
+					if (object == source && !source->GetTechnoType()->DamageSelf && !crush
+						&& !(Library::Points && Library::Delta3::Damages_Self(warhead))) { // slot 33; +0xCA0
+						continue;
+					}
+					if (!object->IsAlive) {
+						continue;
+					}
+					// With HarvesterImmune the rules' harvester types are spared.
+					if (object->WhatAmI() == AbstractType::Unit
+						&& (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::HarvesterImmune)) != 0) { // 0x800
+						ObjectTypeClass const * const type = object->GetType(); // slot 34
+						bool spared = false;
+						for (int k = 0; k < rules->HarvesterUnit.Count; ++k) { // +0xB3C
+							if (static_cast<ObjectTypeClass const *>(rules->HarvesterUnit.Items[k]) == type) {
+								spared = true;
+								break;
+							}
+						}
+						if (spared) {
+							continue;
+						}
+					}
+					int distance;
+					if (object->WhatAmI() == AbstractType::Building) {
+						// A building is as far away as the cell of it that was
+						// reached; in the blast's own cell it is at distance 0,
+						// unless the blast is more than two levels above the
+						// cell: then the distance less two levels.
+						CoordStruct ground;
+						here->GetCoords(&ground); // slot 18
+						if (i != 0) {
+							distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
+								+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
+								+ static_cast<double>(coords.Z - ground.Z) * (coords.Z - ground.Z)));
+						} else if (coords.Z - ground.Z > ComputedLevelHeight * 2) { // 0x89E870
+							here->GetCoords(&ground); // asked again
+							distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
+								+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
+								+ static_cast<double>(coords.Z - ground.Z) * (coords.Z - ground.Z)))
+								- ComputedLevelHeight * 2;
+						} else {
+							distance = 0;
+						}
+					} else {
+						CoordStruct where;
+						object->GetTargetCoords(&where); // slot 41
+						distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - where.X) * (coords.X - where.X)
+							+ static_cast<double>(coords.Y - where.Y) * (coords.Y - where.Y)
+							+ static_cast<double>(coords.Z - where.Z) * (coords.Z - where.Z)));
+					}
+					if (pinpoint && i == 0 && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 // +0x14, bit 0
+						&& object->IsIronCurtained() && static_cast<TechnoClass const *>(object)->ForceShielded == 0
+						&& distance < 0x55) {
+						nullified = true;
+					}
+					add(object, distance);
+				}
+			}
+		}
 	}
 
 	if constexpr (Library::Points) {

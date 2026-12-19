@@ -9,6 +9,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -249,6 +250,11 @@ int InfantryClass::IsCellOccupied(CellClass * destination, FacingType facing, in
 				// LIBRARY Gamma6 IsPassable= (Ares 0.7): walked over.
 				if (Library::Gamma6::Is_Passable(building)) {
 					continue;
+				}
+				// LIBRARY Delta4 IsDestroyableObstacle= (Phobos 0.4): a wall
+				// to a soldier whose movement zone does not cross walls.
+				if (Library::Delta4::Obstacle_Blocks(this, building, destination)) {
+					return MoveNo;
 				}
 			}
 			// A laser fence post standing open (frames 8 and 12).

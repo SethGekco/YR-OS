@@ -8,6 +8,7 @@
 #include "game/typeselecting.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
+#include "library/delta4.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "object/objectclass.h"
@@ -387,8 +388,9 @@ void AbstractClass::AnnounceExpiredPointer(AbstractClass * object, bool removed)
 		Announce(PointerExpiredNotification::NotifyInvalidObject, object, removed);
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma6 (Ares 0.6): an Ivan that cloaks stays its
-			// bomb's owner.
-			if (!Library::Gamma6::Only_Cloaking(object, removed)) {
+			// bomb's owner; LIBRARY Delta4 (Phobos 0.4): one that boards
+			// too.
+			if (!Library::Gamma6::Only_Cloaking(object, removed) && !Library::Delta4::Keeps_Firer(object, removed)) {
 				BombListClass::Instance.PointerGotInvalid(object);
 			}
 		} else {

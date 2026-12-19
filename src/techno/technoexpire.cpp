@@ -55,8 +55,9 @@ void TechnoClass::PointerExpired(AbstractClass * object, bool removed)
 	bool lost = true; // the target is lost (the stack slot of `object`, reused)
 	if (object == SpawnOwner) { // +0x2D4
 		if constexpr (Library::Points) {
-			// LIBRARY Gamma6 (Ares 0.6): a carrier that cloaks stays it.
-			if (!Library::Gamma6::Only_Cloaking(object, removed)) {
+			// LIBRARY Gamma6 (Ares 0.6): a carrier that cloaks stays it;
+			// LIBRARY Delta4 (Phobos 0.4): one that boards too.
+			if (!Library::Gamma6::Only_Cloaking(object, removed) && !Library::Delta4::Keeps_Firer(object, removed)) {
 				SpawnOwner = nullptr;
 			}
 		} else {
