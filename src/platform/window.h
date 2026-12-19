@@ -57,6 +57,22 @@ extern bool (*PeekMessageHandler)(Message * message, unsigned first, unsigned la
 int Peek_Window_Message(Message * message, void * window, unsigned first, unsigned last, unsigned remove);
 extern int (*PeekWindowMessageHandler)(Message * message, void * window, unsigned first, unsigned last, unsigned remove);
 
+// The host's key repeat, made Windows' (true unless a test turns it off).
+// Windows repeats a held key as more WM_KEYDOWNs with bit 30 of lParam set
+// (the key was down before) and sends no WM_KEYUP until the key is let go;
+// gamemd counts on that (InputManagerClass::Message_Handler drops a
+// repeat, a command like the planning mode's acts on the release). Under
+// Wine in a nested X server (Xephyr, tools/launch.sh OPENYR_NESTED) the
+// outer server's repeat reaches the game as a real release and a real
+// press with the same time, 25 a second while a key is held: holding the
+// planning mode key left the mode and entered it again each time.
+// Peek_Window_Message takes such a release (WM_KEYUP or WM_SYSKEYUP with
+// the press of the same key at the same time behind it in the queue) off
+// the queue unseen and hands the press on with bit 30 set, as Windows
+// would. A real release then a real press of a key are never the same
+// millisecond; on Windows and on a plain X display this never happens.
+extern bool CollapseHostKeyRepeat;
+
 // Stand in for the kernel object calls: CreateMutexA (0x7E1248, no
 // security, not owned) with GetLastError (0x7E1200) right after it,
 // OpenEventA (0x7E123C, EVENT_MODIFY_STATE, inheritable), SetEvent

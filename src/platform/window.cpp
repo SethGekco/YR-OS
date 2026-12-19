@@ -73,8 +73,11 @@ bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove)
 }
 
 int (*PeekWindowMessageHandler)(Message * message, void * window, unsigned first, unsigned last, unsigned remove) = nullptr;
+bool CollapseHostKeyRepeat = true;
 
-int Peek_Window_Message(Message * message, void * window, unsigned first, unsigned last, unsigned remove)
+namespace {
+
+int Peek_Queue(Message * message, void * window, unsigned first, unsigned last, unsigned remove)
 {
 	if (PeekWindowMessageHandler != nullptr) {
 		return PeekWindowMessageHandler(message, window, first, last, remove);
@@ -89,6 +92,52 @@ int Peek_Window_Message(Message * message, void * window, unsigned first, unsign
 #else
 	return 0;
 #endif
+}
+
+// The press a collapsed release stood before (CollapseHostKeyRepeat): its
+// key and time, marked as a repeat when it is handed on.
+bool RepeatPending = false;
+std::uintptr_t RepeatKey = 0;
+unsigned RepeatTime = 0;
+
+} // namespace
+
+int Peek_Window_Message(Message * message, void * window, unsigned first, unsigned last, unsigned remove)
+{
+	for (;;) {
+		int const got = Peek_Queue(message, window, first, last, remove);
+		if (got == 0 || !CollapseHostKeyRepeat) {
+			return got;
+		}
+		unsigned const id = message->Id;
+		if (id == 0x100 || id == 0x104) { // WM_KEYDOWN, WM_SYSKEYDOWN
+			if (RepeatPending && message->WParam == RepeatKey && message->Time == RepeatTime) {
+				message->LParam |= 0x40000000; // the key was down before
+				if ((remove & 1) != 0) {
+					RepeatPending = false;
+				}
+			}
+			return got;
+		}
+		if (id != 0x101 && id != 0x105) { // WM_KEYUP, WM_SYSKEYUP
+			return got;
+		}
+		Message next;
+		unsigned const press = id - 1;
+		if (Peek_Queue(&next, message->Window, press, press, 0) == 0 || next.Id != press
+			|| next.WParam != message->WParam || next.Time != message->Time) {
+			return got;
+		}
+		// The host's repeat: the release goes, the press stays for the
+		// next read.
+		if ((remove & 1) == 0) {
+			Message taken;
+			Peek_Queue(&taken, message->Window, id, id, 1); // PM_REMOVE
+		}
+		RepeatPending = true;
+		RepeatKey = message->WParam;
+		RepeatTime = message->Time;
+	}
 }
 
 void * (*CreateMutexHandler)(char const * name, unsigned * lastError) = nullptr;
