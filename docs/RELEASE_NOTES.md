@@ -1,0 +1,61 @@
+# YR OS release notes
+
+One section per release, newest first. `tools/release.sh <version>` puts
+the section of that version into the release's text on GitHub.
+
+## 2026.12.20
+
+Every change since 2026.12.19 is in a plugin, behind a check that the
+plugin is chosen: with no plugin chosen the game is meant to play as
+before, a carbon copy of `gamemd.exe` 1.001, bugs included. The plugins
+are off until a game folder turns them on.
+
+**New plugins**
+
+- `Beta4` and `Beta5`: **NPatch Extended** (NPExt), on NPatch SE and on
+  NPatch AE. 104 of its 124 documented changes are built (5 of them in
+  part): its new keys (vehicle-to-vehicle deploy, cyclic Gattlings, the
+  EMP rewrite, screen shakes, Cluster= airbursts, AI build limits and
+  more) and 78 of its 99 numbered bug fixes (some in part). The other 21
+  fixes are not built: for most the manual names the bug but not how to
+  make it happen, and each row of `docs/LIBRARIES.md` says why. Under
+  these two series the 18 keys NPatch Extended no longer reads keep their
+  defaults.
+- `Beta6`: **NPSE 2.0**, from the three parts of its manual that could be
+  found. 28 of its 31 documented changes are built (7 in part): the
+  cloning facility, CloakStop=, FireWhileMoving=, TreeTargeting=,
+  per-building PrismType= keys, shrapnel and EMP changes and others.
+- `LiveRules`: YR OS's own plugin for **modding while playing**. Save
+  `rulesmd.ini` or `artmd.ini` during a skirmish or campaign game, or
+  press the Reload rules key, and units, weapons and warheads take the new
+  values at once. It plays the part YR Dynamic Patcher played for the
+  original game (changing stats during a game), without patching any
+  program code. Network games never reload. See "LiveRules" in
+  `docs/PLUGINS.md`.
+
+**Grown plugins**
+
+- `Delta4` (Phobos 0.4): 17 more fixes (fast walkers, magnetron-lifted
+  hovers, aircraft over water, carriers near bridges, teleporting units,
+  jumpjet harvesters and others).
+- `Delta5` (Phobos 0.4.0.2): new, with its fixes.
+- `Delta6` (Phobos 0.5, unfinished): new. 115 of its about 510 changes
+  are built; the rest are listed as planned.
+
+**Documentation**
+
+- `README.md` lists every file YR OS reads from your game folder, which
+  are required, which are only for setup and which are optional.
+- `docs/STATUS.md` says what works, what has been tested and how, and
+  what has not.
+- `docs/PLUGINS.md` explains how plugins work, how to turn them on and
+  how to write your own, with a worked example.
+
+**Not checked in a game:** none of the new plugin changes has been seen in
+a game yet. Each has a test of the decision it makes; how it looks, sounds
+and plays is for players to check (`docs/HUMAN_CHECKS_ROWS.md`). Reports
+are very welcome.
+
+## 2026.12.19
+
+The first release.

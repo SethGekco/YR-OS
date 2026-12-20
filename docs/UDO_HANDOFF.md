@@ -3415,3 +3415,14 @@ LiveRules. STATUS.md's test results are filled in after the release gate.
 
 **Port:** the game-file list applies to Udo's Revenge as well, if it
 reads the same archives.
+
+## 2026-12-20: release notes per version
+
+**Files:** `docs/RELEASE_NOTES.md` (new: one section per release),
+`tools/release.sh` (the release text now names the required game files,
+says what has been tested, explains the plugins and adds the version's
+section of RELEASE_NOTES.md), `docs/LIBRARIES.md` (the withdrawn-keys row
+says 18 keys, the count the code skips). No code.
+
+**Port:** if Udo's Revenge publishes releases, the same per-version notes
+file works there.

@@ -97,15 +97,22 @@ chmod +x "$out/linux/YR-OS/yros-setup" "$out/linux/YR-OS/play-yros.sh"
 tar -C "$out/linux" --owner=0 --group=0 -czf "$out/YR-OS-$version-linux.tar.gz" YR-OS
 (cd "$out" && sha256sum "YR-OS-$version-windows.zip" "YR-OS-$version-linux.tar.gz" >SHA256SUMS.txt)
 
+# This version's section of docs/RELEASE_NOTES.md (none: left out).
+changes=$(awk -v head="## $version" '$0 == head {f = 1; next} /^## / {f = 0} f' "$here/docs/RELEASE_NOTES.md" 2>/dev/null)
 cat >"$out/notes.md" <<EOF
 YR OS $version: an attempt at a carbon copy of Yuri's Revenge's program
 (gamemd.exe 1.001), rebuilt as C++. **No fixes, no optimizations**: it is
 meant to play exactly like the original, bugs included. Anything that plays
 differently from the original is a bug: please open an issue.
 
-**You need your own copy of Yuri's Revenge.** These downloads contain none
-of the game's files; yros-setup copies the original program's dialogs, icons
-and text from your own gamemd.exe. Each download's README.txt has the steps.
+**You need your own copy of Red Alert 2 with Yuri's Revenge, version
+1.001.** These downloads contain none of the game's files. YR OS reads your
+copy's archives (ra2md.mix, langmd.mix, ra2.mix, language.mix, multi.mix,
+multimd.mix and blowfish.dll are required; maps, music and movies are
+optional), and yros-setup copies the original program's dialogs, icons and
+text from your own gamemd.exe. The README's "What you need from your own
+copy of the game" lists every file and what it is for. Each download's
+README.txt has the steps.
 
 - **Windows**: YR-OS-$version-windows.zip. The game asks for its disc as
   the original does; without the disc, mount the included stand-in disc
@@ -114,8 +121,20 @@ and text from your own gamemd.exe. Each download's README.txt has the steps.
 - **Linux**: YR-OS-$version-linux.tar.gz, the same program with a Wine
   launcher (play-yros.sh; needs Wine 9 or newer).
 
-Plugins reproducing RockPatch, NPatch, Ares and Phobos tags are included,
-off unless a game folder turns them on: see docs/PLUGINS.md.
+**What has been tested:** every function of the original program is
+rewritten and has a test, and whole AI skirmishes play out frame for frame
+like the original's. It has only run under Wine on one Linux machine and
+been played by one person; there is no online play and no extension DLLs.
+docs/STATUS.md has the details.
+
+**Plugins** reproducing RockPatch, NPatch, NPatch Extended, NPSE 2.0, Ares
+and Phobos tags are built in, plus LiveRules for changing a mod while
+playing. They are off until a game folder turns them on with a small
+openyr-libraries.ini. docs/PLUGINS.md explains how they work, what each
+covers and how to write your own; none has yet been compared side by side
+with the real extension in a game.
+
+$changes
 
 Free software under the GNU GPL, version 3 or later. Not made, endorsed or
 supported by Electronic Arts, which owns Command & Conquer, Red Alert 2,
