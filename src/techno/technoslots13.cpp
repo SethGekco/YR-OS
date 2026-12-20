@@ -9,8 +9,10 @@
 #include "house/houseclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
+#include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -201,6 +203,15 @@ void TechnoClass::OnFinishRepair()
 	SetRepairState(0); // slot 103
 	double const health = GetHealthPercentage(); // 0x5F5C60
 	static_cast<BuildingClass *>(this)->ToggleDamagedAnims(!(health > RulesClass::Instance->ConditionYellow)); // +0x1700; 0x451EE0
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): the damage smoke goes too, as
+		// the repair's own step (UpdateRepairs) lets it go above
+		// ConditionYellow; gamemd's engineer repair leaves it burning.
+		if (Library::Delta6::In_Series() && health > RulesClass::Instance->ConditionYellow
+			&& DamageParticleSystem != nullptr) { // +0x310
+			DamageParticleSystem->UnInit(); // slot 62
+		}
+	}
 	CoordStruct coords{};
 	VocClass::PlayAt(RulesClass::Instance->BuildingRepairedSound, *GetCoords(&coords)); // +0x1C4; 0x7509E0
 }

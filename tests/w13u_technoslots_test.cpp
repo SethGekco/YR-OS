@@ -25,6 +25,8 @@
 #include "capture/capturemanagerclass.h"
 #include "display/displayclass.h"
 #include "house/houseclass.h"
+#include "library/library.h"
+#include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "trigger/destroyedobjects.h"
@@ -276,6 +278,26 @@ void TestFinishRepair(Rig & r)
 	building.OnFinishRepair();
 	Check("repair building: at yellow, damaged", building.IsDamaged);
 	RulesClass::Instance->ConditionYellow = 0.5;
+	// The damage smoke: gamemd leaves it; LIBRARY Delta6 (Phobos 0.5's
+	// fix) lets it go above ConditionYellow.
+	static ParticleSystemClass * const smoke = new ParticleSystemClass; // never deleted
+	building.DamageParticleSystem = smoke;
+	building.Health = 50;
+	smoke->TimeToDie = false;
+	building.OnFinishRepair();
+	Check("repair building: the smoke left (gamemd)", !smoke->TimeToDie);
+	Library::Select(Library::Id::Delta6);
+	building.Health = 50;
+	building.OnFinishRepair();
+	Check("repair building, delta6: the smoke goes", smoke->TimeToDie);
+	smoke->TimeToDie = false;
+	RulesClass::Instance->ConditionYellow = 1.0;
+	building.Health = 50;
+	building.OnFinishRepair();
+	Check("repair building, delta6, at yellow: the smoke stays", !smoke->TimeToDie);
+	Library::Clear();
+	RulesClass::Instance->ConditionYellow = 0.5;
+	building.DamageParticleSystem = nullptr;
 	building.IsDamaged = false;
 	Retire(building);
 	Arm(r);

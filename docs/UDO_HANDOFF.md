@@ -1885,3 +1885,25 @@ removed. A `Crashable=yes` one keeps gamemd's `Die1` and fall.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: an engineer's repair clears the damage smoke (2026-12-19)
+
+**Files:**
+- `src/techno/technoslots13.cpp` (`TechnoClass::OnFinishRepair`).
+- `tests/w13u_technoslots_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. An
+engineer repairs a building through `TechnoClass::OnFinishRepair`. That
+restores full health and the undamaged animations, but leaves the
+building's `DamageParticleSystem` (its damage smoke) running.
+`BuildingClass::UpdateRepairs`, the normal repair step, does remove it
+once the building is above `ConditionYellow`.
+
+**What it changes in the game (Delta 6 only):** after an engineer repair
+that leaves the building above `ConditionYellow`, the damage smoke stops.
+
+**Checked:** `w13u_technoslots_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
