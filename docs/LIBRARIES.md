@@ -615,7 +615,7 @@ followed and the row says so.
 | Fix 39. The chrono erase shows no power-off animation (EMP does) | fix | planned |
 | Fix 40. `VoiceSecondaryEliteWeaponAttack=` defaults to VoiceSecondaryWeaponAttack= | fix | built 12-20 (beta4.cpp; TechnoClass::VoiceAttack): with the obsolete VoicePrimaryWeaponAttack= and VoicePrimaryEliteWeaponAttack= no longer used (the primary answers VoiceAttack=); Beta 4 and 5. Sound untested |
 | Fix 41. Human players' units cannot target iron-curtained units | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError): Beta 4 and 5. Not checked in a game |
-| Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | planned |
+| Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | built 12-20 (beta4score.cpp; TechnoClass::ReceiveDamage's retaliation): a computer player's object under fire keeps a living target still in reach instead of turning on each attacker, so a charging prism or tesla tower is not reset and units do not switch back and forth. Beta 4 to 6. Not checked in a game |
 | Fix 43. Aegis missiles symmetric | fix | planned |
 | Fix 44. Suicide=yes works on any weapon (the DeathWeapon fired) | fix | built 12-20 (beta4fire.cpp; TechnoClass::Fire, TechnoClass::ReceiveDamage's Explodes test): a Suicide weapon in any slot kills the passengers and fires the DeathWeapon, as a Primary one does. Beta 4 and 5. Not checked in a game |
 | Fix 45. Type select on a construction yard does not pick MCVs and back | fix | planned |
@@ -628,7 +628,7 @@ followed and the row says so.
 | Fix 52. Occupants blocked from leaving do not empty the building | fix | built 12-20 (beta4shared.cpp; BuildingClass::EjectOccupants, beside Phobos's): occupants with nowhere to go stay in a standing building. Beta 4 to 6. Not checked in a game |
 | Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | planned |
 | Fix 54. No endless burst fire after a stop or a lost target | fix | planned |
-| Fix 55. Promotion cost ratio from each side's own owner (Industrial Plant) | fix | planned |
+| Fix 55. Promotion cost ratio from each side's own owner (Industrial Plant) | fix | built 12-20 (beta4score.cpp; TechnoClass::RegisterDestruction): the experience's cost ratio from the earner's own house (its Industrial Plant), not the victim's. Beta 4 and 5. Not checked in a game |
 | Fix 56. A defeated player's garrisoned civilian buildings emptied, tech buildings back to civilians, not destroyed | fix | built 12-20 (beta4defeat.cpp; HouseClass::DestroyAll, after Ares's ReturnStructures): in a multiplayer game a defeated player's garrisonable (CanBeOccupied) or capturable building has its occupants killed and goes to the first house of the Civilian side. Beta 4 and 5. Not checked in a game |
 | Fix 57. Garrisoning the last soldier is no defeat with Short Game off | fix | built 12-20 (beta4defeat.cpp; HouseClass::Update's defeat test without a short game): a house with soldiers garrisoning any building is not beaten. Beta 4 and 5. Not checked in a game |
 | Fix 58. A ship held by a defeated player's Squid is let go | fix | built 12-20 (beta4defeat.cpp; ParasiteClass::UpdateSquid): a defeated player's squid lets go as it does off the water. Beta 4 and 5. Not checked in a game |
@@ -638,7 +638,7 @@ followed and the row says so.
 | Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::DrawLinks, NeedsToDrawLinks): a controller in a transport in a transport draws its links from the outermost carrier, and they show while any carrier is selected. Beta 4 and 5. Not checked in a game |
 | Fix 64. A cloaked mind-controlled unit has no ring | fix | built 12-20 (beta4mind.cpp; TechnoClass::Update): the ring hidden while it cloaks or is cloaked, shown again uncloaked. Beta 4 and 5. Not checked in a game |
 | Fix 65. A building at exactly half health plays BuildingDamageSound | fix | built 12-20 (beta4small.cpp; BuildingClass::ReceiveDamage): damage that leaves a building at exactly half its strength turns it yellow (BuildingDamageSound, thicker smoke). Beta 4 and 5. Not checked in a game |
-| Fix 66. Garrison experience to the soldier who fired | fix | planned |
+| Fix 66. Garrison experience to the soldier who fired | fix | built 12-20 (beta4score.cpp; TechnoClass::RegisterDestruction): a garrison's experience goes to the occupant who fired (the index moves on when a shot leaves). Beta 4 and 5. Not checked in a game |
 | Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | built 12-20 (beta4.cpp; TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker compare Verses with the doubles 0.01 and 0.02, not the floats; RockPatch's EVerses kept): Beta 4, 5. Not checked in a game |
 | Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | built 12-20 (beta4mind.cpp; the engineer's capture, beside Phobos's): freed from its controller first. Beta 4 and 5. Not checked in a game |
 | Fix 69. Tanya and SEALs on water do not go prone | fix | planned |
@@ -651,7 +651,7 @@ followed and the row says so.
 | Fix 77. LandTargeting=1 submarines and dolphins cannot attack trees | fix | planned |
 | Fix 78. Type select on buildings; every war factory of any side together; Cloning Vats count as barracks | fix | planned |
 | Fix 79. Screen shake does not carry into the next game | fix | built 12-20 (beta4.cpp; ScenarioClass::Clear_Scenario zeroes MapClass's ScreenShakeX/Y): Beta 4, 5. Not checked in a game |
-| Fix 80. Psychic Dominator kills by buildings counted | fix | planned |
+| Fix 80. Psychic Dominator kills by buildings counted | fix | built 12-20 (beta4score.cpp; PsyDom::Fire's damage): dealt in the dominator owner's name, so its kills count (gamemd: the Lightning Storm's house). Beta 4 and 5. Not checked in a game |
 | Fix 81. "Base under attack" when a building gets C4 | fix | built 12-20 (beta4small.cpp; BuildingClass::ReceiveDamage's delayed kill): a planted C4 announces the attack (HouseClass::BuildingUnderAttack). Beta 4 and 5. Not checked in a game |
 | Fix 82. Units that start veteran show AltCameo | fix | built 12-20 (Gamma 1's TechnoTypeClass::GetCameo: the country's veteran lists and an infiltrated factory): Beta 4, 5. Not checked in a game |
 | Fix 83. An infiltrated war factory does not switch naval cameos | fix | built 12-20 (with fix 82, Gamma 1's: naval units excepted): Beta 4, 5. Not checked in a game |

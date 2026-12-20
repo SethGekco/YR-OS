@@ -394,6 +394,18 @@ bool Delete_Stuck_Mutation();
 bool Hold_Drops_Warp(SuperClass * super);
 bool Shrapnel_Skips(ObjectClass const * object);
 
+// Batch 17 (beta4score.cpp). Fix 42: the computer's object under fire
+// keeps a living target still in reach instead of turning on the
+// attacker (a charging prism or tesla tower is not reset). Fix 55: the
+// promotion's cost ratio from the earner's own house. Fix 66: the
+// garrison's experience to the occupant who fired (the one before the
+// firing index). Fix 80: the Psychic Dominator's damage in its own
+// owner's name (gamemd: the Lightning Storm's house).
+bool Keeps_Target(TechnoClass * techno, ObjectClass const * attacker);
+HouseClass * Earner_House(TechnoClass const * earner, HouseClass * victimHouse);
+int Firing_Occupant(BuildingClass const * garrison, int index);
+HouseClass * Dominator_House(HouseClass * dominator, HouseClass * stock);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

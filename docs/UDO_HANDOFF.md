@@ -2972,3 +2972,22 @@ is the player's own aim only.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 17 (fire and score fixes)
+
+**Files:** new `src/library/beta4score.cpp`; `beta4.h`. Hooks:
+`techno/technodeath.cpp` (the retaliation's Override_Mission),
+`techno/technoscore.cpp` (RegisterDestruction's cost ratios and the
+garrison's firing occupant), `super/supereffects.cpp` (the dominator's
+DamageArea house). Test: `beta4_test` (TestBatch17).
+
+**What it changes:** fix 42 (Beta 4 to 6), fixes 55, 66, 80 (Beta 4,
+5), as the LIBRARIES rows say.
+
+**Judgement calls:** fix 42 keeps any living target in reach (computer
+players only); fix 66 credits the occupant before the firing index.
+
+**Checked:** 11 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

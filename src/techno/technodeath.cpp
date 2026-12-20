@@ -661,7 +661,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 				double const reach = FPU::Chop_Multiply(static_cast<double>(GetTechnoType()->Sight) + 0.5, 256.0); // +0x5E8; 0x7E1710
 				answer = !(reach < static_cast<double>(apart));
 			}
-			if (answer) {
+			// LIBRARY Beta4 fix 42 (NPatch Extended): the computer's object
+			// keeps a target still in reach.
+			if (answer && !(Library::Points && Library::Beta4::Keeps_Target(this, attacker))) {
 				Override_Mission(Mission::Attack, attacker, nullptr); // slot 125
 			}
 		}

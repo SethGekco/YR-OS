@@ -810,7 +810,10 @@ void PsyDom::Fire()
 	if (hurt) {
 		// Quirk kept: the damage is dealt in the name of the lightning storm's
 		// house (0xA9FACC), not the dominator's (0xA9FAC8).
-		map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true, LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
+		// LIBRARY Beta4 fix 80 (NPatch Extended): the dominator's house.
+		map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true,
+			Library::Points ? Library::Beta4::Dominator_House(PsyDom::Owner, LightningStorm::Owner)
+							: LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
 		if constexpr (Library::Points) {
 			// LIBRARY Beta4 (NPatch Extended): the warhead's shake.
 			Library::Beta4::Warhead_Shake(rules->DominatorWarhead, centre);

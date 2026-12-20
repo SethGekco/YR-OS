@@ -11,7 +11,7 @@
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15) and
-// batch 16 (TestBatch16).
+// batch 16 (TestBatch16) and batch 17 (TestBatch17).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -1493,6 +1493,75 @@ void TestBatch16()
 	HouseClass::CurrentPlayer = savedPlayer;
 }
 
+// Batch 17: fire-and-score fixes (42, 55, 66, 80).
+void TestBatch17()
+{
+	static HouseTypeClass sideType;
+	HouseClass & ai = *new HouseClass;    // kept
+	HouseClass & human = *new HouseClass; // kept
+	HouseClass & victims = *new HouseClass; // kept
+	for (HouseClass * house : {&ai, &human, &victims}) {
+		house->Type = &sideType;
+	}
+	human.IsHumanPlayer = true;
+	UnitTypeClass & towerType = *new UnitTypeClass("B4PRISMV"); // kept
+	FakeUnit tower;
+	tower.Type = &towerType;
+	tower.Owner = &ai;
+	FakeUnit attacker;
+	attacker.Type = &towerType;
+	attacker.Owner = &victims;
+	FakeUnit dead;
+	dead.Type = &towerType;
+	dead.Owner = &victims;
+	dead.IsAlive = false;
+	BuildingTypeClass & churchType = *new BuildingTypeClass("B4GARRIS"); // kept
+	FakeBuilding garrison;
+	garrison.Type = &churchType;
+	garrison.Owner = &ai;
+	InfantryTypeClass & giType = *new InfantryTypeClass("B4GISCORE"); // kept
+	FakeInfantry first;
+	FakeInfantry second;
+	FakeInfantry third;
+	for (FakeInfantry * gi : {&first, &second, &third}) {
+		gi->Type = &giType;
+		gi->Owner = &ai;
+		garrison.Occupants.AddItem(gi);
+	}
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 5;
+
+	Library::Clear();
+	tower.Target = &dead;
+	Check("unchosen: gamemd's", !Library::Beta4::Keeps_Target(&tower, &attacker)
+		&& Library::Beta4::Earner_House(&first, &victims) == &victims && Library::Beta4::Firing_Occupant(&garrison, 0) == 0
+		&& Library::Beta4::Dominator_House(&ai, &human) == &human);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		tower.Target = nullptr;
+		Check("fix 42: no target, it answers", !Library::Beta4::Keeps_Target(&tower, &attacker));
+		tower.Target = &attacker;
+		Check("fix 42: its target is the attacker", !Library::Beta4::Keeps_Target(&tower, &attacker));
+		tower.Target = &dead;
+		Check("fix 42: a dead target is let go", !Library::Beta4::Keeps_Target(&tower, &attacker));
+		tower.Owner = &human;
+		tower.Target = &attacker;
+		Check("fix 42: a human's object as before", !Library::Beta4::Keeps_Target(&tower, &dead));
+		tower.Owner = &ai;
+		tower.Target = nullptr;
+		Check("fix 55: the earner's house", Library::Beta4::Earner_House(&first, &victims) == (npext ? &ai : &victims));
+		Check("fix 66: the one before the index fired", Library::Beta4::Firing_Occupant(&garrison, 0) == (npext ? 2 : 0)
+			&& Library::Beta4::Firing_Occupant(&garrison, 2) == (npext ? 1 : 2));
+		Check("fix 80: the dominator's house", Library::Beta4::Dominator_House(&ai, &human) == (npext ? &ai : &human));
+	}
+	Library::Clear();
+	garrison.Occupants.Clear();
+	SessionClass::Instance.GameMode = savedMode;
+}
+
 } // namespace
 
 int main()
@@ -1713,6 +1782,7 @@ int main()
 	TestBatch14();
 	TestBatch15();
 	TestBatch16();
+	TestBatch17();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

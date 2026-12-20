@@ -237,20 +237,27 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 		if (shared) {
 		} else if (destroyer->InOpenToppedTransport && transport != nullptr // +0x82
 			&& (earnerType = Trainable_Type(transport)) != nullptr) {
-			transport->Veterancy.Add(earnerType->GetActualCost(Owner), cost); // 0x74FF50
+			// LIBRARY Beta4 fix 55 (NPatch Extended): the earner's house's
+			// cost (here and below).
+			transport->Veterancy.Add(earnerType->GetActualCost(Library::Points ? Library::Beta4::Earner_House(transport, Owner)
+																				: Owner), cost); // 0x74FF50
 		} else if ((earnerType = Trainable_Type(destroyer)) != nullptr) {
-			destroyer->Veterancy.Add(earnerType->GetActualCost(Owner), cost);
+			destroyer->Veterancy.Add(earnerType->GetActualCost(Library::Points ? Library::Beta4::Earner_House(destroyer, Owner)
+																				: Owner), cost);
 		} else if ((!Fixes::Enabled || destroyer->GetTechnoType() != nullptr) // FIX DestroyerNoType
 			&& destroyer->GetTechnoType()->MissileSpawn) { // +0xD68
 			TechnoClass * const spawner = destroyer->SpawnOwner; // +0x2D4
 			if (spawner != nullptr && (earnerType = Trainable_Type(spawner)) != nullptr) {
-				spawner->Veterancy.Add(earnerType->GetActualCost(Owner), cost);
+				spawner->Veterancy.Add(earnerType->GetActualCost(Library::Points ? Library::Beta4::Earner_House(spawner, Owner)
+																				  : Owner), cost);
 			}
 		} else if (destroyer->CanOccupyFire() && destroyer->WhatAmI() == AbstractType::Building) { // slot 256, slot 11
 			// The firing occupant's own Type (+0x6C0), Trainable or not,
 			// read unchecked.
 			BuildingClass * const garrison = static_cast<BuildingClass *>(destroyer);
-			int const index = garrison->FiringOccupantIndex; // +0x69C
+			// LIBRARY Beta4 fix 66 (NPatch Extended): the one who fired.
+			int const index = Library::Points ? Library::Beta4::Firing_Occupant(garrison, garrison->FiringOccupantIndex)
+											  : garrison->FiringOccupantIndex; // +0x69C
 			if constexpr (Fixes::Enabled) {
 				// FIX FiringOccupantBound: the executable reads the firing
 				// occupant at FiringOccupantIndex unchecked (past the
@@ -261,7 +268,8 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 					// LIBRARY Gamma7 (Ares 0.9): only a Trainable= occupant.
 					if (occupant != nullptr && occupant->Type != nullptr
 						&& (!Library::Points || Library::Gamma7::Occupant_Trains(occupant))) {
-						occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
+						occupant->Veterancy.Add(occupant->Type->GetActualCost(
+							Library::Points ? Library::Beta4::Earner_House(occupant, Owner) : Owner), cost);
 						// LIBRARY Gamma9 (Ares 0.D): promoted inside, at once.
 						Library::Gamma9::Promote_Occupant(occupant);
 					}
@@ -270,7 +278,8 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 				// LIBRARY Gamma7 (Ares 0.9): only a Trainable= occupant.
 				InfantryClass * const occupant = garrison->Occupants.Items[index];
 				if (Library::Gamma7::Occupant_Trains(occupant)) {
-					occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
+					occupant->Veterancy.Add(occupant->Type->GetActualCost(
+						Library::Points ? Library::Beta4::Earner_House(occupant, Owner) : Owner), cost);
 					// LIBRARY Gamma9 (Ares 0.D): promoted inside, at once.
 					Library::Gamma9::Promote_Occupant(occupant);
 				}
