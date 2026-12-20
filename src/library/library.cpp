@@ -888,6 +888,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Airstrike_Warhead(warhead, ini);
 			Delta6::Read_Keys_Warhead(warhead, ini);
 		}
+		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
+			Beta4::Read_Warhead_Type(warhead, ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha5:

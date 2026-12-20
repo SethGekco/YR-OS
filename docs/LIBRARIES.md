@@ -554,22 +554,22 @@ followed and the row says so.
 | 6. `IsCyclicGattling=yes` with IsGattling=yes: after the last stage back to the first, climbing again | tag | built 12-20 (beta4.cpp; TechnoClass::GattlingRateUp): as Gamma 3's Gattling.Cycle, back to the first stage with the value 0; Beta 4 to 6 |
 | 7. [General] `PrismSupportDelayVeteran=`, `PrismSupportDelayElite=` (45: the support beam's downtime by rank) | tags | built 12-20 (beta4.cpp; BuildingClass::FireLaser's support beam): the supporting tower's rank; a rookie keeps PrismSupportDelay=; Beta 4 to 6. Not checked in a game |
 | 8. `UseROFAsBurstDelays=` (every burst delay the weapon's ROF, any techno type), `UseAlternateFLH=` (shot n from FireFLH plus AlternateFLH n mod 5, no mirroring); both need Burst above 1 | tags | planned |
-| 9. Animation `Warhead=` (artmd): the warhead of the animation's damage ([CombatDamage] FlameDamage2 by default, C4Warhead for INVISO as gamemd); EMP and shake work; no kills from it | tag | planned |
+| 9. Animation `Warhead=` (artmd): the warhead of the animation's damage ([CombatDamage] FlameDamage2 by default, C4Warhead for INVISO as gamemd); EMP and shake work; no kills from it | tag | built 12-20 (beta4.cpp; AnimClass::Update's damage, as Gamma 1's): Beta 4 to 6. EMP and shakes from it wait on rows 3 and 10. Not checked in a game |
 | 10. Screen shake: [AudioVisual] `ShakeScreen=` used (a building destroyed in view with Strength above it shakes the screen locally, 3·log2(Strength) - 2·log2(ShakeScreen); 0 or less none); warhead `WeaponShakeXlo=`, `WeaponShakeXhi=`, `WeaponShakeYlo=`, `WeaponShakeYhi=` (local shake when fired), `ShakeXlo=` to `ShakeYhi=` also for Lightning Storm and Psychic Dominator warheads, `IsLocalShake=` | tags | planned |
 | 11. Projectile `ScatterRadius=` with Inaccurate=yes and FlakScatter=yes (0: [CombatDamage] BallisticScatter) | tag | planned |
-| 12. Building `AIBasePlanningCount=` (1; how many of it the AI plans; 0 is 1) | tag | planned |
+| 12. Building `AIBasePlanningCount=` (1; how many of it the AI plans; 0 is 1) | tag | built 12-20 (beta4.cpp; HouseClass::GenerateBaseNodes, after Gamma 9's): the plan takes count less one more of the building, each after a random entry from its first on (as gamemd's extra refineries), at most BuildLimit= when that is above 0; Beta 4 and 5 (Beta 6: AIPlanningCount=, no limit). Placement modelled. Not checked in a game |
 | 13. [General] `AIIonCannonSpecialOneValue=`, `...TwoValue=`, `...ThreeValue=`; building `AISWTargetingSpecialValue=` (1 to 3: the AI rates it by that list; replaces IsTemple, IsPlug and IsHoverPad targeting) | tags | planned |
 | 14. [AudioVisual] `DecloakSound=` (CloakSound by default); per type `CloakSound=`, `DecloakSound=` | tags | built 12-20 (beta4.cpp; TechnoClass::Cloak, Uncloak): the type's own first, then the general uncloak sound, then CloakSound=; Beta 4 to 6. Sound untested |
-| 15. Warhead `SuppressesInfantryDeathWeapon=` | tag | planned |
+| 15. Warhead `SuppressesInfantryDeathWeapon=` | tag | built 12-20 (beta4.cpp; TechnoClass::ReceiveDamage's killing blow, FireDeathWeapon, as Gamma 7's DeathWeapon.Suppress): Beta 4 to 6. Not checked in a game |
 | 16. Warhead `IsFlatExplosion=` (never hits aircraft); 3D warhead damage: every warhead can hit air units where it explodes, the height counted three times in the blast distance | tag, change | planned |
 | 17. Warhead `UseRippleEffect=` (the ion cannon's ripple at impact) | tag | planned |
 | 18. `AlternateOnWaterArt=` (UnloadingClass='s image on water) | tag | planned |
-| 19. Aircraft `Explodes=yes` blows up in the air instead of crashing | change | planned |
+| 19. Aircraft `Explodes=yes` blows up in the air instead of crashing | change | built 12-20 (beta4.cpp; AircraftClass::ReceiveDamage, as Gamma 4's Crashable=no): the stock key, aircraft only; Beta 4 to 6. Not checked in a game |
 | 20. Projectile `Cluster=` (1; AirburstWeapon spawned on impact, 3x3; AirburstWeapon always fires on impact, Airburst= only steers) | tag, change | planned |
 | 21. [General] `BombParachute=` used for paradropped vehicles | change | planned |
 | 22. `Trainable=` spawner and spawned aircraft: both gain a spawned aircraft's kill; a carrier promoted promotes its aircraft | change | built 12-20 (beta4.cpp; RegisterDestruction): a spawned aircraft's kill (not MissileSpawn) gives both it and its trainable spawner the kill's worth; a spawner gaining a rank (any experience in RegisterDestruction) lifts its aircraft to it, an elite one never lowered (the Chinese text). Beta 4 and 5. Not checked in a game |
 | 23. Building `BunkerProtectionLevel=`, warhead `BunkerPenetrationLevel=` (kills the last occupant per hit, all when negative and above the building's) | tags | planned |
-| 24. Warhead `DoesntAffectEnemies=` | tag | planned |
+| 24. Warhead `DoesntAffectEnemies=` | tag | built 12-20 (beta4.cpp; TechnoClass::ReceiveDamage, as Gamma 1's AffectsEnemies=no; targeting with fix 92): Beta 4 to 6. Not checked in a game |
 | 25. Vehicle `TurretROT=` (-1: the unit's ROT) | tag | built 12-20 (beta4.cpp; UnitClass::UnitClass): the turret's facing rate; below 0 the unit's ROT; Beta 4 and 5. Not checked in a game |
 | Obsolete keys no longer read: [General] IceCrackingWeight, IceBreakingWeight, AIIonCannonPlugValue, AIIonCannonHelipadValue, AIIonCannonTempleValue; [AudioVisual] LeaveGrinderSound; VoicePrimaryWeaponAttack, VoicePrimaryEliteWeaponAttack, ImmuneToVeins, TiberiumHeal, DoubleOwned, NoAutoFire; LightningRod, EnterBioReactorSound, LeaveBioReactorSound; DistributedWeaponFire; Arm; Veinhole (Sparky back in #171) | withdrawal | planned |
 | RA2MD.INI [Video] `VideoBackBuffer` defaults to no (fix 97) | change | planned |
@@ -578,7 +578,7 @@ followed and the row says so.
 | Fix 2. A map's own Lightning Storm superweapon no internal error as the map loads; `LStormSounds=` (a list) works | fix | planned |
 | Fix 3. Cloning Vats' `CreateUnitSound=` (a list) works | fix | planned |
 | Fix 4. The Genetic Mutator's brute blocked by a unit leaks no memory each frame (and its stuck animation removed) | fix | planned |
-| Fix 5. A map's or mode's [General] no longer multiplies PrismSupportModifier by 100 each read | fix | planned |
+| Fix 5. A map's or mode's [General] no longer multiplies PrismSupportModifier by 100 each read | fix | built 12-20 (beta4.cpp; RulesClass's [General] read, after Gamma 1's same fix, never twice): Beta 4 to 6 |
 | Fix 6. MCV repacking: no free infantry from selling then repacking; a Crewed=yes building that can be sold does not repack; a repacking building's crew once | fix | planned |
 | Fix 7. Temporal warheads: no experience for friendly kills, no double experience | fix | planned |
 | Fix 8. Ships in a shipyard can be hurt | fix | planned |
@@ -613,8 +613,8 @@ followed and the row says so.
 | Fix 37. The Repair IFV cannot repair Organic=yes vehicles (dolphins, squids) | fix | planned |
 | Fix 38. Irradiated infantry killed by InfDeath 1 or 2 not killed twice | fix | planned |
 | Fix 39. The chrono erase shows no power-off animation (EMP does) | fix | planned |
-| Fix 40. `VoiceSecondaryEliteWeaponAttack=` defaults to VoiceSecondaryWeaponAttack= | fix | planned |
-| Fix 41. Human players' units cannot target iron-curtained units | fix | planned |
+| Fix 40. `VoiceSecondaryEliteWeaponAttack=` defaults to VoiceSecondaryWeaponAttack= | fix | built 12-20 (beta4.cpp; TechnoClass::VoiceAttack): with the obsolete VoicePrimaryWeaponAttack= and VoicePrimaryEliteWeaponAttack= no longer used (the primary answers VoiceAttack=); Beta 4 and 5. Sound untested |
+| Fix 41. Human players' units cannot target iron-curtained units | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError): Beta 4 and 5. Not checked in a game |
 | Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | planned |
 | Fix 43. Aegis missiles symmetric | fix | planned |
 | Fix 44. Suicide=yes works on any weapon (the DeathWeapon fired) | fix | planned |
@@ -663,7 +663,7 @@ followed and the row says so.
 | Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | planned |
 | Fix 90. Held scroll keys stop while battlefield control is offline | fix | planned |
 | Fix 91. An elite Boomer's cruise missile stays elite | fix | planned |
-| Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | planned |
+| Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError, which the cursor, orders and force-fire ask): poison on ImmuneToPoison, psychic damage on ImmuneToPsionicWeapons, RadLevel= on ImmuneToRadiation, DoesntAffectEnemies=, RockPatch ImmunityType= (Alpha 5); the secondary refused when the primary cannot; Beta 4 and 5 (Beta 6: also MindControl on ImmuneToPsionics, no secondary rule). Force-fire refused too (modelled: the manual names the cursor and the order). Not checked in a game |
 | Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | planned |
 | Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | planned |
 | Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | planned |
@@ -702,14 +702,14 @@ Sources `src/library/beta6*.cpp`.
 
 | Change | Kind | State |
 |---|---|---|
-| [UISettings] `UseNewMainMenu=` defaults to no (SE: yes) | change | planned |
+| [UISettings] `UseNewMainMenu=` defaults to no (SE: yes) | change | built 12-20 (beta2menu.cpp's read: the default is no for Beta 6 only). Not checked in a game |
 | As NPExt: TrainPassengers=, DecloakSound= and per-type CloakSound=/DecloakSound=, animation Warhead=, aircraft Explodes=, IsLocalShake=, UseRippleEffect=, ScatterRadius=, SuppressesInfantryDeathWeapon=, DoesntAffectEnemies=, IsCyclicGattling=, MindControllerGainExperienceRatio=, [General] PrismSupportDelayVeteran=/Elite=, EMP sounds and EMEffect= duration, VideoBackBuffer no, helicopters' DeathWeapon= on crash | tags | planned |
 | `CloakStop=` (cloaked only standing still) | tag | planned |
 | Building `CloningFacility=` (clones vehicles from war factories; not shipyards), `CreateUnitSound=` per building; techno `Cloneable=` (yes) | tags | planned |
 | Projectile `AirShrapnelWeapon=` (an air target fires the ShrapnelWeapon), `ShrapnelWeapons=` (ground and buildings too) | tags | planned |
 | [AudioVisual] `ShakeScreen=`: a building or vehicle destroyed on screen with Strength at least it shakes the screen locally by [General] `ShakeXlo=` to `ShakeYhi=` (0: none) | tags | planned |
 | Warhead `FireShakeXlo=` to `FireShakeYhi=` (global by default), `FireLocalShake=`; detonation shake for Lightning Storm, Ion Cannon, Psychic Dominator and animation warheads | tags | planned |
-| Warhead `SuppressesVehiclesDeathWeapon=` | tag | planned |
+| Warhead `SuppressesVehiclesDeathWeapon=` | tag | built 12-20 (beta4.cpp, with NPExt's infantry key). Not checked in a game |
 | Projectile `Cluster=`: as NPExt, but Airburst=yes still needed | tag | planned |
 | Warhead `AirDamageSettings=`, `AirDamageThreshold=`, `AirExplosion=` | tags | planned |
 | `ActiveAttack=` (the player's units attack harmless enemy buildings; skirmish only) | tag | planned |
@@ -723,7 +723,7 @@ Sources `src/library/beta6*.cpp`.
 | `AimLaser=` with TargetLaser=yes: the line shown into the shroud | tag | planned |
 | Vehicle and aircraft `IsCrewed=`, `CrewEscape=`; aircraft crew by chance and random health as vehicles | tags | planned |
 | `ImmuneToEMP=` (NPExt's EMPHardened); EMP_PROOF veteran and elite abilities; weapon and [General] `EMPulsePower=`, [General] `EMPulsePowerTime=` (1000): EMP on a power plant blacks out the grid | tags | planned |
-| Building `AIPlanningCount=` (0; NPExt's AIBasePlanningCount, not limited by BuildLimit) | tag | planned |
+| Building `AIPlanningCount=` (0; NPExt's AIBasePlanningCount, not limited by BuildLimit) | tag | built 12-20 (beta4.cpp, with NPExt's AIBasePlanningCount=; no BuildLimit cap). Not checked in a game |
 | Building `PrismType=` with `PrismSupportModifier=`, `PrismSupportMax=`, `PrismSupportDelay=`, `PrismSupportDuration=`, `PrismGroup=`, `PrismSupportDelayVeteran=`, `PrismSupportDelayElite=` | tags | planned |
 | [General] `AIBuildWalls=` (yes; walls only for ProtectWithWall=yes buildings) | tag | planned |
 | Fixes as NPExt's: 2, 3, 4, 5, 11, 15, 18, 24, 28, 34, 42, 48, 49, 51, 52, 73, 89, 92 (its list: DoesntAffectEnemies, radiation, mind control, EMP on infantry, NPatch immunity; force-fire refused too), 93, 94, the Robot Tank deactivate sound, Tanya and Boris on a captured building | fixes | planned |

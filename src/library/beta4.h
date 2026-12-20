@@ -10,8 +10,11 @@
 // which series have it. docs/LIBRARIES.md lists what each reproduces and
 // how. Not game functions.
 
+class AircraftTypeClass;
 class AnimTypeClass;
 class BuildingClass;
+class BuildingTypeClass;
+class HouseClass;
 class BulletTypeClass;
 class CCINIClass;
 class INIClass;
@@ -19,6 +22,8 @@ class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
+
+#include "runtime/vectorclass.h"
 
 namespace Library {
 namespace Beta4 {
@@ -79,6 +84,66 @@ bool Share_Experience(TechnoClass * victim, TechnoClass * destroyer, int cost);
 // promoted to that rank too" (an elite aircraft is not demoted): after
 // `carrier` gained experience.
 void Promote_Spawns(TechnoClass * carrier);
+
+// A warhead's keys (WarheadTypeClass::LoadFromINI), as Read_General.
+void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini);
+
+// 9 (Beta 4 to 6). The warhead an animation deals its Damage= with: its
+// own Warhead= (artmd.ini) when it has one, else `fallback` (gamemd's
+// FlameDamage2, C4Warhead for INVISO). EMP and shakes follow the
+// warhead; the damage has no source, so it scores no kills (gamemd's).
+WarheadTypeClass * Anim_Warhead(AnimTypeClass const * type, WarheadTypeClass * fallback);
+
+// 15 (Beta 4 to 6). Warhead SuppressesInfantryDeathWeapon=: infantry it
+// kills fires no DeathWeapon; NPSE 2.0's SuppressesVehiclesDeathWeapon=
+// (Beta 6): vehicles. Set_Killing_Warhead around the death weapon of
+// TechnoClass::ReceiveDamage (the killing blow), Death_Weapon_Suppressed
+// in TechnoClass::FireDeathWeapon.
+void Set_Killing_Warhead(WarheadTypeClass const * warhead);
+bool Death_Weapon_Suppressed(TechnoClass const * techno);
+
+// 19 (Beta 4 to 6). AircraftType Explodes=yes: a destroyed aircraft blows
+// up in the air (as Ares's Crashable=no) instead of crashing.
+bool Explodes_In_Air(TechnoTypeClass const * type);
+
+// 24 (Beta 4 to 6). Warhead DoesntAffectEnemies= (no): the mirror of
+// AffectsAllies=: no damage to a house not allied with the attacker's.
+bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker, HouseClass const * victim);
+
+// Fix 92 (Beta 4 to 6) with 24 (TechnoClass::GetFireError): no attack on
+// a techno the weapon cannot affect: DoesntAffectEnemies= against an
+// enemy; Poison against ImmuneToPoison; PsychicDamage against
+// ImmuneToPsionicWeapons; a radiation weapon (RadLevel=) against
+// ImmuneToRadiation; RockPatch's ImmunityType= against an ImmuneTo= list
+// (NPatch's immunity, Alpha 5); NPSE 2.0 (Beta 6) adds MindControl
+// against ImmuneToPsionics. "If Primary cannot hit, Secondary is not
+// tried either": weapon `index` 1 is refused when the primary cannot
+// affect the target (NPExt; NPSE 2.0 does not say).
+bool Cannot_Affect(TechnoClass const * attacker, TechnoClass const * target, int index);
+
+// Fix 41 (Beta 4, 5). Human players' units cannot target iron-curtained
+// units either (gamemd keeps only the computer's off them).
+bool Curtain_Untargetable();
+
+// Fix 40 (Beta 4, 5) and the obsolete keys: the attack voice of weapon
+// `index` (0 primary), `elite` or not: VoicePrimaryWeaponAttack= and
+// VoicePrimaryEliteWeaponAttack= are no longer read (-1: VoiceAttack=);
+// VoiceSecondaryEliteWeaponAttack= falls back to
+// VoiceSecondaryWeaponAttack=. `voice`, gamemd's answer, outside the
+// series.
+int Attack_Voice(TechnoTypeClass const * type, int index, bool elite, int voice);
+
+// 12 (Beta 4, 5) building AIBasePlanningCount= (1; 0 is 1), NPSE 2.0's
+// AIPlanningCount= (Beta 6; 0: none extra): how many of a building the
+// AI plans: `order` (HouseClass::GenerateBaseNodes' base plan) takes the
+// count less one more of each type it holds, each after a random entry
+// from its first on (as gamemd's extra refineries and Ares's
+// AIBuildCounts=).
+void Add_Planning_Counts(HouseClass const * house, DynamicVectorClass<BuildingTypeClass *> & order);
+
+// Fix 5 (Beta 4 to 6). A [General] without PrismSupportModifier= (a map's
+// or a game mode's) keeps the field (gamemd multiplies it by 100 again).
+int Prism_Support_Modifier(int read, bool present);
 
 // Forgets every key read (Library::Clear).
 void Reset();

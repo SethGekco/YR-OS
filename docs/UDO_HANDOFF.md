@@ -2618,3 +2618,43 @@ checked in a game.
 **Port:** yes. New library files plus small hooks; the ids change
 `Library::Id`'s numbering after Beta3 (manifests use names, so INI files
 are unaffected).
+
+## 2026-12-20: NPatch Extended batch 2 (warhead keys, AI planning, fixes)
+
+**Files:** `src/library/beta4.h`/`.cpp`, `library.cpp` (warhead keys read
+for Beta 4 to 6), `beta2menu.cpp` (Beta 6's menu default). Hooks:
+`anim/animupdate.cpp` (animation damage warhead), `techno/technodeath.cpp`
+(death weapon suppression, DoesntAffectEnemies=),
+`aircraft/aircraftslots.cpp` (Explodes=), `house/housediplomacy.cpp`
+(base plan counts), `rules/rulessections.cpp` (PrismSupportModifier),
+`techno/technoclick.cpp` (attack voices), `techno/technofire.cpp`
+(GetFireError: iron curtain, cannot-affect). Test: `beta4_test`
+(TestBatch2). Docs: `docs/LIBRARIES.md`.
+
+**What it changes (Beta 4 to 6 unless said):**
+- artmd.ini animation `Warhead=` deals the animation's damage (as Ares).
+- Building `AIBasePlanningCount=` (Beta 4, 5; at most BuildLimit=) and
+  NPSE 2.0's `AIPlanningCount=` (Beta 6, no cap): the AI plans that many.
+- Warhead `SuppressesInfantryDeathWeapon=`; Beta 6 also
+  `SuppressesVehiclesDeathWeapon=`.
+- Aircraft `Explodes=yes` blows up in the air.
+- Warhead `DoesntAffectEnemies=`: no damage to enemies, and units do not
+  target them with it.
+- Fix 5: a map's [General] without PrismSupportModifier= keeps it.
+- Fix 40 (Beta 4, 5): primary attack voices gone (VoiceAttack=), the
+  elite secondary falls back to the rookie one.
+- Fix 41 (Beta 4, 5): human players cannot target iron-curtained units.
+- Fix 92: no attack at what the weapon cannot affect (poison, psychic,
+  radiation immunities, RockPatch immunity; Beta 6 adds mind control on
+  ImmuneToPsionics; Beta 4, 5: a secondary refused when the primary
+  cannot).
+- Beta 6: `[UISettings] UseNewMainMenu=` defaults to no.
+
+**Judgement calls:** fix 92 lives in GetFireError, so force-fire is
+refused too; the extra planned buildings go after random entries from the
+first one on (as gamemd's extra refineries).
+
+**Checked:** 19 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, library code plus one-line hooks.

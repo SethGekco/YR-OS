@@ -4,27 +4,34 @@
 // the experience rules (2, 5, 22: passengers, mind control, spawned
 // aircraft and their carrier). The hooks (TechnoClass::Cloak and Uncloak,
 // GattlingRateUp, BuildingClass::FireLaser, UnitClass's constructor,
-// RegisterDestruction) are checked by the code review.
+// RegisterDestruction) are checked by the code review. Then batch 2
+// (TestBatch2).
 
 #include "w10a_world.h"
 #include "fakes.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "animtype/animtypeclass.h"
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/beta2.h"
 #include "library/beta3.h"
 #include "library/beta4.h"
+#include "library/gamma1.h"
 #include "library/library.h"
 #include "spawn/spawnmanagerclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 using namespace W10a;
 
@@ -50,6 +57,160 @@ void TestChoosing()
 		&& Library::Find("Beta6") == Library::Id::Beta6 && std::strcmp(Library::Name(Library::Id::Beta6), "Beta6") == 0);
 	Library::Clear();
 	Check("cleared: none", Library::Beta_Series() == 0 && !Library::Beta4::Line());
+}
+
+// Batch 2: animation Warhead= (9), AIBasePlanningCount= (12; NPSE 2.0's
+// AIPlanningCount=), the death-weapon suppressions (15), Explodes= on
+// aircraft (19), DoesntAffectEnemies= (24), fixes 5, 40, 41 and 92, and
+// NPSE 2.0's old main menu.
+void TestBatch2()
+{
+	static HouseTypeClass sideType;
+	HouseClass & mine = *new HouseClass;   // kept
+	HouseClass & theirs = *new HouseClass; // kept
+	mine.Type = &sideType;
+	theirs.Type = &sideType;
+	mine.ArrayIndex = 0;
+	theirs.ArrayIndex = 1;
+	WarheadTypeClass & quiet = *new WarheadTypeClass("B4QUIET");   // kept
+	WarheadTypeClass & gentle = *new WarheadTypeClass("B4GENTLE"); // kept
+	WarheadTypeClass & toxic = *new WarheadTypeClass("B4TOXIC");   // kept
+	WarheadTypeClass & flame = *new WarheadTypeClass("B4FLAME");   // kept
+	toxic.Poison = true;
+	WeaponTypeClass & toxicGun = *new WeaponTypeClass("B4TOXICGUN"); // kept
+	WeaponTypeClass & plainGun = *new WeaponTypeClass("B4PLAINGUN"); // kept
+	toxicGun.Warhead = &toxic;
+	plainGun.Warhead = &flame;
+	AnimTypeClass & fire = *new AnimTypeClass("B4FIRE");   // kept
+	AnimTypeClass & smoke = *new AnimTypeClass("B4SMOKE"); // kept
+	fire.Warhead = &toxic;
+	AircraftTypeClass & bomber = *new AircraftTypeClass("B4BOMBER"); // kept
+	AircraftTypeClass & glider = *new AircraftTypeClass("B4GLIDER"); // kept
+	bomber.Explodes = true;
+	UnitTypeClass & boomType = *new UnitTypeClass("B4BOOM");     // kept
+	UnitTypeClass & hunterType = *new UnitTypeClass("B4HUNTER"); // kept
+	UnitTypeClass & safeType = *new UnitTypeClass("B4SAFE");     // kept
+	boomType.Explodes = true;
+	safeType.ImmuneToPoison = true;
+	hunterType.GetWeapon(0)->WeaponType = &toxicGun;
+	hunterType.GetWeapon(1)->WeaponType = &plainGun;
+	hunterType.VoicePrimaryWeaponAttack = 5;
+	hunterType.VoiceSecondaryWeaponAttack = 6;
+	hunterType.VoiceSecondaryEliteWeaponAttack = -1;
+	InfantryTypeClass & manType = *new InfantryTypeClass("B4MAN"); // kept
+	BuildingTypeClass & yardType = *new BuildingTypeClass("B4YARD");   // kept
+	BuildingTypeClass & limitType = *new BuildingTypeClass("B4LIMIT"); // kept
+	BuildingTypeClass & wallType = *new BuildingTypeClass("B4WALL");   // kept
+	limitType.BuildLimit = 2;
+
+	CCINIClass rules;
+	rules.WriteString("B4QUIET", "SuppressesInfantryDeathWeapon", "yes");
+	rules.WriteString("B4QUIET", "SuppressesVehiclesDeathWeapon", "yes");
+	rules.WriteString("B4GENTLE", "DoesntAffectEnemies", "yes");
+	rules.WriteString("B4YARD", "AIBasePlanningCount", "3");
+	rules.WriteString("B4YARD", "AIPlanningCount", "2");
+	rules.WriteString("B4LIMIT", "AIBasePlanningCount", "5");
+	rules.WriteString("B4LIMIT", "AIPlanningCount", "5");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto read = [&]() {
+		for (WarheadTypeClass * warhead : {&quiet, &gentle, &toxic, &flame}) {
+			Library::Read_Warhead_Type(warhead, &rules);
+		}
+		for (BuildingTypeClass * type : {&yardType, &limitType, &wallType}) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+		Library::Beta2::Read_Main_Menu_Key(&rules);
+	};
+	auto count = [](DynamicVectorClass<BuildingTypeClass *> const & order, BuildingTypeClass const * type) {
+		int found = 0;
+		for (int i = 0; i < order.Count; ++i) {
+			found += order.Items[i] == type ? 1 : 0;
+		}
+		return found;
+	};
+	auto plan = [&]() {
+		DynamicVectorClass<BuildingTypeClass *> order;
+		order.AddItem(&wallType);
+		order.AddItem(&yardType);
+		order.AddItem(&limitType);
+		order.AddItem(&wallType);
+		Library::Beta4::Add_Planning_Counts(&mine, order);
+		int const counts[] = {count(order, &yardType), count(order, &limitType), count(order, &wallType), order.Count};
+		bool const first = order.Items[0] == &wallType && order.Items[1] == &yardType;
+		order.Clear();
+		return std::vector<int>{counts[0], counts[1], counts[2], counts[3], first ? 1 : 0};
+	};
+
+	FakeUnit hunter;
+	hunter.Type = &hunterType;
+	hunter.Owner = &mine;
+	FakeUnit safe;
+	safe.Type = &safeType;
+	safe.Owner = &theirs;
+	FakeUnit enemy;
+	enemy.Type = &hunterType;
+	enemy.Owner = &theirs;
+	FakeInfantry man;
+	man.Type = &manType;
+	man.Owner = &theirs;
+
+	Library::Clear();
+	read();
+	Check("unchosen: the fallback warhead", Library::Beta4::Anim_Warhead(&fire, &flame) == &flame);
+	Check("unchosen: aircraft crash", !Library::Beta4::Explodes_In_Air(&bomber));
+	Library::Beta4::Set_Killing_Warhead(&quiet);
+	Check("unchosen: the death weapon fires", !Library::Beta4::Death_Weapon_Suppressed(&man));
+	Library::Beta4::Set_Killing_Warhead(nullptr);
+	Check("unchosen: enemies hurt", !Library::Beta4::Spares_Enemy(&gentle, &mine, &theirs));
+	Check("unchosen: any target", !Library::Beta4::Cannot_Affect(&hunter, &safe, 0));
+	Check("unchosen: gamemd's curtain rule", !Library::Beta4::Curtain_Untargetable());
+	Check("unchosen: gamemd's voice", Library::Beta4::Attack_Voice(&hunterType, 0, false, 5) == 5);
+	Check("unchosen: gamemd's prism modifier", Library::Beta4::Prism_Support_Modifier(10000, false) == 10000);
+	Check("unchosen: gamemd's plan", plan() == std::vector<int>{1, 1, 2, 4, 1});
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		read();
+		bool const npext = id != Library::Id::Beta6;
+		Check("anim: its own warhead", Library::Beta4::Anim_Warhead(&fire, &flame) == &toxic);
+		Check("anim: none, the fallback", Library::Beta4::Anim_Warhead(&smoke, &flame) == &flame);
+		Check("explodes: aircraft only", Library::Beta4::Explodes_In_Air(&bomber)
+			&& !Library::Beta4::Explodes_In_Air(&glider) && !Library::Beta4::Explodes_In_Air(&boomType));
+		Library::Beta4::Set_Killing_Warhead(&quiet);
+		Check("suppressed: infantry", Library::Beta4::Death_Weapon_Suppressed(&man));
+		Check("suppressed: vehicles in NPSE 2.0 only", Library::Beta4::Death_Weapon_Suppressed(&enemy) == !npext);
+		Library::Beta4::Set_Killing_Warhead(&gentle);
+		Check("another warhead: fires", !Library::Beta4::Death_Weapon_Suppressed(&man));
+		Library::Beta4::Set_Killing_Warhead(nullptr);
+		Check("no killing blow: fires", !Library::Beta4::Death_Weapon_Suppressed(&man));
+		Check("spares: an enemy", Library::Beta4::Spares_Enemy(&gentle, &mine, &theirs));
+		Check("spares: not its own house", !Library::Beta4::Spares_Enemy(&gentle, &mine, &mine));
+		Check("spares: not without the key", !Library::Beta4::Spares_Enemy(&quiet, &mine, &theirs));
+		Check("cannot affect: poison on the immune", Library::Beta4::Cannot_Affect(&hunter, &safe, 0));
+		Check("cannot affect: poison on others", !Library::Beta4::Cannot_Affect(&hunter, &enemy, 0));
+		Check("secondary: refused after the primary, NPExt's", Library::Beta4::Cannot_Affect(&hunter, &safe, 1) == npext);
+		Check("curtain: NPExt's", Library::Beta4::Curtain_Untargetable() == npext);
+		Check("voice: no primary voice, NPExt's", Library::Beta4::Attack_Voice(&hunterType, 0, false, 5) == (npext ? -1 : 5));
+		Check("voice: elite secondary falls back, NPExt's",
+			Library::Beta4::Attack_Voice(&hunterType, 1, true, -1) == (npext ? 6 : -1));
+		Check("prism modifier: kept without the key", Library::Beta4::Prism_Support_Modifier(10000, false) == 100
+			&& Library::Beta4::Prism_Support_Modifier(10000, true) == 10000);
+		std::vector<int> const planned = plan();
+		Check("plan: the yard's count", planned[0] == (npext ? 3 : 2));
+		Check("plan: NPExt keeps to BuildLimit", planned[1] == (npext ? 2 : 5));
+		Check("plan: others alone, the first ones first", planned[2] == 2 && planned[4] == 1
+			&& planned[3] == 4 + planned[0] - 1 + planned[1] - 1);
+		Check("menu: NPSE 2.0's old one by default", Library::Beta2::Use_New_Main_Menu() == npext);
+	}
+	Library::Clear();
+	Library::Select(Library::Id::Gamma1);
+	Library::Select(Library::Id::Beta4);
+	Check("prism modifier: with Ares's, once", Library::Beta4::Prism_Support_Modifier(
+		Library::Gamma1::Prism_Support_Modifier(10000, false), false) == 100);
+	Library::Clear();
+	CCINIClass::INI_Rules = saved;
 }
 
 } // namespace
@@ -256,6 +417,7 @@ int main()
 	delete node;
 	delete manager;
 
+	TestBatch2();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

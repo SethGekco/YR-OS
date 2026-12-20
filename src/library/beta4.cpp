@@ -4,16 +4,26 @@
 #include "library/beta4.h"
 
 #include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
+#include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "library/alpha5.h"
+#include "library/gamma1.h"
 #include "library/library.h"
+#include "scenario/scenarioclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <unordered_map>
+#include <vector>
 
 namespace Library {
 namespace Beta4 {
@@ -38,8 +48,26 @@ struct TechnoKeys
 	bool CyclicGattling = false;
 	int TurretROT = -1;
 	bool TrainPassengers = false;
+	int PlanningCount = -1; // AIBasePlanningCount= (NPSE 2.0: AIPlanningCount=); -1 not given
 };
 std::unordered_map<TechnoTypeClass const *, TechnoKeys> Technos;
+
+// A warhead's.
+struct WarheadKeys
+{
+	bool SuppressInfantry = false;
+	bool SuppressVehicles = false;
+	bool SparesEnemies = false; // DoesntAffectEnemies=
+};
+std::unordered_map<WarheadTypeClass const *, WarheadKeys> Warheads;
+
+WarheadKeys const * Keys_Of(WarheadTypeClass const * warhead)
+{
+	auto const found = Warheads.find(warhead);
+	return found == Warheads.end() ? nullptr : &found->second;
+}
+
+WarheadTypeClass const * Killing = nullptr;
 
 TechnoKeys const * Keys_Of(TechnoTypeClass const * type)
 {
@@ -127,7 +155,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		Technos.erase(type);
 	}
 	char const * const section = type->ID;
-	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers"};
+	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
+		"AIBasePlanningCount", "AIPlanningCount"};
 	bool any = false;
 	for (char const * key : keys) {
 		any = any || Given(ini, section, key);
@@ -143,6 +172,179 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	if (In_Series()) {
 		own.TurretROT = ini->ReadInteger(section, "TurretROT", own.TurretROT);
 	}
+	if (type->WhatAmI() == AbstractType::BuildingType) {
+		own.PlanningCount = ini->ReadInteger(section, NPSE2() ? "AIPlanningCount" : "AIBasePlanningCount", own.PlanningCount);
+	}
+}
+
+void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
+{
+	if (!Line() || warhead == nullptr || ini == nullptr) {
+		return;
+	}
+	if (ini == CCINIClass::INI_Rules) {
+		Warheads.erase(warhead);
+	}
+	char const * const section = warhead->ID;
+	static char const * const keys[] = {"SuppressesInfantryDeathWeapon", "SuppressesVehiclesDeathWeapon",
+		"DoesntAffectEnemies"};
+	bool any = false;
+	for (char const * key : keys) {
+		any = any || Given(ini, section, key);
+	}
+	if (!any) {
+		return;
+	}
+	WarheadKeys & own = Warheads[warhead];
+	own.SuppressInfantry = ini->ReadBool(section, "SuppressesInfantryDeathWeapon", own.SuppressInfantry);
+	if (NPSE2()) {
+		own.SuppressVehicles = ini->ReadBool(section, "SuppressesVehiclesDeathWeapon", own.SuppressVehicles);
+	}
+	own.SparesEnemies = ini->ReadBool(section, "DoesntAffectEnemies", own.SparesEnemies);
+}
+
+WarheadTypeClass * Anim_Warhead(AnimTypeClass const * type, WarheadTypeClass * fallback)
+{
+	return Line() && type != nullptr && type->Warhead != nullptr ? type->Warhead : fallback;
+}
+
+void Set_Killing_Warhead(WarheadTypeClass const * warhead)
+{
+	Killing = warhead;
+}
+
+bool Death_Weapon_Suppressed(TechnoClass const * techno)
+{
+	WarheadKeys const * const keys = Line() && Killing != nullptr ? Keys_Of(Killing) : nullptr;
+	if (keys == nullptr || techno == nullptr) {
+		return false;
+	}
+	AbstractType const kind = techno->WhatAmI();
+	return (keys->SuppressInfantry && kind == AbstractType::Infantry) || (keys->SuppressVehicles && kind == AbstractType::Unit);
+}
+
+bool Explodes_In_Air(TechnoTypeClass const * type)
+{
+	return Line() && type != nullptr && type->WhatAmI() == AbstractType::AircraftType && type->Explodes;
+}
+
+bool Spares_Enemy(WarheadTypeClass const * warhead, HouseClass const * attacker, HouseClass const * victim)
+{
+	WarheadKeys const * const keys = Line() ? Keys_Of(warhead) : nullptr;
+	if (keys == nullptr || !keys->SparesEnemies || attacker == nullptr || victim == nullptr) {
+		return false;
+	}
+	return attacker != victim && !attacker->IsAlliedWith(victim);
+}
+
+namespace {
+
+// Whether `weapon` can do nothing to `target` (fix 92's list).
+bool Weapon_Cannot_Affect(TechnoClass const * attacker, TechnoClass const * target, WeaponTypeClass const * weapon)
+{
+	if (weapon == nullptr || weapon->Warhead == nullptr) {
+		return false;
+	}
+	WarheadTypeClass const * const warhead = weapon->Warhead;
+	TechnoTypeClass const * const type = target->GetTechnoType();
+	if (type == nullptr) {
+		return false;
+	}
+	if (Spares_Enemy(warhead, attacker->Owner, target->Owner)) {
+		return true;
+	}
+	if ((warhead->Poison && type->ImmuneToPoison) || (warhead->PsychicDamage && type->ImmuneToPsionicWeapons)
+		|| (weapon->RadLevel > 0 && type->ImmuneToRadiation)) {
+		return true;
+	}
+	if (NPSE2() && warhead->MindControl && type->ImmuneToPsionics) {
+		return true;
+	}
+	return Alpha5::Immune(const_cast<TechnoClass *>(target), warhead);
+}
+
+} // namespace
+
+bool Cannot_Affect(TechnoClass const * attacker, TechnoClass const * target, int index)
+{
+	if (!Line() || attacker == nullptr || target == nullptr) {
+		return false;
+	}
+	TechnoClass * const self = const_cast<TechnoClass *>(attacker);
+	WeaponStruct const * const weapon = self->GetWeapon(index);
+	if (weapon != nullptr && Weapon_Cannot_Affect(attacker, target, weapon->WeaponType)) {
+		return true;
+	}
+	if (index == 1 && In_Series()) {
+		WeaponStruct const * const primary = self->GetWeapon(0);
+		return primary != nullptr && Weapon_Cannot_Affect(attacker, target, primary->WeaponType);
+	}
+	return false;
+}
+
+bool Curtain_Untargetable()
+{
+	return In_Series();
+}
+
+int Attack_Voice(TechnoTypeClass const * type, int index, bool elite, int voice)
+{
+	if (!In_Series() || type == nullptr) {
+		return voice;
+	}
+	if (index == 0) {
+		return -1;
+	}
+	if (elite && type->VoiceSecondaryEliteWeaponAttack != -1) {
+		return type->VoiceSecondaryEliteWeaponAttack;
+	}
+	return type->VoiceSecondaryWeaponAttack;
+}
+
+void Add_Planning_Counts(HouseClass const * house, DynamicVectorClass<BuildingTypeClass *> & order)
+{
+	if (!Line() || house == nullptr || Technos.empty()) {
+		return;
+	}
+	std::vector<BuildingTypeClass *> types;
+	for (int i = 0; i < order.Count; ++i) {
+		BuildingTypeClass * const type = order.Items[i];
+		bool seen = false;
+		for (BuildingTypeClass * const known : types) {
+			seen = seen || known == type;
+		}
+		if (type != nullptr && !seen) {
+			types.push_back(type);
+		}
+	}
+	for (BuildingTypeClass * const type : types) {
+		TechnoKeys const * const keys = Keys_Of(type);
+		if (keys == nullptr || keys->PlanningCount < 0) {
+			continue;
+		}
+		int count = keys->PlanningCount;
+		// NPExt: no more than BuildLimit=; NPSE 2.0 lifts that.
+		if (In_Series() && type->BuildLimit > 0 && count > type->BuildLimit) {
+			count = type->BuildLimit;
+		}
+		int extra = count - 1; // 0 and 1 plan one: none extra
+		int at = -1;
+		for (int i = 0; i < order.Count && at == -1; ++i) {
+			if (order.Items[i] == type) {
+				at = i;
+			}
+		}
+		for (; extra > 0 && at >= 0; --extra) {
+			int const position = ScenarioClass::Instance->Random.RandomRanged(at, order.Count - 1);
+			order.InsertAfter(type, position);
+		}
+	}
+}
+
+int Prism_Support_Modifier(int read, bool present)
+{
+	// Ares's own fix (Gamma 1) has divided already when it is chosen.
+	return !Line() || present || Gamma1::In_Series() ? read : read / 100;
 }
 
 int Cloak_Sound(TechnoClass const * techno, bool cloaking, int sound)
@@ -261,6 +463,8 @@ void Reset()
 {
 	General = GeneralKeys{};
 	Technos.clear();
+	Warheads.clear();
+	Killing = nullptr;
 }
 
 } // namespace Beta4

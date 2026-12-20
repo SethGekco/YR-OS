@@ -111,8 +111,17 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if (techno->IsImmobilized) { // +0x27C
 			return ILLEGAL;
 		}
-		if (!Owner->IsHumanPlayer && techno->IsIronCurtained()) { // +0x21C; +0x1EC; slot 88
+		// LIBRARY Beta4 (NPatch Extended's fix 41): for human players too.
+		if ((!Owner->IsHumanPlayer || (Library::Points && Library::Beta4::Curtain_Untargetable()))
+			&& techno->IsIronCurtained()) { // +0x21C; +0x1EC; slot 88
 			return ILLEGAL;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 (NPatch Extended's fix 92, NPSE 2.0's): not at
+			// what the weapon cannot affect.
+			if (Library::Beta4::Cannot_Affect(this, techno, weaponIndex)) {
+				return ILLEGAL;
+			}
 		}
 		if (techno->VisualCharacter(1, Owner) == 5 && !cell->IsSensedByHouse(Owner->ArrayIndex)) { // slot 26; 0x4870D0; +0x30
 			if (Library::Points && Library::Delta6::In_Series()) {

@@ -2,6 +2,7 @@
 
 #include "rules/rulesclass.h"
 
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -958,6 +959,9 @@ bool RulesClass::Read_General(CCINIClass * ini)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): without the key the field stays.
 		PrismSupportModifier = Library::Gamma1::Prism_Support_Modifier(PrismSupportModifier,
+			ini->Exists(Section, "PrismSupportModifier"));
+		// LIBRARY Beta4 (NPatch Extended's fix 5): the same.
+		PrismSupportModifier = Library::Beta4::Prism_Support_Modifier(PrismSupportModifier,
 			ini->Exists(Section, "PrismSupportModifier"));
 	}
 	readInt("PrismSupportMax", PrismSupportMax); // +0x4A0

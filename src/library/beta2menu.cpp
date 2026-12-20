@@ -46,7 +46,8 @@ void Read_Main_Menu_Key(CCINIClass * rules)
 {
 	NewMainMenu = true;
 	if (rules != nullptr) {
-		NewMainMenu = rules->ReadBool("UISettings", "UseNewMainMenu", true);
+		// Beta 6 (NPSE 2.0): the old menu unless asked.
+		NewMainMenu = rules->ReadBool("UISettings", "UseNewMainMenu", Beta_Series() != 6);
 	}
 }
 

@@ -15,6 +15,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma11.h"
@@ -306,6 +307,8 @@ void AnimClass::Update()
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma1 (Ares 0.1): the animation's own Warhead=.
 				warhead = Library::Gamma1::Anim_Warhead(Type, warhead);
+				// LIBRARY Beta4 (NPatch Extended): the same key.
+				warhead = Library::Beta4::Anim_Warhead(Type, warhead);
 			}
 			if constexpr (Library::Points) {
 				// LIBRARY Gamma4 (Ares 0.4): as above.

@@ -3,6 +3,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/beta4.h"
 #include "library/alpha2.h"
 #include "library/delta4.h"
 #include "library/gamma2.h"
@@ -98,10 +99,16 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 			// slot, the rookie's.
 			voice = Library::Gamma2::Elite_Attack_Voice(voice, weaponIndex == 0
 				? GetTechnoType()->VoicePrimaryWeaponAttack : GetTechnoType()->VoiceSecondaryWeaponAttack);
+			// LIBRARY Beta4 (NPatch Extended's fix 40): the secondary's
+			// rookie voice; no primary voices.
+			voice = Library::Beta4::Attack_Voice(GetTechnoType(), weaponIndex, true, voice);
 		}
 	} else {
 		voice = weaponIndex == 0 ? GetTechnoType()->VoicePrimaryWeaponAttack     // +0x580
 		                         : GetTechnoType()->VoiceSecondaryWeaponAttack;  // +0x588
+		if constexpr (Library::Points) {
+			voice = Library::Beta4::Attack_Voice(GetTechnoType(), weaponIndex, false, voice);
+		}
 	}
 	TechnoTypeClass const * const type = GetTechnoType();
 	if (voice != -1) {

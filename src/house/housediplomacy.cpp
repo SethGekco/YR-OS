@@ -13,6 +13,7 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
+#include "library/beta4.h"
 #include "library/alpha3.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -703,6 +704,9 @@ void HouseClass::GenerateBaseNodes()
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma9 AIBuildCounts=, AIExtraCounts= (Ares 0.D, 0.Dp1).
 		Library::Gamma9::Add_Build_Counts(this, order);
+		// LIBRARY Beta4 AIBasePlanningCount= (NPatch Extended),
+		// AIPlanningCount= (NPSE 2.0).
+		Library::Beta4::Add_Planning_Counts(this, order);
 	}
 
 	// The plan: the order copied, then the defence gaps of the house's side

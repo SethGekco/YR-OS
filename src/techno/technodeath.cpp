@@ -12,6 +12,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/alpha5.h"
 #include "library/alpha8.h"
 #include "library/delta2.h"
@@ -54,7 +55,9 @@ int TechnoClass::FireDeathWeapon(int additionalDamage)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma7 DeathWeapon.Suppress=, .SuppressVehicles=,
 		// .SuppressInfantry= (Ares 0.A): nothing fires.
-		if (Library::Gamma7::Death_Weapon_Suppressed(this)) {
+		// LIBRARY Beta4 SuppressesInfantryDeathWeapon= (NPatch Extended),
+		// SuppressesVehiclesDeathWeapon= (NPSE 2.0).
+		if (Library::Gamma7::Death_Weapon_Suppressed(this) || Library::Beta4::Death_Weapon_Suppressed(this)) {
 			return 0;
 		}
 	}
@@ -252,7 +255,8 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			if (by == nullptr && attacker == nullptr) {
 				by = Library::Gamma4::Anim_Damage_House();
 			}
-			if (Library::Gamma1::Spares_Enemy(warhead, by, Owner)) {
+			// LIBRARY Beta4 DoesntAffectEnemies= (NPatch Extended).
+			if (Library::Gamma1::Spares_Enemy(warhead, by, Owner) || Library::Beta4::Spares_Enemy(warhead, by, Owner)) {
 				*damage = 0;
 				return DamageState::Unaffected;
 			}
@@ -533,10 +537,12 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 					// LIBRARY Gamma7 DeathWeapon.Suppress= (Ares 0.A): the
 					// killing blow's warhead.
 					Library::Gamma7::Set_Killing_Warhead(warhead);
+					Library::Beta4::Set_Killing_Warhead(warhead);
 				}
 				FireDeathWeapon(0); // 0x70D690
 				if constexpr (Library::Points) {
 					Library::Gamma7::Set_Killing_Warhead(nullptr);
+					Library::Beta4::Set_Killing_Warhead(nullptr);
 				}
 			}
 			if constexpr (Library::Points) {

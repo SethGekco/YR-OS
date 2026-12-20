@@ -11,6 +11,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/alpha3.h"
 #include "library/beta2.h"
 #include "library/delta4.h"
@@ -1217,8 +1218,8 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma4 Crashable= on aircraft (Ares 0.4): no, gone
-			// in the air.
-			if (Library::Gamma4::Explodes_In_Air(Type)) {
+			// in the air. LIBRARY Beta4 Explodes=yes (NPatch Extended).
+			if (Library::Gamma4::Explodes_In_Air(Type) || Library::Beta4::Explodes_In_Air(Type)) {
 				UnInit(); // slot 62
 				return result;
 			}
