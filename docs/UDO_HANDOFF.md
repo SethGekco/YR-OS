@@ -4191,3 +4191,32 @@ in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) KillWeapon
+
+**Files:** new src/library/delta6kill.cpp; src/library/delta6.h,
+delta6.cpp (Reset_Kill), library.cpp (Read_Warhead_Type,
+Read_Techno_Type); src/techno/technodeath.cpp (ReceiveDamage's death,
+after Delta4::Revenge); tests/delta6combat_test.cpp.
+
+**What:** read only when Delta 6 is chosen. A warhead's `KillWeapon=`,
+`KillWeapon.OnFirer=`, `KillWeapon.AffectsHouse=`,
+`KillWeapon.OnFirer.AffectsHouse=`, `KillWeapon.AffectsTarget=`,
+`KillWeapon.OnFirer.AffectsTarget=`; a TechnoType's
+`SuppressKillWeapons=` and `SuppressKillWeapons.Types=`.
+Kill_Weapons runs on NowDead: KillWeapon at the victim's GetCoords,
+firer the killer (null when the attacker is no techno, house then the
+attacking house); OnFirer at the killer's GetCoords when the killer is a
+living techno. Both go through Delta3::Detonate_At (the area damage, the
+damage animation, the warhead keys), the seam Kill_Detonation.
+
+**Judgement calls:** the weapons detonate without a projectile flight (as
+RevengeWeapon= in Delta 4); the house lists are read from the killer's
+house toward the victim's; a killer that is no longer alive gets no
+OnFirer.
+
+**Checked:** delta6combat_test, w12u_receivedamage_test, delta4_test and
+delta6small_test pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files; the new .cpp is globbed.

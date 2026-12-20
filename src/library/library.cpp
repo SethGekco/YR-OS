@@ -898,6 +898,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Targeting_Warhead(warhead, ini);
 			Delta6::Read_Control_Warhead(warhead, ini);
 			Delta6::Read_Parasite_Warhead(warhead, ini);
+			Delta6::Read_Kill_Warhead(warhead, ini);
 		}
 		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
 			Beta4::Read_Warhead_Type(warhead, ini);
@@ -995,6 +996,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Keys_Techno(type, ini);
 			Delta6::Read_Targeting_Techno(type, ini);
 			Delta6::Read_Sink_Techno(type, ini);
+			Delta6::Read_Kill_Techno(type, ini);
 			Delta6::Read_Control_Techno(type, ini);
 			Delta6::Read_Combat_Techno(type, ini);
 			Delta6::Read_Anims_Techno(type, ini);

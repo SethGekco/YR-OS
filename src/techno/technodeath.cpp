@@ -390,6 +390,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		if constexpr (Library::Points) {
 			// LIBRARY Delta4 RevengeWeapon= (Phobos 0.4): on the killer.
 			Library::Delta4::Revenge(this, attacker, warhead);
+			// LIBRARY Delta6 KillWeapon= (Phobos 0.5): the warhead's kill
+			// weapons.
+			Library::Delta6::Kill_Weapons(this, attacker, warhead, attackingHouse);
 			// LIBRARY Delta4 ExpireWeapon.TriggerOn=death (Phobos 0.4).
 			Library::Delta4::Attached_Died(this);
 		}

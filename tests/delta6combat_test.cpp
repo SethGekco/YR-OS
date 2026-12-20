@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <initializer_list>
 #include <memory>
+#include <vector>
 
 using namespace W12n;
 
@@ -569,6 +570,123 @@ void TestControlSize()
 
 } // namespace
 
+struct KillShot
+{
+	WeaponTypeClass * Weapon;
+	CoordStruct Where;
+	TechnoClass * Firer;
+	HouseClass * House;
+};
+std::vector<KillShot> killShots;
+
+void RecordKill(WeaponTypeClass * weapon, CoordStruct const & where, TechnoClass * firer, HouseClass * house)
+{
+	killShots.push_back(KillShot{weapon, where, firer, house});
+}
+
+bool Same(CoordStruct const & a, CoordStruct const & b)
+{
+	return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+}
+
+// Delta 6 KillWeapon= (Phobos 0.5): the warhead's kill sets off its
+// weapons, by the house and kind lists; SuppressKillWeapons=.
+void TestKillWeapon()
+{
+	HouseTypeClass & country = *new HouseTypeClass; // kept
+	auto killers = std::make_unique<HouseClass>();
+	killers->Type = &country;
+	killers->ArrayIndex = 0;
+	auto victims = std::make_unique<HouseClass>();
+	victims->Type = &country;
+	victims->ArrayIndex = 1;
+	WarheadTypeClass * const head = new WarheadTypeClass("D6KWHEAD");   // kept
+	WarheadTypeClass * const boom = new WarheadTypeClass("D6KWBOOM");   // kept
+	WeaponTypeClass * const there = new WeaponTypeClass("D6KWTHERE");   // kept
+	WeaponTypeClass * const back = new WeaponTypeClass("D6KWBACK");     // kept
+	there->Warhead = boom;
+	there->Damage = 50;
+	back->Warhead = boom;
+	UnitTypeClass & tankType = *new UnitTypeClass("D6KWTANK");          // kept
+	InfantryTypeClass & manType = *new InfantryTypeClass("D6KWMAN");    // kept
+	InfantryTypeClass & quietType = *new InfantryTypeClass("D6KWQUIET"); // kept
+	CCINIClass ini;
+	ini.WriteString("D6KWHEAD", "KillWeapon", "D6KWTHERE");
+	ini.WriteString("D6KWHEAD", "KillWeapon.OnFirer", "D6KWBACK");
+	ini.WriteString("D6KWHEAD", "KillWeapon.AffectsHouse", "enemies");
+	ini.WriteString("D6KWHEAD", "KillWeapon.OnFirer.AffectsTarget", "infantry");
+	ini.WriteString("D6KWQUIET", "SuppressKillWeapons", "yes");
+	ini.WriteString("D6KWQUIET", "SuppressKillWeapons.Types", "D6KWBACK");
+	auto read = [&](Library::Id id) {
+		Read(id, ini, {&tankType, &manType, &quietType});
+		Library::Read_Warhead_Type(head, &ini);
+	};
+	auto const saved = Library::Delta6::Kill_Detonation;
+	Library::Delta6::Kill_Detonation = &RecordKill;
+	FakeUnit killer;
+	killer.Type = &tankType;
+	killer.Owner = killers.get();
+	killer.IsAlive = true;
+	killer.Location = CoordStruct{100, 200, 0};
+	FakeUnit tank;
+	tank.Type = &tankType;
+	tank.Owner = victims.get();
+	tank.Location = CoordStruct{300, 400, 0};
+	FakeInfantry man;
+	man.Type = &manType;
+	man.Owner = victims.get();
+	man.Location = CoordStruct{500, 600, 0};
+	FakeInfantry quiet;
+	quiet.Type = &quietType;
+	quiet.Owner = victims.get();
+	CoordStruct tankAt;
+	tank.GetCoords(&tankAt);
+	CoordStruct killerAt;
+	killer.GetCoords(&killerAt);
+
+	read(Library::Id::Delta5);
+	Library::Delta6::Kill_Weapons(&tank, &killer, head, killers.get());
+	CheckIs("Delta5: nothing", static_cast<int>(killShots.size()), 0);
+
+	read(Library::Id::Delta6);
+	Library::Delta6::Kill_Weapons(&tank, &killer, head, killers.get());
+	Check("an enemy vehicle: KillWeapon at it, the killer firing; OnFirer only for infantry", killShots.size() == 1
+		&& killShots[0].Weapon == there && Same(killShots[0].Where, tankAt) && killShots[0].Firer == &killer
+		&& killShots[0].House == killers.get());
+	killShots.clear();
+	Library::Delta6::Kill_Weapons(&man, &killer, head, killers.get());
+	Check("an enemy soldier: both, OnFirer at the killer", killShots.size() == 2 && killShots[0].Weapon == there
+		&& killShots[1].Weapon == back && Same(killShots[1].Where, killerAt) && killShots[1].Firer == &killer);
+	killShots.clear();
+	man.Owner = killers.get();
+	Library::Delta6::Kill_Weapons(&man, &killer, head, killers.get());
+	Check("one of its own: not KillWeapon (enemies), OnFirer (all)", killShots.size() == 1
+		&& killShots[0].Weapon == back);
+	killShots.clear();
+	Library::Delta6::Kill_Weapons(&man, nullptr, head, victims.get());
+	Check("no techno killing: KillWeapon whatever the lists, not OnFirer", killShots.size() == 1
+		&& killShots[0].Weapon == there && killShots[0].Firer == nullptr && killShots[0].House == victims.get());
+	killShots.clear();
+	killer.IsAlive = false;
+	man.Owner = victims.get();
+	Library::Delta6::Kill_Weapons(&man, &killer, head, killers.get());
+	Check("a dead killer: not OnFirer", killShots.size() == 1 && killShots[0].Weapon == there);
+	killShots.clear();
+	killer.IsAlive = true;
+	Library::Delta6::Kill_Weapons(&quiet, &killer, head, killers.get());
+	Check("SuppressKillWeapons.Types=: only that one held", killShots.size() == 1 && killShots[0].Weapon == there);
+	killShots.clear();
+	ini.WriteString("D6KWQUIET", "SuppressKillWeapons.Types", "");
+	read(Library::Id::Delta6);
+	Library::Delta6::Kill_Weapons(&quiet, &killer, head, killers.get());
+	CheckIs("SuppressKillWeapons=yes: none", static_cast<int>(killShots.size()), 0);
+	Library::Delta6::Kill_Weapons(&tank, &killer, boom, killers.get());
+	CheckIs("another warhead: none", static_cast<int>(killShots.size()), 0);
+
+	Library::Delta6::Kill_Detonation = saved;
+	Library::Clear();
+}
+
 int main()
 {
 	static World world;
@@ -582,6 +700,7 @@ int main()
 	TestRecount();
 	TestRateDown();
 	TestFollowFLH();
+	TestKillWeapon();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

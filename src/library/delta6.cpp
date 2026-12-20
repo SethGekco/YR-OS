@@ -44,6 +44,7 @@ void Reset()
 	Reset_Targeting();
 	Reset_Sink();
 	Reset_Parasite();
+	Reset_Kill();
 	Reset_Combat();
 	Reset_Anims();
 	Reset_Overload();

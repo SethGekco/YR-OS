@@ -472,6 +472,18 @@ bool Parasite_Culls(WarheadTypeClass const * warhead, TechnoClass const * victim
 // The squid's grab animation (`stock`: SQDG).
 AnimTypeClass * Grapple_Anim(WarheadTypeClass const * warhead, AnimTypeClass * stock);
 void Reset_Parasite();
+
+// delta6kill.cpp: a warhead's KillWeapon=, KillWeapon.OnFirer= and their
+// AffectsHouse=/AffectsTarget= lists; a TechnoType's SuppressKillWeapons=
+// and SuppressKillWeapons.Types=.
+void Read_Kill_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+void Read_Kill_Techno(TechnoTypeClass * type, INIClass * ini);
+// TechnoClass::ReceiveDamage's death: the kill weapons of `warhead`.
+void Kill_Weapons(TechnoClass * victim, ObjectClass * attacker, WarheadTypeClass const * warhead, HouseClass * house);
+// The detonation itself (a seam for the tests): Delta 3's Detonate_At.
+extern void (*Kill_Detonation)(WeaponTypeClass * weapon, Vector3D<int> const & where, TechnoClass * firer,
+	HouseClass * house);
+void Reset_Kill();
 void Reset_Looks();
 void Reset_Harvest();
 void Reset_Force();
