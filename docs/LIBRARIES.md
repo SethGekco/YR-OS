@@ -586,7 +586,7 @@ followed and the row says so.
 | Fix 10. No guard order on enemy harvesters | fix | built 12-20 (Gamma 1's, Game::GuardSelected: only the player's own units take it): Beta 4, 5. Not checked in a game |
 | Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | planned |
 | Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | planned |
-| Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | planned |
+| Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | built 12-20 (beta4fire.cpp; UnitClass::Receive_Notice's crash landing): a crashable vehicle that is no BalloonHover (a helicopter) fires its DeathWeapon after its explosion. Vehicles only: an AircraftType's crash is unchanged (modelled). Beta 4 and 5. Not checked in a game |
 | Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
 | Fix 15. Spawned aircraft cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): an aircraft with a spawner. Beta 4 to 6. Not checked in a game |
 | Fix 16. Alternative factory exits from every building with the same Factory= and Naval=, not only the same type | fix | built 12-20 (Gamma 1's, BuildingClass::KickOutUnit): Beta 4, 5. Not checked in a game |
@@ -617,7 +617,7 @@ followed and the row says so.
 | Fix 41. Human players' units cannot target iron-curtained units | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError): Beta 4 and 5. Not checked in a game |
 | Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | planned |
 | Fix 43. Aegis missiles symmetric | fix | planned |
-| Fix 44. Suicide=yes works on any weapon (the DeathWeapon fired) | fix | planned |
+| Fix 44. Suicide=yes works on any weapon (the DeathWeapon fired) | fix | built 12-20 (beta4fire.cpp; TechnoClass::Fire, TechnoClass::ReceiveDamage's Explodes test): a Suicide weapon in any slot kills the passengers and fires the DeathWeapon, as a Primary one does. Beta 4 and 5. Not checked in a game |
 | Fix 45. Type select on a construction yard does not pick MCVs and back | fix | planned |
 | Fix 46. Dying and crashing infantry cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): infantry in a death sequence, and anything crashing (#171's helicopters). Beta 4 and 5. Not checked in a game |
 | Fix 47. The AI's prism resumes firing on a unit after its iron curtain ends | fix | planned |
@@ -632,7 +632,7 @@ followed and the row says so.
 | Fix 56. A defeated player's garrisoned civilian buildings emptied, tech buildings back to civilians, not destroyed | fix | planned |
 | Fix 57. Garrisoning the last soldier is no defeat with Short Game off | fix | planned |
 | Fix 58. A ship held by a defeated player's Squid is let go | fix | planned |
-| Fix 59. The veteran and elite ROF bonus for weapons with a sonic wave or particle system | fix | planned |
+| Fix 59. The veteran and elite ROF bonus for weapons with a sonic wave or particle system | fix | built 12-20 (beta4fire.cpp; TechnoClass::GetROF): VeteranROF also for a sonic, spark, fire or railgun weapon while its wave or system runs (the lifetime condition not modelled). Beta 4 and 5. Not checked in a game |
 | Fix 60. A neutral house given a construction yard (an MCV freed when its owner was defeated): no internal error | fix | planned |
 | Fix 61. A Yuri Clone controlling a unit can enter vehicles again | fix | built 12-20 (beta4mind.cpp; UnitClass::ReceiveCommand's can-enter answer): a mind controller is let into a transport. Beta 4 and 5. Not checked in a game |
 | Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::DrawLinks, NeedsToDrawLinks): a controller in a transport in a transport draws its links from the outermost carrier, and they show while any carrier is selected. Beta 4 and 5. Not checked in a game |
@@ -662,7 +662,7 @@ followed and the row says so.
 | Fix 88. An infantry type redefined by a map or mode without Pip=/OccupyPip= shows the right pip | fix | planned |
 | Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | planned |
 | Fix 90. Held scroll keys stop while battlefield control is offline | fix | planned |
-| Fix 91. An elite Boomer's cruise missile stays elite | fix | planned |
+| Fix 91. An elite Boomer's cruise missile stays elite | fix | built 12-20 (beta4fire.cpp; SpawnManagerClass::Update's launch): a MissileSpawn missile takes its carrier's rank when that is higher. Beta 4 and 5. Not checked in a game |
 | Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError, which the cursor, orders and force-fire ask): poison on ImmuneToPoison, psychic damage on ImmuneToPsionicWeapons, RadLevel= on ImmuneToRadiation, DoesntAffectEnemies=, RockPatch ImmunityType= (Alpha 5); the secondary refused when the primary cannot; Beta 4 and 5 (Beta 6: also MindControl on ImmuneToPsionics, no secondary rule). Force-fire refused too (modelled: the manual names the cursor and the order). Not checked in a game |
 | Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | built 12-20 in part (Gamma 1's, AircraftClass::Drop_Paratrooper: vehicles centred; Beta 4 to 6). One killed in the air blocking its cell: planned. Not checked in a game |
 | Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | built 12-20 (beta4mind.cpp; TechnoClass::ReceiveDamage's SlaveManagerClass::Killed): a master killed by no unit frees its slaves to the attacking house (gamemd: civilians). Beta 4 to 6. Not checked in a game |

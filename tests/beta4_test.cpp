@@ -9,7 +9,7 @@
 // batch 4 (TestBatch4), batch 5 (TestBatch5*),
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
-// batch 10 (TestBatch10) and batch 11 (TestBatch11).
+// batch 10 (TestBatch10), batch 11 (TestBatch11) and batch 12 (TestBatch12).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -38,6 +38,7 @@
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
+#include "rules/rulesclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/warheadtypeclass.h"
@@ -1162,6 +1163,68 @@ void TestBatch11()
 	HouseClass::CurrentPlayer = savedPlayer;
 }
 
+// Batch 12: firing fixes (13, 44, 59, 91).
+void TestBatch12()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	UnitTypeClass & copterType = *new UnitTypeClass("B4COPTER"); // kept
+	UnitTypeClass & balloonType = *new UnitTypeClass("B4BALLOON"); // kept
+	balloonType.BalloonHover = true;
+	UnitTypeClass & sonicType = *new UnitTypeClass("B4SONICV"); // kept
+	sonicType.VeteranAbilities.Flags[4] = true;
+	WeaponTypeClass & wave = *new WeaponTypeClass("B4WAVE"); // kept
+	wave.ROF = 100;
+	AircraftTypeClass & missileType = *new AircraftTypeClass("B4CMISL"); // kept
+	missileType.MissileSpawn = true;
+	AircraftTypeClass & fighterType = *new AircraftTypeClass("B4FIGHTR"); // kept
+	FakeUnit carrier;
+	carrier.Type = &sonicType;
+	carrier.Owner = &side;
+	carrier.Veterancy.Veterancy = 2.0f;
+	FakeAircraft missile;
+	missile.Type = &missileType;
+	missile.Owner = &side;
+	FakeAircraft fighter;
+	fighter.Type = &fighterType;
+	fighter.Owner = &side;
+	double const savedRof = RulesClass::Instance->VeteranROF;
+	RulesClass::Instance->VeteranROF = 0.5;
+
+	Library::Clear();
+	Library::Beta4::Suicide_Begins(&carrier);
+	Library::Beta4::Missile_Rank(&carrier, &missile);
+	Check("unchosen: gamemd's", !Library::Beta4::Crash_Death_Weapon(&copterType) && !Library::Beta4::Suicided(&carrier)
+		&& Library::Beta4::Particle_Rof(&carrier, &wave) == 100 && missile.Veterancy.Veterancy == 0.0f);
+	Library::Beta4::Suicide_Ends();
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 13: a helicopter's DeathWeapon", Library::Beta4::Crash_Death_Weapon(&copterType) == npext);
+		Check("fix 13: a balloon's as before", !Library::Beta4::Crash_Death_Weapon(&balloonType));
+		Library::Beta4::Suicide_Begins(&carrier);
+		Check("fix 44: the suicide marked", Library::Beta4::Suicided(&carrier) == npext);
+		Check("fix 44: another not", !Library::Beta4::Suicided(&missile));
+		Library::Beta4::Suicide_Ends();
+		Check("fix 44: over after the damage", !Library::Beta4::Suicided(&carrier));
+		carrier.Veterancy.Veterancy = 1.0f;
+		Check("fix 59: the veteran bonus", Library::Beta4::Particle_Rof(&carrier, &wave) == (npext ? 50 : 100));
+		carrier.Veterancy.Veterancy = 0.0f;
+		Check("fix 59: none for a rookie", Library::Beta4::Particle_Rof(&carrier, &wave) == 100);
+		carrier.Veterancy.Veterancy = 2.0f;
+		missile.Veterancy.Veterancy = 0.0f;
+		Library::Beta4::Missile_Rank(&carrier, &missile);
+		Check("fix 91: the missile elite", missile.Veterancy.Veterancy == (npext ? 2.0f : 0.0f));
+		Library::Beta4::Missile_Rank(&carrier, &fighter);
+		Check("fix 91: a fighter not", fighter.Veterancy.Veterancy == 0.0f);
+	}
+	Library::Clear();
+	RulesClass::Instance->VeteranROF = savedRof;
+}
+
 } // namespace
 
 int main()
@@ -1377,6 +1440,7 @@ int main()
 	TestBatch9();
 	TestBatch10();
 	TestBatch11();
+	TestBatch12();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

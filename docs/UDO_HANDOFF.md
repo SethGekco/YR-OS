@@ -2871,3 +2871,24 @@ location; fix 64 hides the ring while cloaking too.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 12 (firing fixes)
+
+**Files:** new `src/library/beta4fire.cpp`; `beta4.h`, `beta4.cpp`.
+Hooks: `unit/unitslots13.cpp` (Receive_Notice 0x117C crash landing),
+`techno/technoweapon.cpp` (Fire's Suicide self-damage, GetROF's wave and
+particle return), `techno/technodeath.cpp` (the Explodes test),
+`spawn/spawnmanagerclass.cpp` (after a spawn's Unlimbo). Test:
+`beta4_test` (TestBatch12).
+
+**What it changes:** fixes 13, 44, 59, 91 (Beta 4, 5), as the
+LIBRARIES rows say.
+
+**Judgement calls:** fix 13 for vehicles only; fix 59 without the
+"ROF longer than the system's lifetime" condition; fix 91 copies the
+carrier's rank at launch.
+
+**Checked:** 10 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

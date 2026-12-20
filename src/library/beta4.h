@@ -15,6 +15,7 @@ class AnimTypeClass;
 class BuildingClass;
 class BulletClass;
 class BuildingTypeClass;
+class AircraftClass;
 class HouseClass;
 class BulletTypeClass;
 class CCINIClass;
@@ -327,6 +328,21 @@ void Free_Captured(TechnoClass * building);
 bool Hears_Mind_Cleared(TechnoClass const * controller, TechnoClass const * unit, HouseClass const * original);
 HouseClass * Liberating_House(HouseClass * stock, HouseClass * attacker);
 void Reset_Mind();
+
+// Batch 12 (beta4fire.cpp). Fix 13: a crashable vehicle that is no
+// BalloonHover fires its DeathWeapon too when it hits the ground. Fix 44:
+// a Suicide=yes weapon in any slot counts as the firer's (Explodes:
+// passengers killed, DeathWeapon fired); TechnoClass::Fire marks the
+// firer around its self-damage. Fix 59: the veteran ROF bonus for a
+// sonic, spark, fire or railgun weapon. Fix 91: a missile launched by a
+// veteran or elite carrier takes its rank.
+bool Crash_Death_Weapon(UnitTypeClass const * type);
+void Suicide_Begins(TechnoClass const * techno);
+void Suicide_Ends();
+bool Suicided(TechnoClass const * techno);
+int Particle_Rof(TechnoClass const * techno, WeaponTypeClass const * weapon);
+void Missile_Rank(TechnoClass const * carrier, AircraftClass * missile);
+void Reset_Fire();
 
 // Forgets every key read (Library::Clear).
 void Reset();

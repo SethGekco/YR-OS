@@ -44,6 +44,7 @@ bool SpawnManagerClass::UpdateTarget()
 	return false;
 }
 
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
 #include "library/gamma10.h"
@@ -583,6 +584,10 @@ void SpawnManagerClass::Update()
 			}
 			unsigned const raw = Owner->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
 			unit->Unlimbo(where, static_cast<DirType>((((raw >> 7) + 1) >> 1) & 0xFF)); // slot 54
+			if constexpr (Library::Points) {
+				// LIBRARY Beta4 fix 91 (NPatch Extended): the carrier's rank.
+				Library::Beta4::Missile_Rank(Owner, unit);
+			}
 			if (SpawnType == rules->CMisl.Type) {
 				// The take-off anim at the missile (operator new(0x1C8),
 				// 0x421EA0). The original indexes the list with whatever

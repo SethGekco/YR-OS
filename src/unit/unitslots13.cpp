@@ -492,6 +492,13 @@ bool UnitClass::Receive_Notice(int code, int value)
 		SetHeight(0); // slot 115
 		if (!Type->BalloonHover) { // +0xD6A
 			Explode(); // 0x738680
+			if constexpr (Library::Points) {
+				// LIBRARY Beta4 fix 13 (NPatch Extended): a helicopter's
+				// DeathWeapon too.
+				if (Library::Beta4::Crash_Death_Weapon(Type)) {
+					FireDeathWeapon(0);
+				}
+			}
 		} else {
 			FireDeathWeapon(0); // 0x70D690
 		}

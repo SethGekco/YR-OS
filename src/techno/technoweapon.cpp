@@ -172,7 +172,14 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		// LIBRARY Delta4 (Phobos 0.4): at least the firer's health.
 		int damage = Library::Points ? Library::Delta4::Suicide_Damage(this, GetTechnoType()->Strength)
 									 : GetTechnoType()->Strength; // slot 33; +0xA0
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 fix 44 (NPatch Extended): any slot's counts.
+			Library::Beta4::Suicide_Begins(this);
+		}
 		ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr); // slot 91; +0xFA8
+		if constexpr (Library::Points) {
+			Library::Beta4::Suicide_Ends();
+		}
 		return nullptr;
 	}
 	// A weapon that fires through a particle system or a wave already
@@ -928,7 +935,8 @@ int TechnoClass::GetROF(int weaponIndex)
 		|| (weapon->UseSparkParticles && SparkParticleSystem != nullptr)
 		|| (weapon->UseFireParticles && FireParticleSystem != nullptr)
 		|| (weapon->IsRailgun && RailgunParticleSystem != nullptr)) {
-		return weapon->ROF; // +0xB0
+		// LIBRARY Beta4 fix 59 (NPatch Extended): the veteran bonus.
+		return Library::Points ? Library::Beta4::Particle_Rof(this, weapon) : weapon->ROF; // +0xB0
 	}
 	UnitClass * const unit = WhatAmI() == AbstractType::Unit ? static_cast<UnitClass *>(this) : nullptr;
 	if (CurrentBurstIndex < weapon->Burst) { // +0x3B8; +0x9C

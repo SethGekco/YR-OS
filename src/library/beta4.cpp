@@ -638,6 +638,7 @@ void Reset()
 	Reset_Ai();
 	Reset_Burst();
 	Reset_Mind();
+	Reset_Fire();
 }
 
 } // namespace Beta4
