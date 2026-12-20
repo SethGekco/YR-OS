@@ -134,6 +134,10 @@ the section of that version into the release's text on GitHub.
   weapon's own): yes, a unit on the ground measures that weapon's range
   without the height difference, as aircraft in the air already do.
   Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `ShieldApplyArmorMult=` ([CombatDamage]) and a
+  shield type's `ApplyArmorMult=`: yes, a shield's damage is divided by
+  its unit's armor multipliers (the country's, the unit's own, attached
+  effects). Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `blowfish.dll` is no longer needed. When the
   game cannot make the DLL's cipher, YR OS uses its own copy of it, which
   gave the DLL's own answers for 142 keys and data. Run under Wine: a

@@ -31,10 +31,12 @@
 #include "graphics/pipshapes.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma10.h"
+#include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
@@ -123,6 +125,7 @@ struct ShieldType
 	// Delta 6 (Phobos 0.5).
 	std::vector<std::string> InheritAllowed;    // InheritArmor.Allowed=
 	std::vector<std::string> InheritDisallowed; // InheritArmor.Disallowed=
+	int ApplyArmorMult = -1; // ApplyArmorMult= (unset: [CombatDamage] ShieldApplyArmorMult=)
 };
 
 // A warhead's timed Shield.Respawn.* or Shield.SelfHealing.* (Delta 3):
@@ -214,6 +217,7 @@ std::unordered_map<std::string, SHPStruct *> Backgrounds;
 // the plain ConditionYellow=/Red=).
 double ShieldYellow = -1.0;
 double ShieldRed = -1.0;
+bool ShieldArmorMult = false; // [CombatDamage] ShieldApplyArmorMult= (Delta 6)
 
 bool Series_3()
 {
@@ -422,6 +426,9 @@ void Read_Type(ShieldType & type, INIClass * ini)
 		// Delta 6 (Phobos 0.5): InheritArmor.Allowed=, .Disallowed=.
 		Read_Names(ini, section, "InheritArmor.Allowed", type.InheritAllowed);
 		Read_Names(ini, section, "InheritArmor.Disallowed", type.InheritDisallowed);
+		if (ini->Exists(section, "ApplyArmorMult")) {
+			type.ApplyArmorMult = ini->ReadBool(section, "ApplyArmorMult", type.ApplyArmorMult == 1) ? 1 : 0;
+		}
 	}
 }
 
@@ -866,6 +873,9 @@ void Read_Shield_Types(CCINIClass * ini)
 		ShieldYellow = ini->ReadDouble("AudioVisual", "Shield.ConditionYellow", ShieldYellow);
 		ShieldRed = ini->ReadDouble("AudioVisual", "Shield.ConditionRed", ShieldRed);
 	}
+	if (Series_6()) {
+		ShieldArmorMult = ini->ReadBool("CombatDamage", "ShieldApplyArmorMult", ShieldArmorMult);
+	}
 	int const count = ini->GetKeyCount("ShieldTypes");
 	for (int i = 0; i < count; ++i) {
 		char const * const key = ini->GetKeyName("ShieldTypes", i);
@@ -1062,7 +1072,18 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 		*damage = 0;
 		return true;
 	}
-	int const taken = MapClass::GetTotalDamage(*damage, warhead, armor, distance);
+	int taken = MapClass::GetTotalDamage(*damage, warhead, armor, distance);
+	if (Series_6() && taken > 0 && (type.ApplyArmorMult >= 0 ? type.ApplyArmorMult == 1 : ShieldArmorMult)) {
+		// Delta 6 ApplyArmorMult= (Phobos 0.5): divided by the techno's
+		// armour multipliers as its own damage is (the house's, its own and
+		// the attached effects'; not veterancy's, modelled), at least 1.
+		double const product = techno->Owner->GetArmorMultiplier(techno->GetTechnoType()) * techno->ArmorMultiplier
+			* Gamma4::Effect_Armor(techno) * Delta4::Attached_Armor(techno, warhead);
+		if (product > 0.0 && product != 1.0) {
+			int const divided = static_cast<int>(taken / product);
+			taken = divided < 1 ? 1 : divided;
+		}
+	}
 	if (taken <= 0) {
 		*damage = 0;
 		return true;
@@ -1663,6 +1684,7 @@ void Reset_Shields()
 	BuildingEmptyFrame = 0;
 	ShieldYellow = -1.0;
 	ShieldRed = -1.0;
+	ShieldArmorMult = false;
 	for (int i = 0; i < 3; ++i) {
 		PipFrames[i] = -1;
 		BuildingPipFrames[i] = -1;

@@ -4497,3 +4497,27 @@ VC6 no worse than the baseline. Not in a game.
 
 **Port:** the file, and the one condition in Udo's Revenge's
 TechnoClass::IsCloseEnough.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) shields and armor multipliers
+
+**Files:** src/library/delta2shields.cpp (ShieldType::ApplyArmorMult,
+ShieldArmorMult; Read_Type, Read_Shield_Types, Reset_Shields, Takes_3);
+tests/delta6shields_test.cpp. Library code only.
+
+**What:** [CombatDamage] ShieldApplyArmorMult= (no) and a ShieldType's
+ApplyArmorMult= ([CombatDamage]'s when not given). Yes: the damage a shield
+takes (after the shield's own armor, before Absorb/Pass shares and
+ReceivedDamage.Minimum/Maximum) is divided by the product
+TechnoClass::ReceiveDamage divides the techno's own damage by: the
+house's GetArmorMultiplier for the type's kind, the techno's own
+ArmorMultiplier, Ares's Effect_Armor and Phobos's Attached_Armor for the
+warhead; at least 1 is left. VeteranArmor is not applied (modelled: the
+page says "armor multiplier"). Healing a shield is not divided.
+
+**Checked:** delta6shields_test (Delta 5: whole; yes: 40 halved; not
+given with [CombatDamage] no: whole; 1 over 4: at least 1; the house's
+multiplier; healing not divided; [CombatDamage] yes and the type's no over
+it), delta2/3/4shields_test; native and win32. Not in a game.
+
+**Port:** the key reading and the division in Udo's Revenge's shield
+damage, where the shield's taken damage is worked out.
