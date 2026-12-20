@@ -466,6 +466,18 @@ void TestSmall(Things & t)
 	t.Soldier.CurrentMission = Mission::Guard;
 	t.Soldier.InfantryClass::Cheer(false);
 	Check("cheer: may: Cheer", t.Soldier.AnimsPlayed == anims + 2);
+	// An enslaved slave: gamemd cheers; LIBRARY Delta6 (Phobos 0.5's fix)
+	// not, unless forced (the freed slave's cheer).
+	t.Soldier.SlaveOwner = &t.Soldier;
+	t.Soldier.InfantryClass::Cheer(false);
+	Check("cheer: a slave, delta off: Cheer", t.Soldier.AnimsPlayed == anims + 3);
+	Library::Select(Library::Id::Delta6);
+	t.Soldier.InfantryClass::Cheer(false);
+	Check("cheer: a slave, delta6: nothing", t.Soldier.AnimsPlayed == anims + 3);
+	t.Soldier.InfantryClass::Cheer(true);
+	Check("cheer: a slave, delta6, forced: Cheer", t.Soldier.AnimsPlayed == anims + 4);
+	Library::Clear();
+	t.Soldier.SlaveOwner = nullptr;
 
 	// The two thunks.
 	Check("waypoints: TechnoClass's", t.Soldier.InfantryClass::CanUseWaypoint() == t.Soldier.TechnoClass::CanUseWaypoint());

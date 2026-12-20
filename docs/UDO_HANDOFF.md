@@ -1714,3 +1714,24 @@ both-levels pass, the other level's list.
 hits before the fix and one after. Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: enslaved slaves don't cheer (2026-12-19)
+
+**Files:**
+- `src/infantry/infantryclass.cpp` (`InfantryClass::Cheer`).
+- `tests/w12l_infantryslots_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. Slaves
+belong to the slave master's house, so `HouseClass::Cheer` makes them
+cheer too. That cheer comes from the AllCheer event and from the Cheer
+trigger action.
+
+**What it changes in the game (Delta 6 only):** an infantry with a
+`SlaveOwner` ignores an unforced cheer. Slaves freed when their master
+dies still cheer, because the slave manager forces that cheer.
+
+**Checked:** `w12l_infantryslots_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

@@ -3,6 +3,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
 #include "library/gamma9.h"
@@ -1283,6 +1284,12 @@ bool InfantryClass::CanCheer() const
 void InfantryClass::Cheer(bool force)
 {
 	if (!force && !CanCheer()) { // slot 225
+		return;
+	}
+	// LIBRARY Delta6 (Phobos 0.5's fix): an enslaved slave does not answer
+	// its house's cheer (the slave manager's forced cheer for the freed
+	// stays).
+	if (Library::Points && !force && Library::Delta6::In_Series() && SlaveOwner != nullptr) { // +0x2DC
 		return;
 	}
 	PlayAnim(Sequence::Cheer, false, false); // slot 342

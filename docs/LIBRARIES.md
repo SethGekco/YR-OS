@@ -2081,7 +2081,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed an issue where vehicles affected by warheads with IsLocomotor=yes would have their effects interrupted when deactivated or reactivated (0.5-alpha3) | vanilla fix | planned |
 | Fixed crashes when restarting missions that use TerrainTypes with cached SHP images (0.5-alpha3) | vanilla fix | planned |
 | Fixed an issue where Engineers and Spies might not be able to enter target buildings properly when executing vanilla’s attack script (0.5-alpha3) | vanilla fix | planned |
-| Fixed the bug where slaves responded to cheer events while enslaved (0.5-alpha3) | vanilla fix | planned |
+| Fixed the bug where slaves responded to cheer events while enslaved (0.5-alpha3) | vanilla fix | built 12-19 (InfantryClass::Cheer, Delta 6: an infantry with a SlaveOwner does not answer an unforced cheer, the house's cheer from the AllCheer event or the Cheer trigger action; the slave manager's forced cheer for freed slaves stays; tests/w12l_infantryslots_test.cpp) |
 | Fixed a crash occuring when destroying a Tank Bunker with odd foundation size f.ex 3x3 (0.5-alpha3) | Phobos fix | planned |
 | Fixed [CombatDamage] -> OccupyDamageMultiplier being used instead of BunkerDamageMultiplier for vehicles in Tank Bunker (0.5-alpha3) | Phobos fix | planned |
 | Attempted to fix edge-case issues such as odd pathfinding with CreateUnit-created Jumpjet locomotor units that are spawned in air (0.5-alpha3) | Phobos fix | planned |
