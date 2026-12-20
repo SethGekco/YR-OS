@@ -293,6 +293,14 @@ void Hold_Timers(TechnoClass * techno);
 // last; Burst_Idle (TechnoClass::Update) after a while without a target.
 void Recount_Burst(TechnoClass * techno, WeaponTypeClass const * weapon);
 void Burst_Idle(TechnoClass * techno);
+// RateDown.Delay=, .Reset=, .Cover.Value=, .Cover.AmmoBelow= (a gattling
+// TechnoType's): Rate_Down (TechnoClass::GattlingRateDown) answers the rate
+// to take, RateHold while the delay runs (the value kept), and empties the
+// value with no target; Rate_Up (GattlingRateUp) ends the delay and
+// empties it for another target.
+int const RateHold = -0x7FFFFFFF - 1;
+int Rate_Down(TechnoClass * techno, int rate);
+void Rate_Up(TechnoClass * techno);
 // Promotion animations and the spawns' facing (delta6anims.cpp):
 // [AudioVisual] and a TechnoType's Promote.VeteranAnimation= and
 // Promote.EliteAnimation= (lists), [General] and a TechnoType's

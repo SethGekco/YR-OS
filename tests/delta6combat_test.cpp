@@ -362,6 +362,64 @@ void TestRecount()
 	Library::Clear();
 }
 
+void TestRateDown()
+{
+	UnitTypeClass & gun = *new UnitTypeClass("D6CGGUN"); // kept
+	gun.IsGattling = true;
+	UnitTypeClass & plain = *new UnitTypeClass("D6CGPLAIN"); // kept
+	plain.IsGattling = true;
+	FakeUnit spinner;
+	spinner.Type = &gun;
+	FakeUnit other;
+	other.Type = &plain;
+	FakeUnit first;
+	first.Type = &plain;
+	FakeUnit second;
+	second.Type = &plain;
+	CCINIClass ini;
+	ini.WriteString("D6CGGUN", "RateDown.Delay", "10");
+	ini.WriteString("D6CGGUN", "RateDown.Reset", "yes");
+	ini.WriteString("D6CGGUN", "RateDown.Cover.Value", "7");
+	ini.WriteString("D6CGGUN", "RateDown.Cover.AmmoBelow", "2");
+	auto const types = {static_cast<TechnoTypeClass *>(&gun), static_cast<TechnoTypeClass *>(&plain)};
+	int const now = Unsorted::CurrentFrame;
+	Read(Library::Id::Delta5, ini, types);
+	CheckIs("Delta5: RateDown=", Library::Delta6::Rate_Down(&spinner, 3), 3);
+	Read(Library::Id::Delta6, ini, types);
+	CheckIs("no keys: RateDown=", Library::Delta6::Rate_Down(&other, 3), 3);
+	spinner.Target = &first;
+	spinner.Ammo = 5;
+	Library::Delta6::Rate_Up(&spinner);
+	spinner.GattlingValue = 40;
+	spinner.CurrentGattlingStage = 1;
+	Check("the delay: held", Library::Delta6::Rate_Down(&spinner, 3) == Library::Delta6::RateHold);
+	Unsorted::CurrentFrame = now + 9;
+	Check("9 frames on: held", Library::Delta6::Rate_Down(&spinner, 3) == Library::Delta6::RateHold);
+	Unsorted::CurrentFrame = now + 10;
+	CheckIs("10: RateDown=", Library::Delta6::Rate_Down(&spinner, 3), 3);
+	spinner.Ammo = 1;
+	CheckIs("ammo below 2: the cover's 7", Library::Delta6::Rate_Down(&spinner, 3), 7);
+	CheckIs("... the value kept with a target", spinner.GattlingValue, 40);
+	Library::Delta6::Rate_Up(&spinner);
+	Unsorted::CurrentFrame = now + 11;
+	Check("gone up again: the delay anew", Library::Delta6::Rate_Down(&spinner, 3) == Library::Delta6::RateHold);
+	spinner.Target = nullptr;
+	Library::Delta6::Rate_Down(&spinner, 3);
+	Check("Reset=yes, no target: nothing at once", spinner.GattlingValue == 0 && spinner.CurrentGattlingStage == 0);
+	spinner.Target = &first;
+	Library::Delta6::Rate_Up(&spinner);
+	spinner.GattlingValue = 40;
+	spinner.CurrentGattlingStage = 1;
+	Library::Delta6::Rate_Up(&spinner);
+	CheckIs("the same target: kept", spinner.GattlingValue, 40);
+	spinner.Target = &second;
+	Library::Delta6::Rate_Up(&spinner);
+	Check("another target: nothing", spinner.GattlingValue == 0 && spinner.CurrentGattlingStage == 0);
+	spinner.Target = nullptr;
+	Unsorted::CurrentFrame = now;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -374,6 +432,7 @@ int main()
 	TestHolds();
 	TestThreatDelay();
 	TestRecount();
+	TestRateDown();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

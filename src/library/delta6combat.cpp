@@ -29,6 +29,13 @@
 //   weapon's burst at its first shot, and one without a target for longer
 //   than the larger of its last weapon's ROF= and 30 frames starts its
 //   next burst over (TechnoClass::Update).
+// - A gattling TechnoType's RateDown.Delay= (0 frames): its value starts
+//   coming down only that long after it last went up (or since its rate
+//   down began); RateDown.Reset= (no): yes, it falls to nothing at once
+//   (the first stage) when the techno has no target or fires at another
+//   target; RateDown.Cover.Value= (0) in place of RateDown= while its ammo
+//   is below RateDown.Cover.AmmoBelow= (-2: never). TechnoClass::
+//   GattlingRateDown and GattlingRateUp.
 
 #include "library/delta6.h"
 
@@ -85,6 +92,22 @@ struct Bursts
 	int Idle = -1;                          // the frame its target went, -1 has one
 };
 std::unordered_map<TechnoClass const *, Bursts> bursts;
+
+// RateDown.Delay=, .Reset=, .Cover.Value=, .Cover.AmmoBelow=.
+struct RateKeys
+{
+	int Delay = 0;
+	bool Reset = false;
+	int CoverValue = 0;
+	int CoverBelow = -2;
+};
+std::unordered_map<TechnoTypeClass const *, RateKeys> rates;
+struct Rates
+{
+	int DownSince = -1;                     // the frame the value began to come down
+	AbstractClass const * Target = nullptr; // the target it went up for
+};
+std::unordered_map<TechnoClass const *, Rates> rating;
 
 bool Recounts(TechnoClass const * techno)
 {
@@ -164,6 +187,14 @@ void Read_Combat_Techno(TechnoTypeClass * type, INIClass * ini)
 		return;
 	}
 	char const * const section = type->ID;
+	if (ini->Exists(section, "RateDown.Delay") || ini->Exists(section, "RateDown.Reset")
+		|| ini->Exists(section, "RateDown.Cover.Value") || ini->Exists(section, "RateDown.Cover.AmmoBelow")) {
+		RateKeys & keys = rates[type];
+		keys.Delay = ini->ReadInteger(section, "RateDown.Delay", keys.Delay);
+		keys.Reset = ini->ReadBool(section, "RateDown.Reset", keys.Reset);
+		keys.CoverValue = ini->ReadInteger(section, "RateDown.Cover.Value", keys.CoverValue);
+		keys.CoverBelow = ini->ReadInteger(section, "RateDown.Cover.AmmoBelow", keys.CoverBelow);
+	}
 	if (ini->Exists(section, "RecountBurst")) {
 		auto const found = recounts.find(type);
 		recounts[type] = ini->ReadBool(section, "RecountBurst", found != recounts.end() ? found->second : recountGeneral);
@@ -351,6 +382,53 @@ void Burst_Idle(TechnoClass * techno)
 	}
 }
 
+int Rate_Down(TechnoClass * techno, int rate)
+{
+	if (rates.empty() || !In_Series() || techno == nullptr) {
+		return rate;
+	}
+	auto const found = rates.find(techno->GetTechnoType());
+	if (found == rates.end()) {
+		return rate;
+	}
+	RateKeys const & keys = found->second;
+	Rates & state = rating[techno];
+	if (keys.Reset && techno->Target == nullptr) {
+		techno->GattlingValue = 0;
+		techno->CurrentGattlingStage = 0;
+	}
+	if (keys.Delay > 0) {
+		if (state.DownSince < 0) {
+			state.DownSince = Unsorted::CurrentFrame;
+		}
+		if (Unsorted::CurrentFrame - state.DownSince < keys.Delay) {
+			return RateHold;
+		}
+	}
+	if (techno->Ammo < keys.CoverBelow) {
+		return keys.CoverValue;
+	}
+	return rate;
+}
+
+void Rate_Up(TechnoClass * techno)
+{
+	if (rates.empty() || !In_Series() || techno == nullptr) {
+		return;
+	}
+	auto const found = rates.find(techno->GetTechnoType());
+	if (found == rates.end()) {
+		return;
+	}
+	Rates & state = rating[techno];
+	state.DownSince = -1;
+	if (found->second.Reset && state.Target != nullptr && techno->Target != state.Target) {
+		techno->GattlingValue = 0;
+		techno->CurrentGattlingStage = 0;
+	}
+	state.Target = techno->Target;
+}
+
 void Reset_Combat()
 {
 	aircraftScatter = true;
@@ -368,6 +446,8 @@ void Reset_Combat()
 	recountGeneral = false;
 	recounts.clear();
 	bursts.clear();
+	rates.clear();
+	rating.clear();
 }
 
 } // namespace Delta6

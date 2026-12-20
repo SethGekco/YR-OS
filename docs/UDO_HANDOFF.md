@@ -3877,3 +3877,25 @@ checked in a game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 2 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) extended gattling rate down
+
+**Files:** src/library/delta6combat.cpp, delta6.h;
+src/techno/technofire.cpp (GattlingRateDown's rate, GattlingRateUp's
+start); tests/delta6combat_test.cpp.
+
+**What:** a gattling TechnoType's `RateDown.Delay=` (0),
+`RateDown.Reset=` (no), `RateDown.Cover.Value=` (0) and
+`RateDown.Cover.AmmoBelow=` (-2), read only when Delta 6 is chosen.
+GattlingRateDown takes its rate from `Rate_Down` and returns early (value
+kept) on `RateHold` while the delay runs; Reset empties the value and the
+stage with no target; Rate_Up (GattlingRateUp) ends the delay and empties
+them when the target differs from the last one it rated up for.
+
+**Judgement calls:** Reset sets the stage to 0 at once with the value.
+
+**Checked:** delta6combat_test and the gattling, Gamma 3, Beta 4 and fire
+tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

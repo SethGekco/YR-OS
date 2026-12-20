@@ -58,6 +58,9 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): `BunkerableAnyway=`, and a shield type's
   `InheritArmor.Allowed=` and `InheritArmor.Disallowed=`. Tested by unit
   tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `RateDown.Delay=`, `RateDown.Reset=`,
+  `RateDown.Cover.Value=` and `RateDown.Cover.AmmoBelow=`. Tested by unit
+  tests only, not in a game.
 
 ## 2026.12.20
 

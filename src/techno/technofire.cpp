@@ -502,6 +502,10 @@ int GattlingThreshold(TechnoTypeClass const * type, bool elite, int stage)
 // gamemd 0x70DE70 TechnoClass::GattlingRateUp(int)
 void TechnoClass::GattlingRateUp(int count)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 RateDown.Delay=, .Reset= (Phobos 0.5).
+		Library::Delta6::Rate_Up(this);
+	}
 	int const stages = GetTechnoType()->WeaponStages; // slot 33; +0xCD8
 	auto const threshold = [this](int stage) {
 		return GattlingThreshold(GetTechnoType(), Veterancy.IsElite(), stage); // +0x150; +0xCF4 / +0xCDC + 4 stage
@@ -552,7 +556,15 @@ void TechnoClass::GattlingRateDown(int count)
 {
 	GattlingSoundController.EndLooping(); // +0x4A4; 0x406060
 	IsGattlingSoundPlaying = false;       // +0x4B8
-	int const taken = GetTechnoType()->RateDown * count; // slot 33; +0xD10
+	int rate = GetTechnoType()->RateDown; // slot 33; +0xD10
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 RateDown.Delay=, .Reset=, .Cover.* (Phobos 0.5).
+		rate = Library::Delta6::Rate_Down(this, rate);
+		if (rate == Library::Delta6::RateHold) {
+			return; // the delay runs
+		}
+	}
+	int const taken = rate * count;
 	GattlingValue -= taken; // +0x144
 	if (GattlingValue < 0 || taken == 0) {
 		GattlingValue = 0;
