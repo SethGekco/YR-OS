@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -93,7 +94,10 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 	int const oldShape = GetShapeNumber(); // 0x43EF90
 
 	// The owner hears of the attack.
-	if (attacker != nullptr && !IsStrange()) { // slot 32
+	// LIBRARY Delta6 (Phobos 0.5's fix): not of an ally's hit, nor of one
+	// that deals nothing.
+	if (attacker != nullptr && !IsStrange() // slot 32
+		&& !(Library::Points && Library::Delta6::Quiet_Hit(Owner, attacker, *damage))) {
 		Owner->LATime = Unsorted::CurrentFrame;                   // +0x21C; +0x54D8; 0xA8ED84
 		Owner->LAEnemy = attacker->GetOwningHouse()->ArrayIndex;  // slot 15, read unchecked; +0x54DC
 		// The attacker is passed as it is, whatever it is (TechnoClass's

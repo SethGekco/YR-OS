@@ -24,6 +24,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemclass.h"
@@ -314,6 +315,26 @@ void Test_Gates()
 	int left = 0;
 	Check("forward: lethal", Hit(building, 100, 150, &warhead, nullptr, true, nullptr, &left) == DamageState::NowDead);
 	Check("forward: the damage pointer is TechnoClass's", left == 100 && building.Health == 0);
+
+	// LIBRARY Delta6 (Phobos 0.5's fix): an ally's hit, or one of no
+	// damage, tells nobody (gamemd tells the owner of both).
+	Library::Select(Library::Id::Delta6);
+	houses.House[0].LATime = 0;
+	houses.House[0].LAEnemy = -1;
+	Hit(building, 100, 0, &warhead, &enemy);
+	Check("delta6: no damage, not reported", houses.House[0].LATime == 0 && houses.House[0].LAEnemy == -1);
+	houses.House[0].Allies = 1u << 1;
+	Hit(building, 100, 10, &warhead, &enemy);
+	Check("delta6: an ally's hit, not reported", houses.House[0].LATime == 0 && houses.House[0].LAEnemy == -1);
+	houses.House[0].Allies = 0;
+	Hit(building, 100, 10, &warhead, &enemy);
+	Check("delta6: an enemy's hit, reported", houses.House[0].LATime == Unsorted::CurrentFrame
+		&& houses.House[0].LAEnemy == 1);
+	Library::Clear();
+	houses.House[0].LATime = 0;
+	houses.House[0].LAEnemy = -1;
+	Hit(building, 100, 0, &warhead, &enemy);
+	Check("no damage: reported (gamemd)", houses.House[0].LAEnemy == 1);
 
 	// A strange building tells nobody.
 	houses.House[0].LATime = 0;

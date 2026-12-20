@@ -1735,3 +1735,29 @@ dies still cheer, because the slave manager forces that cheer.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: friendly or zero hits don't alert the AI (2026-12-19)
+
+**Files:**
+- `src/building/buildingdamage.cpp` (`BuildingClass::ReceiveDamage`).
+- `src/library/delta6fixes.cpp` and `delta6.h` (`Quiet_Hit`).
+- `tests/w12l_buildingdamage_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. When
+anything hits a building, gamemd sets the owner's `LATime` (last attacked
+time) and `LAEnemy` and calls `TechnoClass::BaseIsAttacked`. `AI_Think`
+then reads `LATime` as "under attack" for 900 frames. That happens even
+when the attacker is an ally, or the hit deals nothing.
+
+**What it changes in the game (Delta 6 only):** a hit whose incoming
+damage is 0 or less, or whose attacker belongs to an allied house
+(including the owner's own), leaves that state alone.
+- Modelled: "damage not greater than 0" is read as the incoming value,
+  before armor.
+- The "under attack" EVA announcement further down is unchanged.
+
+**Checked:** `w12l_buildingdamage_test` and `delta6fixes_test` pass on
+native and win32. Nothing was checked in a game.
+
+**Port:** yes, with Delta 6.

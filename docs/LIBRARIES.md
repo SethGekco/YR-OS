@@ -2410,7 +2410,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed an issue that the jumpjet vehicles cannot stop correctly after going berserk (0.5) | vanilla fix | planned |
 | Fixed an issue that infantry walking through a cell containing a tree would cause it to be impassable to other houses (0.5) | vanilla fix | planned |
 | Fixed the bug that techno unit will draw with ironcurtain and airstrike color and intensity who disguised as terrain or overlay (0.5) | vanilla fix | planned |
-| Fixed an issue that the AI would enter a combat state when its building receiving damage from friendly units or damage not greater than 0 (0.5) | vanilla fix | planned |
+| Fixed an issue that the AI would enter a combat state when its building receiving damage from friendly units or damage not greater than 0 (0.5) | vanilla fix | built 12-19 (BuildingClass::ReceiveDamage, Delta 6: a hit whose damage is not above 0, or whose attacker's house is an ally of the owner, its own included, sets neither the owner's LATime nor LAEnemy and asks no base defence; gamemd does all three for any attacker; modelled: the damage asked is the incoming value, before armor; tests/w12l_buildingdamage_test.cpp) |
 | Fixed an issue that the techno with weapon with AA=yes and AG=no would not auto targeting units that are falling, such as paratroopers (0.5) | vanilla fix | planned |
 | Iron Curtain/Custom Tint Support for SHP Turreted Vehicles (0.5) | vanilla fix | planned |
 | Reactivate unused trigger events 2, 53, and 54 (0.5) | vanilla fix | planned |

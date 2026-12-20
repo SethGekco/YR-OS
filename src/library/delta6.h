@@ -11,6 +11,7 @@ class AbstractClass;
 class BulletTypeClass;
 class CCINIClass;
 class FootClass;
+class HouseClass;
 class INIClass;
 class TechnoClass;
 class TechnoTypeClass;
@@ -92,6 +93,11 @@ int Share_Health(int health, int from, int to, int gamemd);
 // An ElectricAssault= foot's idle charge of an Overpowerable= building
 // beside it: an ally's too (delta6fixes.cpp); false before Delta 6.
 bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building);
+
+// A hit on a building that does not put its owner on alert (LATime,
+// LAEnemy, the base's defence): `damage` not above 0, or the attacker's
+// house an ally of `owner` (delta6fixes.cpp); false before Delta 6.
+bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int damage);
 
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();

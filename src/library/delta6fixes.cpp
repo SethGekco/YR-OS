@@ -45,6 +45,14 @@ bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building)
 		&& building->Owner != nullptr && foot->Owner->IsAlliedWith(building->Owner);
 }
 
+bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int damage)
+{
+	if (!In_Series() || attacker == nullptr || owner == nullptr) {
+		return false;
+	}
+	return damage <= 0 || owner->IsAlliedWith(attacker->GetOwningHouse());
+}
+
 int Share_Health(int health, int from, int to, int gamemd)
 {
 	if (!In_Series() || from <= 0 || health <= 0) {
