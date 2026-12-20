@@ -154,15 +154,18 @@ bool TechnoClass::CanEnterBunker() const
 	if (!GetTechnoType()->Bunkerable) { // type +0xD2E
 		return false;
 	}
-	if (!GetTechnoType()->Turret) { // type +0xCA1
-		return false;
-	}
-	WeaponStruct const * const weapon = const_cast<TechnoClass *>(this)->GetTurretWeapon(); // slot 253
-	if (weapon == nullptr || weapon->WeaponType == nullptr) {
-		return false;
-	}
-	if (GetTechnoType()->SpeedType == 3) { // type +0x67C
-		return false;
+	// LIBRARY Delta6 BunkerableAnyway= (Phobos 0.5): the next three skipped.
+	if (!(Library::Points && Library::Delta6::Bunkerable_Anyway(this))) {
+		if (!GetTechnoType()->Turret) { // type +0xCA1
+			return false;
+		}
+		WeaponStruct const * const weapon = const_cast<TechnoClass *>(this)->GetTurretWeapon(); // slot 253
+		if (weapon == nullptr || weapon->WeaponType == nullptr) {
+			return false;
+		}
+		if (GetTechnoType()->SpeedType == 3) { // type +0x67C
+			return false;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha2 (1.05): a PoweredUnit stays out (1.06 let it in

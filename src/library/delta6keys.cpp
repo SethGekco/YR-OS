@@ -27,6 +27,10 @@
 // - [General] DefaultToGuardArea= (no): the default of a TechnoType's
 //   DefaultToGuardArea= where its own sections never give it (modelled:
 //   set as each type is read, after [General]).
+// - [VehicleType] BunkerableAnyway= (no): yes, a Bunkerable= vehicle may
+//   enter a tank bunker without a turret, a turret weapon or a SpeedType
+//   other than Hover (TechnoClass::CanEnterBunker); one a squid holds still
+//   may not.
 // The output and the damage are whole numbers, the plant's cut (modelled).
 
 #include "library/delta6.h"
@@ -54,6 +58,7 @@ bool BerzerkAllies = false; // [CombatDamage] AllowBerzerkOnAllies=
 bool GuardArea = false;     // [General] DefaultToGuardArea=
 std::unordered_set<TechnoTypeClass const *> guardGiven; // DefaultToGuardArea= given in a section of the type's
 std::unordered_set<TechnoTypeClass const *> quiet;
+std::unordered_set<TechnoTypeClass const *> bunkerAnyway; // BunkerableAnyway=yes
 std::unordered_map<TechnoTypeClass const *, double> plantFactor;
 std::unordered_map<AnimTypeClass const *, bool> craters;
 std::unordered_set<WarheadTypeClass const *> spare;
@@ -84,10 +89,22 @@ bool Berzerk_Allies()
 	return In_Series() && BerzerkAllies;
 }
 
+bool Bunkerable_Anyway(TechnoClass const * techno)
+{
+	return !bunkerAnyway.empty() && In_Series() && techno != nullptr && bunkerAnyway.count(techno->GetTechnoType()) != 0;
+}
+
 void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
+	}
+	if (type->WhatAmI() == AbstractType::UnitType && ini->Exists(type->ID, "BunkerableAnyway")) {
+		if (ini->ReadBool(type->ID, "BunkerableAnyway", bunkerAnyway.count(type) != 0)) {
+			bunkerAnyway.insert(type);
+		} else {
+			bunkerAnyway.erase(type);
+		}
 	}
 	if (ini->Exists(type->ID, "DefaultToGuardArea")) {
 		guardGiven.insert(type);
@@ -211,6 +228,7 @@ void Reset_Keys()
 	GuardArea = false;
 	guardGiven.clear();
 	quiet.clear();
+	bunkerAnyway.clear();
 	plantFactor.clear();
 	craters.clear();
 	spare.clear();

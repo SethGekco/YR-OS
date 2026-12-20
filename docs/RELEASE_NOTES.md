@@ -55,6 +55,9 @@ the section of that version into the release's text on GitHub.
   tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `RecountBurst=`. Tested by unit tests only,
   not in a game.
+- Phobos 0.5 (`Delta6`): `BunkerableAnyway=`, and a shield type's
+  `InheritArmor.Allowed=` and `InheritArmor.Disallowed=`. Tested by unit
+  tests only, not in a game.
 
 ## 2026.12.20
 

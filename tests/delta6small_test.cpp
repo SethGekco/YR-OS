@@ -3,7 +3,8 @@
 // FactoryPlant.MaxCount= through Delta4::Plant_Cost, LimboKill.Counts=
 // through Delta3::Super_Launched, ParadropDelay= and ParadropEndDelay=
 // (Delta6::Paradrop_Delay; the hook in Mission_ParaDropOverfly is checked
-// by the code review) and the [General] DefaultToGuardArea= default.
+// by the code review), the [General] DefaultToGuardArea= default and
+// BunkerableAnyway= through TechnoClass::CanEnterBunker.
 // AllowBerzerkOnAllies= is checked in w12u_receivedamage_test.
 
 #include "w12n_common.h"
@@ -288,6 +289,46 @@ void TestGuardDefault()
 
 } // namespace
 
+namespace {
+
+void TestBunkerable()
+{
+	UnitTypeClass & cart = *new UnitTypeClass("D6SBCART"); // kept
+	cart.Bunkerable = true;
+	cart.Turret = false;
+	UnitTypeClass & plain = *new UnitTypeClass("D6SBPLAIN"); // kept
+	plain.Bunkerable = true;
+	plain.Turret = false;
+	UnitTypeClass & never = *new UnitTypeClass("D6SBNEVER"); // kept
+	never.Bunkerable = false;
+	FakeUnit cartOne;
+	cartOne.Type = &cart;
+	FakeUnit plainOne;
+	plainOne.Type = &plain;
+	FakeUnit neverOne;
+	neverOne.Type = &never;
+	CCINIClass ini;
+	ini.WriteString("D6SBCART", "BunkerableAnyway", "yes");
+	ini.WriteString("D6SBNEVER", "BunkerableAnyway", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (UnitTypeClass * type : {&cart, &plain, &never}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	read(Library::Id::Delta5);
+	Check("Delta5: no turret, no bunker", !cartOne.CanEnterBunker());
+	read(Library::Id::Delta6);
+	Check("BunkerableAnyway=yes: in without a turret", cartOne.CanEnterBunker());
+	Check("not given: gamemd's tests", !plainOne.CanEnterBunker());
+	Check("Bunkerable=no still keeps it out", !neverOne.CanEnterBunker());
+	Library::Clear();
+}
+
+} // namespace
+
 int main()
 {
 	static World world;
@@ -296,6 +337,7 @@ int main()
 	TestKillCounts();
 	TestParadropDelay();
 	TestGuardDefault();
+	TestBunkerable();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -203,6 +203,9 @@ bool Crater_Destroys(AnimTypeClass const * type);
 // ReceiveDamage); false before Delta 6. The [General] DefaultToGuardArea=
 // default is set by Read_Keys_Techno.
 bool Berzerk_Allies();
+// BunkerableAnyway= (a VehicleType's): TechnoClass::CanEnterBunker skips
+// its turret, weapon and Hover tests.
+bool Bunkerable_Anyway(TechnoClass const * techno);
 int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage);
 
 // A techno the current player sees as its disguise, and that disguise an

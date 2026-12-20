@@ -120,6 +120,9 @@ struct ShieldType
 	int TintColor = -1;           // Tint.Color= (0xRRGGBB)
 	double TintIntensity = 0.0;   // Tint.Intensity=
 	int TintHouses = Delta3::HousesAll; // Tint.VisibleToHouses=
+	// Delta 6 (Phobos 0.5).
+	std::vector<std::string> InheritAllowed;    // InheritArmor.Allowed=
+	std::vector<std::string> InheritDisallowed; // InheritArmor.Disallowed=
 };
 
 // A warhead's timed Shield.Respawn.* or Shield.SelfHealing.* (Delta 3):
@@ -220,6 +223,43 @@ bool Series_3()
 bool Series_4()
 {
 	return Delta_Series() >= 4;
+}
+
+bool Series_6()
+{
+	return Delta_Series() >= 6;
+}
+
+void Read_Names(INIClass * ini, char const * section, char const * key, std::vector<std::string> & names)
+{
+	if (!ini->Exists(section, key)) {
+		return;
+	}
+	char value[0x400];
+	ini->ReadString(section, key, "", value, sizeof(value));
+	names.clear();
+	for (char * word = std::strtok(value, ","); word != nullptr; word = std::strtok(nullptr, ",")) {
+		while (*word == ' ' || *word == '\t') {
+			++word;
+		}
+		std::string name(word);
+		while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) {
+			name.pop_back();
+		}
+		if (!name.empty()) {
+			names.push_back(name);
+		}
+	}
+}
+
+bool Named(std::vector<std::string> const & names, char const * id)
+{
+	for (std::string const & name : names) {
+		if (Platform_Stricmp(name.c_str(), id) == 0) {
+			return true;
+		}
+	}
+	return false;
 }
 
 // One game minute: 60 seconds of 15 frames.
@@ -377,6 +417,11 @@ void Read_Type(ShieldType & type, INIClass * ini)
 	}
 	if (Series_4()) {
 		Read_Type_4(type, ini);
+	}
+	if (Series_6()) {
+		// Delta 6 (Phobos 0.5): InheritArmor.Allowed=, .Disallowed=.
+		Read_Names(ini, section, "InheritArmor.Allowed", type.InheritAllowed);
+		Read_Names(ini, section, "InheritArmor.Disallowed", type.InheritDisallowed);
 	}
 }
 
@@ -588,10 +633,22 @@ bool Affects_For(WarheadShield const * keys, std::vector<ShieldType const *> War
 }
 
 // The armor a blow meets at the shield: its own, or with Delta 4's
-// InheritArmorFromTechno= (Phobos 0.4) the techno's.
+// InheritArmorFromTechno= (Phobos 0.4) the techno's; Delta 6 (Phobos 0.5)
+// only for a type InheritArmor.Allowed= lists (all when empty) and
+// InheritArmor.Disallowed= does not.
+bool Inherits(TechnoClass const * techno, ShieldType const & type)
+{
+	bool inherit = Series_4() && type.InheritArmor;
+	if (inherit && Series_6()) {
+		char const * const id = techno->GetTechnoType()->ID;
+		inherit = (type.InheritAllowed.empty() || Named(type.InheritAllowed, id)) && !Named(type.InheritDisallowed, id);
+	}
+	return inherit;
+}
+
 int Shield_Armor(TechnoClass const * techno, ShieldType const & type)
 {
-	return Series_4() && type.InheritArmor ? techno->GetTechnoType()->Armor : type.Armor;
+	return Inherits(techno, type) ? techno->GetTechnoType()->Armor : type.Armor;
 }
 
 // The yellow and red thresholds: gamemd's ConditionYellow=/Red=; Delta 4
@@ -1244,8 +1301,8 @@ int Armor_Of(ObjectClass const * object, int armor, WarheadTypeClass const * war
 		&& !(Series_4() && !Affects_For(Shield_Keys_Of(warhead), &WarheadShield::PenetrateTypes, shield->Type))) {
 		return armor; // PenetratesShield= aims at the techno
 	}
-	// Delta 4 InheritArmorFromTechno= (Phobos 0.4).
-	return Series_4() && shield->Type->InheritArmor ? armor : shield->Type->Armor;
+	// Delta 4 InheritArmorFromTechno= (Phobos 0.4), Delta 6's lists.
+	return Inherits(static_cast<TechnoClass const *>(object), *shield->Type) ? armor : shield->Type->Armor;
 }
 
 namespace {

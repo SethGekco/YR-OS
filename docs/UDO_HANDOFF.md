@@ -3855,3 +3855,25 @@ native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) BunkerableAnyway and shield armor lists
+
+**Files:** src/library/delta6keys.cpp, delta6.h, delta2shields.cpp
+(Inherits, for Shield_Armor and Armor_Of, and Read_Type, by Delta_Series() >= 6);
+src/techno/technostate.cpp (CanEnterBunker);
+tests/delta6small_test.cpp, tests/delta6shields_test.cpp (new).
+
+**What:** read only when Delta 6 is chosen:
+- A VehicleType's `BunkerableAnyway=` (no): CanEnterBunker skips its
+  turret, turret weapon and SpeedType Hover tests; Bunkerable= and the
+  squid test stay.
+- A ShieldType's `InheritArmor.Allowed=` / `.Disallowed=` (names):
+  InheritArmorFromTechno= applies only to a type the first lists (any
+  when empty) and the second does not.
+
+**Checked:** delta6small_test, delta6shields_test, the Delta 2/3/4
+shield tests and w12l_bunker_test pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 2 and Delta 6 plugin files.
