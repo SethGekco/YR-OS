@@ -2,6 +2,7 @@
 
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -117,7 +118,12 @@ void UnitClass::Deploy()
 			}
 		}
 	} else if (!InAir) {
-		if (Type->DeployingAnim == nullptr) { // +0x6BC
+		// LIBRARY Delta6 DeployDir= (Phobos 0.5): turned to it first, with
+		// or without a DeployingAnim= (-1: any way); -1 before Delta 6.
+		int const turn = Library::Points ? Library::Delta6::Deploy_Turn(this) : -1;
+		if (turn == 1) {
+			// Still turning: the deploy waits.
+		} else if (Type->DeployingAnim == nullptr) { // +0x6BC
 			Deployed = true;
 			if constexpr (Library::Points) {
 				// LIBRARY Delta4 Ammo.AddOnDeploy= (Phobos 0.4).
@@ -127,9 +133,10 @@ void UnitClass::Deploy()
 			}
 		// LIBRARY Gamma11 DeployDir= (Ares 2.0): turned to it first; Delta3
 		// DeployingAnim.AllowAnyDirection= (Phobos 0.3): not.
-		} else if (Library::Points ? (Library::Delta3::Deploys_Any_Way(this)
-										 || !Library::Gamma11::Turning_To_Deploy(this, RulesClass::Instance->DeployDir))
-								   : true) {
+		} else if (turn == 0
+				   || (Library::Points ? (Library::Delta3::Deploys_Any_Way(this)
+											 || !Library::Gamma11::Turning_To_Deploy(this, RulesClass::Instance->DeployDir))
+									   : true)) {
 			StartDeployAnimation(this, false);
 			Deploying = true;
 		}

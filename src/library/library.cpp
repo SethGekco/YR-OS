@@ -918,6 +918,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta1::Read_Techno_Type(type, ini);
 			Delta6::Read_Airstrike_Techno(type, ini);
 			Delta6::Read_Paradrop_Techno(type, ini);
+			Delta6::Read_Deploy_Techno(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
 			Delta2::Read_Shield_Keys(type, ini);

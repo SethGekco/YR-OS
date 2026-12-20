@@ -13,6 +13,7 @@ class CCINIClass;
 class FootClass;
 class INIClass;
 class TechnoTypeClass;
+class UnitClass;
 class WarheadTypeClass;
 template <typename T> struct Vector3D;
 
@@ -68,8 +69,18 @@ void Read_Paradrop_Techno(TechnoTypeClass * type, INIClass * ini);
 // given (a Mission value); -1 before Delta 6.
 int Paradrop_Mission(FootClass const * foot);
 
+// A simple deployer's DeployDir= (delta6deploy.cpp; a VehicleType's, read
+// by Read_Techno_Type): Deploy_Facing, the facing it turns to (0 to 224 in
+// 32s, as RulesClass::DeployDir), -1 none; Deploy_Turn (UnitClass::Deploy
+// on the ground): 1 while it turns (the deploy waits), 0 when it may
+// deploy, -1 before Delta 6.
+void Read_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
+int Deploy_Facing(UnitClass const * unit);
+int Deploy_Turn(UnitClass * unit);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
+void Reset_Deploy();
 void Reset_Paradrop();
 void Reset_Projectiles();
 // Library::Clear: all of Delta 6's state.

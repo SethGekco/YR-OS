@@ -1376,3 +1376,44 @@ checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file,
 `aircraftcargo.cpp`.
+
+### Delta 6: a simple deployer's DeployDir (2026-12-19)
+
+**Files:**
+- `src/library/delta6deploy.cpp` (new) and `src/library/delta6.h`.
+- `src/library/delta6.cpp` (`Reset`).
+- `src/library/library.cpp` (`Read_Techno_Type`).
+- `src/unit/unitdeploy.cpp` (`UnitClass::Deploy`).
+- `tests/delta3deployanim_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** These are Phobos 0.5's migration items 2 and 13. `DeployDir=`
+on a VehicleType replaces `DeployingAnim.AllowAnyDirection=`. It also
+applies to IsSimpleDeployer units without a `DeployingAnim=` when it is
+given.
+
+**What it changes in the game.** In Delta 6, before an IsSimpleDeployer
+unit on the ground deploys, it turns to its `DeployDir=` and the deploy
+waits until it faces that way.
+- **Default:** `[AudioVisual] DeployDir` for a unit with a
+  `DeployingAnim=`, otherwise -1.
+- **`DeployDir=-1`:** the unit deploys facing any way.
+- **Superseded:** Delta 6 no longer asks `AllowAnyDirection=`, nor Ares's
+  own turn.
+- **Before Delta 6:** unchanged.
+
+**Modelled:**
+- The ground only. A jumpjet's turn as it lands stays gamemd's (or
+  Ares's).
+- gamemd turns no deployer on the ground (checked in the decompile of
+  0x739AC0). The 0.5 page's "vanilla" facing rule for units with a
+  `DeployingAnim=` is taken as this default.
+
+**Checked:**
+- `delta3deployanim_test`, `gamma11_convert_test` and `w12n_deploy_test`
+  pass on native and win32.
+- `w12m_jumpjetstates_test`, `w15u_trydeploy_test` and `library_test` pass
+  on native.
+- Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file, `unitdeploy.cpp`.

@@ -166,6 +166,86 @@ void TestDirection(Things & t)
 	Library::Clear();
 }
 
+// LIBRARY Delta6 DeployDir= (Phobos 0.5): a simple deployer turns to it
+// on the ground first ([AudioVisual] DeployDir with a DeployingAnim=, none
+// without), -1 any way; DeployingAnim.AllowAnyDirection= no longer asked.
+void TestDeployDir(Things & t)
+{
+	int const saved = RulesClass::Instance->DeployDir;
+	RulesClass::Instance->DeployDir = 2 * 32;
+	int const anims = AnimClass::Array.Count;
+	int const destroyed = DestroyedObjects.Count;
+	CCINIClass rules;
+	std::strcpy(t.Type.ID, "D6DDIR");
+	auto east = [&]() {
+		DirStruct facing{};
+		facing.Raw = 0x4000;
+		return facing;
+	};
+
+	Read(t, rules, {Library::Id::Delta5});
+	Ready(t);
+	t.Unit.Deploy();
+	Check("delta5 alone: the animation at once", t.Unit.Deploying && t.Unit.DeployAnim != nullptr);
+	Forget(t, anims, destroyed);
+
+	Read(t, rules, {Library::Id::Delta6});
+	Ready(t);
+	t.Unit.Deploy();
+	Check("delta6, a DeployingAnim: turning to [AudioVisual] DeployDir first", t.Unit.Deploying
+		&& t.Unit.DeployAnim == nullptr && t.Unit.PrimaryFacing.DesiredFacing.Raw == 0x4000);
+	t.Unit.PrimaryFacing.SetCurrent(east());
+	t.Unit.PrimaryFacing.SetDesired(east());
+	t.Unit.Deploy();
+	Check("delta6: turned, the animation", t.Unit.Deploying && t.Unit.DeployAnim != nullptr);
+	Forget(t, anims, destroyed);
+
+	rules.WriteString("D6DDIR", "DeployingAnim.AllowAnyDirection", "yes");
+	Read(t, rules, {Library::Id::Gamma11, Library::Id::Delta6});
+	Ready(t);
+	t.Unit.Deploy();
+	Check("delta6: AllowAnyDirection= no longer asked", t.Unit.Deploying && t.Unit.DeployAnim == nullptr);
+	Forget(t, anims, destroyed);
+
+	rules.WriteString("D6DDIR", "DeployDir", "-1");
+	Read(t, rules, {Library::Id::Gamma11, Library::Id::Delta6});
+	Ready(t);
+	t.Unit.Deploy();
+	Check("delta6, DeployDir=-1: the animation at once (Ares's turn not asked)", t.Unit.Deploying
+		&& t.Unit.DeployAnim != nullptr);
+	Forget(t, anims, destroyed);
+
+	CCINIClass plain;
+	Read(t, plain, {Library::Id::Delta6});
+	Ready(t);
+	t.Type.DeployingAnim = nullptr;
+	t.Unit.Deploy();
+	Check("delta6, no DeployingAnim, no DeployDir: deployed at once", t.Unit.Deployed && !t.Unit.Deploying);
+
+	rules.WriteString("D6DDIR", "DeployDir", "6");
+	Read(t, rules, {Library::Id::Delta6});
+	Ready(t);
+	t.Type.DeployingAnim = nullptr;
+	t.Unit.Deploy();
+	Check("delta6, no DeployingAnim, DeployDir=6: turning, not deployed", !t.Unit.Deployed && t.Unit.Deploying
+		&& t.Unit.PrimaryFacing.DesiredFacing.Raw == 0xC000);
+	DirStruct west{};
+	west.Raw = 0xC000;
+	t.Unit.PrimaryFacing.SetCurrent(west);
+	t.Unit.PrimaryFacing.SetDesired(west);
+	t.Unit.Deploy();
+	Check("delta6, DeployDir=6: turned, deployed", t.Unit.Deployed && !t.Unit.Deploying);
+	Read(t, rules, {Library::Id::Delta5});
+	Ready(t);
+	t.Type.DeployingAnim = nullptr;
+	t.Unit.Deploy();
+	Check("delta5, no DeployingAnim: deployed at once (the key not read)", t.Unit.Deployed);
+	t.Type.DeployingAnim = &t.Deploying;
+
+	RulesClass::Instance->DeployDir = saved;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -178,6 +258,7 @@ int main()
 	MissionControlClass::Array[static_cast<int>(Mission::Guard)].Scatter = true;
 	TestKeys(*things);
 	TestDirection(*things);
+	TestDeployDir(*things);
 	MissionControlClass::Array[static_cast<int>(Mission::Guard)].Scatter = false;
 	scheme->LightConvert = nullptr;
 	delete scheme;
