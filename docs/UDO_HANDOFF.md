@@ -3528,3 +3528,21 @@ was checked in a game.
 **Port:** Udo's Revenge has the original of this code; nothing to port
 back, except that its `[Udo]` settings keys differ from YR OS's
 `[Performance]`.
+
+## 2026-12-20: Performance run in a game
+
+**Files:** docs only (PLUGINS.md, LIBRARIES.md, STATUS.md,
+RELEASE_NOTES.md).
+
+**Checked:** `tools/lockstep.sh 60 4242` (LOCKSTEP_ONLY=ours) under Wine
+with `openyr-libraries.ini` choosing `Performance` and RA2MD.INI's
+GameSpeed=0 (speed 21): the skirmish played 13,454 ticks in under 10
+seconds (screenshots 10 s apart: loading, then "Game Over") and reached
+its score screen; the debug log shows the score lines, no crash. The
+same skirmish without the plugin ends at tick 21,225 and ran roughly 240
+to 370 ticks a second. The games part because the plugin keeps
+animations at the 30-a-second column (Udo's design): with it a game does
+not play tick for tick like the original at the same speed. The sliders,
+the mouse and the keys were not tried.
+
+**Port:** nothing to port.

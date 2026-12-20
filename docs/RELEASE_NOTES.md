@@ -12,7 +12,9 @@ the section of that version into the release's text on GitHub.
 - `Performance` is connected: 21 game speeds (up to 600 ticks a second,
   and a 21st with no wait) in skirmish and campaign games, the map drawn
   at most 120 times a second while the game runs faster, and faster
-  screen fills. See "Performance" in `docs/PLUGINS.md`.
+  screen fills. In a no-input AI skirmish under Wine it ran over 1,300
+  ticks a second at speed 21, against roughly 240 to 370 without it at
+  the original's fastest speed. See "Performance" in `docs/PLUGINS.md`.
 - A network test that read the real clock and failed now and then on a
   busy machine (`w23u_exitwait_test`) now holds its clock still.
 

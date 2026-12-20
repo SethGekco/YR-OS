@@ -179,7 +179,15 @@ or campaign game:
 
 Animations take the same number of ticks at every speed (the original's
 30-a-second steps), so at speed 15 everything, animations included, runs
-four times as fast as at speed 9.
+four times as fast as at speed 9. The original instead gives animations
+fewer ticks at its faster speeds, so with this plugin a game does not
+play out tick for tick like the original at the same speed.
+
+How much faster: in a no-input AI skirmish under Wine on one machine,
+YR OS without the plugin, at the original's fastest speed (no wait), ran
+roughly 240 to 370 ticks a second; with this plugin at speed 21 the same skirmish ran over 1,300 a
+second, most of the gain from drawing the map 120 times a second instead
+of every tick. Your machine and map will differ.
 
 Network games keep the original's speeds and timer: every player must
 run the same ticks. The settings are written to `RA2MD.INI` with the
