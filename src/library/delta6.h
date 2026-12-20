@@ -7,8 +7,11 @@
 // this one asks for the new. Read by gamemd's own files: forward
 // declarations only (VC6).
 
+class AbstractClass;
 class BulletTypeClass;
 class INIClass;
+class TechnoTypeClass;
+class WarheadTypeClass;
 template <typename T> struct Vector3D;
 
 namespace Library {
@@ -39,7 +42,23 @@ bool Aircraft_Drop(BulletTypeClass const * type);
 // The velocity straight down, its length kept.
 void Drop_Straight(Vector3D<double> & velocity);
 
+// Airstrike target eligibility (delta6airstrike.cpp): [Warhead]
+// AirstrikeTargets= (buildings) and a non-building's [TechnoType]
+// AllowAirstrike= (yes), read by Read_Warhead_Type and Read_Techno_Type.
+void Read_Airstrike_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+void Read_Airstrike_Techno(TechnoTypeClass * type, INIClass * ini);
+// TechnoClass's weapon choice, an Airstrike= secondary warhead: 1 (the
+// secondary) at an eligible target, 0 otherwise; -1 before Delta 6.
+int Airstrike_Weapon(WarheadTypeClass const * warhead, AbstractClass const * target);
+// TechnoClass::GetFireError and BulletClass's detonation: false for an
+// Airstrike= warhead at an ineligible techno (Delta 6).
+bool Airstrike_Allowed(WarheadTypeClass const * warhead, AbstractClass const * target);
+// InfantryClass's MigAttackCursor= cursor: 1 over an eligible techno (not
+// an InvisibleInGame= building), 0 otherwise; -1 before Delta 6.
+int Airstrike_Cursor(WarheadTypeClass const * warhead, AbstractClass const * object);
+
 // Each file's state, emptied by Reset.
+void Reset_Airstrike();
 void Reset_Projectiles();
 // Library::Clear: all of Delta 6's state.
 void Reset();

@@ -832,6 +832,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta2::Read_Shield_Warhead(warhead, ini);
 			Delta3::Read_Warhead(warhead, ini);
 			Delta4::Read_Warhead(warhead, ini);
+			Delta6::Read_Airstrike_Warhead(warhead, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -915,6 +916,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Techno_Type(type, ini);
+			Delta6::Read_Airstrike_Techno(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
 			Delta2::Read_Shield_Keys(type, ini);

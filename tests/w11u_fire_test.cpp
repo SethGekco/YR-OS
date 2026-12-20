@@ -286,6 +286,20 @@ void TestTechno(Things & t)
 	t.Target.Flying = false;
 	t.Bullet.AA = false;
 
+	// LIBRARY Delta6 AirstrikeTargets= (Phobos 0.5): an Airstrike= warhead
+	// in any slot refuses a target it may not strike (buildings by
+	// default); a cell is not asked.
+	t.Warhead.Airstrike = true;
+	Library::Clear();
+	Library::Select(Library::Id::Delta5);
+	Check("delta5 fire error: an airstrike primary at a vehicle (gamemd's)", Base(t, &t.Target) == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 fire error: an airstrike primary at a vehicle, ILLEGAL", Base(t, &t.Target) == 5);
+	Check("delta6 fire error: an airstrike primary at a cell", Base(t, &worldPointer->At(7, 5)) == 0);
+	Library::Clear();
+	t.Warhead.Airstrike = false;
+
 	// A cell: AG, then its land against LandTargeting.
 	CellClass & cell = worldPointer->At(7, 5);
 	t.Bullet.AG = false;

@@ -199,7 +199,12 @@ Delta 4 series):
     game), unless `VerticalInitialFacing=no`;
   - a `Vertical=yes` projectile dropped by an aircraft should fall
     straight down (Delta 3 to 5: it flies on level, the original game's
-    bug), unless `Vertical.AircraftFix=no`.
+    bug), unless `Vertical.AircraftFix=no`;
+  - a designator whose airstrike warhead has `AirstrikeTargets=units`
+    should call strikes on vehicles, the planes attacking the vehicle
+    itself; one whose airstrike weapon is its primary should no longer
+    fire at a vehicle by default (Delta 3 to 5: it does, as the original
+    game); `AllowAirstrike=no` on a type should stop every strike on it.
   Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
@@ -245,7 +250,7 @@ Delta 4 series):
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the Delta 6 rows not built yet (464 of 513), and Delta 7
+Not on that list: the Delta 6 rows not built yet (461 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

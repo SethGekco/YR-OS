@@ -31,6 +31,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -309,8 +310,10 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		}
 	} else if (warhead->Airstrike) { // +0x16C
 		TechnoClass * const techno = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
+		// LIBRARY Delta6 AllowAirstrike=, AirstrikeTargets= (Phobos 0.5's fix).
 		if (Owner != nullptr && techno != nullptr && Owner->Airstrike != nullptr // +0x294
-			&& Owner->Airstrike->CanStrike(techno)) { // 0x41D7E0
+			&& Owner->Airstrike->CanStrike(techno) // 0x41D7E0
+			&& !(Library::Points && !Library::Delta6::Airstrike_Allowed(warhead, techno))) {
 			Owner->Airstrike->StartMission(techno); // 0x41D830
 		}
 	} else if (warhead->DirectRocker && Target != nullptr && Target->WhatAmI() == AbstractType::Unit) { // +0x14F

@@ -34,6 +34,7 @@ bool Given(INIClass * ini, char const * section, char const * newer)
 
 void Reset()
 {
+	Reset_Airstrike();
 	Reset_Projectiles();
 }
 

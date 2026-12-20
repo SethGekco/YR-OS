@@ -2943,6 +2943,93 @@ void TestConsideredVehicle()
 	Library::Clear();
 }
 
+// Delta 6 (Phobos 0.5): AirstrikeTargets= (buildings) and a non-building's
+// AllowAirstrike= (yes), asked whichever slot the weapon is in.
+void TestAirstrikeTargets()
+{
+	BuildingTypeClass & bunker = *new BuildingTypeClass("D6ASBUNKER"); // kept
+	BuildingTypeClass & mill = *new BuildingTypeClass("D6ASMILL"); // kept
+	BuildingTypeClass & lab = *new BuildingTypeClass("D6ASLAB"); // kept
+	bunker.CanC4 = true;
+	mill.CanC4 = true;
+	mill.ResourceDestination = true;
+	mill.ResourceGatherer = true;
+	lab.CanC4 = false;
+	UnitTypeClass & tankType = *new UnitTypeClass("D6ASTANK"); // kept
+	UnitTypeClass & mcvType = *new UnitTypeClass("D6ASMCV"); // kept
+	InfantryTypeClass & soldierType = *new InfantryTypeClass("D6ASGI"); // kept
+	WarheadTypeClass & plain = *new WarheadTypeClass("D6ASPLAIN"); // kept
+	WarheadTypeClass & wide = *new WarheadTypeClass("D6ASWIDE"); // kept
+	WarheadTypeClass & shell = *new WarheadTypeClass("D6ASSHELL"); // kept
+	plain.Airstrike = true;
+	wide.Airstrike = true;
+	CCINIClass ini;
+	ini.WriteString("D6ASWIDE", "AirstrikeTargets", "infantry,units");
+	ini.WriteString("D6ASSHELL", "AirstrikeTargets", "none");
+	ini.WriteString("D6ASMCV", "AllowAirstrike", "no");
+	FakeBuilding hut;
+	hut.Type = &bunker;
+	FakeBuilding refinery;
+	refinery.Type = &mill;
+	FakeBuilding tower;
+	tower.Type = &lab;
+	FakeUnit tank;
+	tank.Type = &tankType;
+	FakeUnit mcv;
+	mcv.Type = &mcvType;
+	FakeInfantry soldier;
+	soldier.Type = &soldierType;
+	FakeObject cell;
+	auto read = [&](Library::Id id) {
+		Series(id);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&bunker, &mill, &lab, &tankType, &mcvType,
+				 &soldierType}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+		for (WarheadTypeClass * warhead : {&plain, &wide, &shell}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	using Library::Delta6::Airstrike_Allowed;
+	using Library::Delta6::Airstrike_Cursor;
+	using Library::Delta6::Airstrike_Weapon;
+
+	read(Library::Id::Delta5);
+	Check("delta5: no choice, no cursor (gamemd's)", Airstrike_Weapon(&plain, &hut) == -1
+		&& Airstrike_Cursor(&plain, &hut) == -1);
+	Check("delta5: any target allowed", Airstrike_Allowed(&plain, &tower) && Airstrike_Allowed(&wide, &hut)
+		&& Airstrike_Allowed(&plain, &tank));
+
+	read(Library::Id::Delta6);
+	Check("delta6, buildings: a CanC4 building", Airstrike_Weapon(&plain, &hut) == 1 && Airstrike_Allowed(&plain, &hut)
+		&& Airstrike_Cursor(&plain, &hut) == 1);
+	Check("delta6, buildings: a refinery eligible, not picked", Airstrike_Allowed(&plain, &refinery)
+		&& Airstrike_Weapon(&plain, &refinery) == 0);
+	Check("delta6, buildings: not CanC4", !Airstrike_Allowed(&plain, &tower) && Airstrike_Weapon(&plain, &tower) == 0
+		&& Airstrike_Cursor(&plain, &tower) == 0);
+	Check("delta6, buildings: a tank and a soldier refused", !Airstrike_Allowed(&plain, &tank)
+		&& !Airstrike_Allowed(&plain, &soldier) && Airstrike_Weapon(&plain, &tank) == 0);
+	Check("delta6, infantry,units: a tank and a soldier", Airstrike_Allowed(&wide, &tank)
+		&& Airstrike_Allowed(&wide, &soldier) && Airstrike_Weapon(&wide, &tank) == 1 && Airstrike_Cursor(&wide, &soldier) == 1);
+	Check("delta6, infantry,units: not a building", !Airstrike_Allowed(&wide, &hut) && Airstrike_Weapon(&wide, &hut) == 0);
+	Check("delta6: AllowAirstrike=no on a unit type", !Airstrike_Allowed(&wide, &mcv) && Airstrike_Weapon(&wide, &mcv) == 0);
+	shell.Airstrike = true;
+	Check("delta6: none, refused", !Airstrike_Allowed(&shell, &hut) && !Airstrike_Allowed(&shell, &tank));
+	shell.Airstrike = false;
+	Check("delta6: not an airstrike warhead, not asked", Airstrike_Allowed(&shell, &hut));
+	Check("delta6: not a techno, not asked", Airstrike_Allowed(&plain, &cell) && Airstrike_Weapon(&plain, &cell) == 0
+		&& Airstrike_Cursor(&plain, &cell) == 0);
+	bunker.InvisibleInGame = true;
+	Check("delta6: an InvisibleInGame building, no cursor", Airstrike_Cursor(&plain, &hut) == 0
+		&& Airstrike_Allowed(&plain, &hut));
+	bunker.InvisibleInGame = false;
+	Library::Clear();
+	Check("cleared: gamemd's", Airstrike_Weapon(&plain, &hut) == -1 && Airstrike_Allowed(&plain, &tower));
+	for (FakeBuilding * building : {&hut, &refinery, &tower}) {
+		building->Type = nullptr;
+	}
+}
+
 // Wave 4aa: AllowAirstrike= and the spy's superweapons.
 void TestAirstrikeAndSpy()
 {
@@ -4288,6 +4375,7 @@ int main()
 	TestEvents();
 	TestSuperChain();
 	TestAirstrikeAndSpy();
+	TestAirstrikeTargets();
 	TestBuildLimitGroup();
 	TestSkirmish();
 	TestAIChrono();

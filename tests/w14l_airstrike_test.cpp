@@ -27,6 +27,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "trigger/triggerimage.h"
 
 #include <vector>
@@ -208,10 +209,27 @@ void TestLaunch()
 		&& jetA->QueuedMission == Mission::Attack && jetB->LastTargetSet == &tank
 		&& jetB->QueuedMission == Mission::Attack);
 
+	// LIBRARY Delta6 (Phobos 0.5): a new flight attacks the target itself,
+	// not its cell.
+	FakeAircraft * const jetC = new FakeAircraft();
+	jetC->Ammo = 1;
+	eliteFighter.Jets = {jetC};
+	eliteFighter.Next = 0;
+	strike.FirstObject = nullptr;
+	strike.Target = nullptr;
+	strike.IsOnMission = false;
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	strike.StartMission(&tank);
+	Library::Clear();
+	Check("delta6, launch: the jet attacks the tank itself", strike.FirstObject == jetC && jetC->LastTargetSet == &tank
+		&& jetC->CurrentMission == Mission::Attack && strike.Target == &tank);
+
 	world->Rules.SovParaDropInf.Clear();
 	strike.FirstObject = nullptr;
 	delete jetA;
 	delete jetB;
+	delete jetC;
 	Retire(works);
 	caller.Owner = nullptr;
 }

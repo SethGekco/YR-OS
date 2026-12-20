@@ -7,6 +7,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -314,8 +315,15 @@ void AirstrikeClass::Launch(ObjectClass * target)
 	cell.Y = static_cast<short>(where->Y / 256);
 	CellClass * const cellObject = MapClass::Instance.GetCellAt(cell); // 0x5657A0
 
+	AbstractClass * aim = reinterpret_cast<AbstractClass *>(cellObject);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5): the planes at the target itself.
+		if (Library::Delta6::In_Series() && target != nullptr) {
+			aim = target;
+		}
+	}
 	int const made = Reinforcements::Create_Air_Reinforcement(Owner->GetOwningHouse(), typeIndex, count, Mission::Attack,
-		reinterpret_cast<AbstractClass *>(cellObject), nullptr, passengerType, 0, this); // 0x65E850; slot 15
+		aim, nullptr, passengerType, 0, this); // 0x65E850; slot 15
 	AirstrikeTeamTypeIndex = made;      // +0x2C
 	EliteAirstrikeTeamTypeIndex = made; // +0x30
 	if (made == 0) {

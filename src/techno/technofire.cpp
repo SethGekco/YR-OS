@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -158,6 +159,11 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 			return REARM;
 		}
 		if (!Library::Delta4::Attached_Allows(this, weapon, target)) {
+			return ILLEGAL;
+		}
+		// LIBRARY Delta6 AirstrikeTargets=, AllowAirstrike= (Phobos 0.5):
+		// an airstrike weapon in any slot.
+		if (!Library::Delta6::Airstrike_Allowed(weapon->Warhead, target)) {
 			return ILLEGAL;
 		}
 	}

@@ -12,11 +12,14 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 
 namespace
 {
@@ -316,6 +319,25 @@ int main()
 		CheckIs("air strike: a vehicle target", pick(target), 0);
 		secondary.AreaFire = false;
 		shooter.CurrentMission = Mission::Guard;
+		// LIBRARY Delta6 AirstrikeTargets= (Phobos 0.5): a vehicle with
+		// units; a CanC4 building no more with units alone.
+		{
+			CCINIClass ini;
+			std::strcpy(secondaryWarhead.ID, "W8USTRIKE");
+			ini.WriteString("W8USTRIKE", "AirstrikeTargets", "units");
+			Library::Clear();
+			Library::Select(Library::Id::Delta6);
+			Library::Read_Warhead_Type(&secondaryWarhead, &ini);
+			CheckIs("delta6, AirstrikeTargets=units: a vehicle target", pick(target), 1);
+			CheckIs("delta6, AirstrikeTargets=units: a CanC4 building", pick(&tesla), 0);
+			Library::Clear();
+			Library::Select(Library::Id::Delta5);
+			Library::Read_Warhead_Type(&secondaryWarhead, &ini);
+			CheckIs("delta5: a vehicle target, gamemd's", pick(target), 0);
+			CheckIs("delta5: a CanC4 building, gamemd's", pick(&tesla), 1);
+			Library::Clear();
+			secondaryWarhead.ID[0] = '\0';
+		}
 		secondaryWarhead.Airstrike = false;
 
 		// An overpowered building picks its secondary.

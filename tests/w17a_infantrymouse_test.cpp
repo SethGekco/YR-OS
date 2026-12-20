@@ -24,6 +24,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -40,6 +41,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 using namespace W12n;
@@ -512,6 +514,19 @@ void TestAttacks()
 	gun->MigAttackCursor = true;
 	CheckIs("MiG cursor: a C4 target, Airstrike", Ask(soldier, target), 71);
 	CheckIs("MiG cursor: a vehicle, Attack", Ask(soldier, tank), 5);
+	// LIBRARY Delta6 AirstrikeTargets= (Phobos 0.5): by the gun's warhead.
+	{
+		CCINIClass ini;
+		std::strcpy(gun->Warhead->ID, "W17ASTRIKE");
+		ini.WriteString("W17ASTRIKE", "AirstrikeTargets", "units");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Warhead_Type(gun->Warhead, &ini);
+		CheckIs("delta6, MiG cursor, AirstrikeTargets=units: a vehicle, Airstrike", Ask(soldier, tank), 71);
+		CheckIs("delta6, MiG cursor, AirstrikeTargets=units: a C4 target, Attack", Ask(soldier, target), 5);
+		Library::Clear();
+		gun->Warhead->ID[0] = '\0';
+	}
 	gun->MigAttackCursor = false;
 	target->Type->CanC4 = false;
 

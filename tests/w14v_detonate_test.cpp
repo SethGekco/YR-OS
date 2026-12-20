@@ -330,6 +330,23 @@ void TestAirstrike()
 	bullet.Target = &thing;
 	bullet.Detonate(bullet.Location);
 	Check("air strike: not a techno, nothing asked", strike->Target == nullptr && victim.Marks == 1);
+	// LIBRARY Delta6 (Phobos 0.5's fix): AirstrikeTargets= (buildings)
+	// asked at the detonation too: a vehicle is not struck.
+	FakeTechno tank(AbstractType::Unit);
+	Stand(tank, hostile, Centre(6, 6));
+	bullet.Target = &tank;
+	strike->IsOnMission = false;
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	bullet.Detonate(bullet.Location);
+	Check("delta6, air strike: a vehicle, not struck", strike->Target == nullptr && !strike->IsOnMission);
+	Library::Clear();
+	Library::Select(Library::Id::Delta5);
+	strike->IsOnMission = true;
+	bullet.Detonate(bullet.Location);
+	Check("delta5, air strike: a vehicle, struck (gamemd's)", strike->Target == &tank);
+	Library::Clear();
+	strike->Target = nullptr;
 	spotter.Airstrike = nullptr;
 	delete strike;
 }

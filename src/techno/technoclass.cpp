@@ -3,6 +3,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -3382,6 +3383,13 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		}
 	}
 	if (secondary->Warhead->Airstrike) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 AirstrikeTargets=, AllowAirstrike= (Phobos 0.5).
+			int const chosen = Library::Delta6::Airstrike_Weapon(secondary->Warhead, target);
+			if (chosen >= 0) {
+				return chosen;
+			}
+		}
 		// LIBRARY Delta4 AllowAirstrike= (Phobos 0.4).
 		if (target->WhatAmI() == AbstractType::Building
 			&& (Library::Points ? Library::Delta4::Allows_Airstrike(static_cast<BuildingClass const *>(target)->Type)

@@ -1282,3 +1282,62 @@ gamemd's turn.
 
 **Port:** yes, with Delta 6. It touches two engine files,
 `technoweapon.cpp` and `aircrafttarget.cpp`.
+
+### Delta 6: airstrike target eligibility (2026-12-19)
+
+**Files:**
+- `src/library/delta6airstrike.cpp` (new) and `src/library/delta6.h`.
+- `src/library/delta6.cpp` (`Reset`).
+- `src/library/library.cpp` (`Read_Warhead_Type`, `Read_Techno_Type`).
+- Engine files:
+  - `src/techno/technoclass.cpp`: the weapon choice.
+  - `src/techno/technofire.cpp`: `GetFireError`.
+  - `src/infantry/infantrymouse.cpp`: the `MigAttackCursor=` cursor.
+  - `src/bullet/bulletdetonate.cpp`: the `Airstrike=` detonation.
+  - `src/airstrike/airstrikeclass.cpp`: `Launch`.
+- Tests:
+  - `tests/delta4_test.cpp`
+  - `tests/w8u_selectweapon_test.cpp`
+  - `tests/w11u_fire_test.cpp`
+  - `tests/w17a_infantrymouse_test.cpp`
+  - `tests/w14v_detonate_test.cpp`
+  - `tests/w14l_airstrike_test.cpp`
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** Phobos 0.5 checks airstrike target eligibility whichever slot
+holds the airstrike weapon (migration item 5). It also adds the warhead
+key `AirstrikeTargets=` and fixes 0.4's `AllowAirstrike=no`, which did not
+stop every strike.
+
+**New keys (Delta 6):**
+- `[Warhead] AirstrikeTargets=`: the default is buildings. It takes a list
+  of none, infantry, units, buildings or all. An aircraft, and a building
+  counted as a vehicle, are units.
+- `[TechnoType] AllowAirstrike=` for non-buildings: the default is yes. A
+  building keeps Delta 4's key, which falls back to `CanC4=`.
+
+**What it changes in the game.** In Delta 6, an `Airstrike=` warhead in
+any slot asks whether the target is eligible:
+- **Weapon choice:** the secondary weapon is used against an eligible
+  target. A building that is both a resource destination and a gatherer
+  is still not chosen, as in gamemd.
+- **`GetFireError`:** firing at an ineligible techno is ILLEGAL.
+- **Cursor:** the `MigAttackCursor=` cursor shows only over eligible
+  targets.
+- **Detonation:** no strike is called on an ineligible target.
+- **Launch:** the planes attack the target itself, not its cell.
+- **Delta 3 to 5:** gamemd's rules, plus Delta 4's building
+  `AllowAirstrike=` in the weapon choice and cursor only.
+
+**Modelled:**
+- A non-techno target, such as a cell, is not asked.
+- `AirstrikeTargets=all` still asks each type's `AllowAirstrike=`.
+
+**Checked:**
+- These tests pass on native: `delta4_test`, `w8u_selectweapon_test`,
+  `w11u_fire_test`, `w17a_infantrymouse_test`, `w14v_detonate_test`,
+  `w14l_airstrike_test` and `airstrikeclass_test`.
+- The same seven pass on win32.
+- Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches five engine files.
