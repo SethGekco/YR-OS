@@ -250,6 +250,19 @@ void Run(W10a::World & world)
 	Check("5: not on the ground layer", Is(search(5), {0}, {}, {}, {}, nullptr));
 	AircraftTrackerClass::Instance.Remove(&f.Plane);
 	f.Plane.Height = 0;
+	// The soldier falling (a paratrooper, not ConsideredAircraft, so not
+	// in the tracker): gamemd's threat 5 never sees it. LIBRARY Delta6
+	// (Phobos 0.5's fix): it is asked; with ground bits (0x11) the rings
+	// ask for its kind and the extra look leaves it to them.
+	f.Soldier.IsFallingDown = true;
+	Check("5, falling: not seen", Is(search(5), {0}, {}, {}, {}, nullptr));
+	Library::Select(Library::Id::Delta6);
+	Check("5, falling, delta6: asked", Is(search(5), {0}, {S}, {S}, {S}, nullptr));
+	Check("0x11, falling, delta6: only by the rings",
+		Is(search(0x11), {0}, {Prey, Prey, S, W, P, V}, {Prey, S, W, P, V}, {Prey, P, V}, Prey));
+	f.Soldier.IsFallingDown = false;
+	Check("5, not falling, delta6: not seen", Is(search(5), {0}, {}, {}, {}, nullptr));
+	Library::Clear();
 
 	// DistributedFire: the lists emptied, then each target found in the
 	// rings listed with its value (the global scan lists nothing).

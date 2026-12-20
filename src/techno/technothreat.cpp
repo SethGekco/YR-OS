@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -245,6 +246,53 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 			if (value > best) {
 				bestTarget = aircraft;
 				best = value;
+			}
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): something falling (a
+		// paratrooper, a dropped vehicle) is in the tracker only when its
+		// type is ConsideredAircraft, and a weapon that shoots only the
+		// air (threat 5) looks no further than the tracker: the falling
+		// within the tracker's square are asked too, unless the cells
+		// below ask for their kind anyway. Modelled: the page names no
+		// cause.
+		if ((threat & 4u) != 0 && Library::Delta6::In_Series()) {
+			for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+				TechnoClass * const techno = TechnoClass::Array.Items[i];
+				if (techno == nullptr || techno == this || !techno->IsFallingDown || !techno->IsOnMap
+					|| techno->InLimbo || techno->GetTechnoType()->ConsideredAircraft
+					|| (threat != 5u && (canTarget & (1 << static_cast<int>(techno->WhatAmI()))) != 0)) {
+					continue;
+				}
+				CoordStruct where;
+				CellStruct const cell = CellOf(*techno->GetCoords(&where));
+				int const across = cell.X > centre.X ? cell.X - centre.X : centre.X - cell.X;
+				int const down = cell.Y > centre.Y ? cell.Y - centre.Y : centre.Y - cell.Y;
+				if (across > rings || down > rings) {
+					continue;
+				}
+				if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(techno)) && !attackFriends) {
+					continue;
+				}
+				if ((threat & 0x4000u) != 0 && !Owner->IsAlliedWith(static_cast<HouseClass const *>(techno->Owner))) {
+					continue;
+				}
+				if (onlyTargetHouseEnemy && techno->Owner->ArrayIndex != Owner->EnemyHouseIndex) {
+					continue;
+				}
+				int value = 0;
+				if (!CanAutoTargetObject(threat, canTarget | 0x8002, range, techno, &value, -1, &zero)) {
+					continue;
+				}
+				if (GetTechnoType()->DistributedFire) {
+					CurrentTargets.AddItem(techno);
+					CurrentTargetThreatValues.AddItem(value);
+				}
+				if (value > best) {
+					bestTarget = techno;
+					best = value;
+				}
 			}
 		}
 	}

@@ -1761,3 +1761,31 @@ damage is 0 or less, or whose attacker belongs to an allied house
 native and win32. Nothing was checked in a game.
 
 **Port:** yes, with Delta 6.
+
+### Delta 6: air-only weapons find falling paratroopers (2026-12-19)
+
+**Files:**
+- `src/techno/technothreat.cpp` (`TechnoClass::GreatestThreat`).
+- `tests/w14u_greatestthreat_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. A weapon
+with AA=yes and AG=no searches with threat 5, which only reads the
+aircraft tracker and then returns. A paratrooper or a dropped vehicle is
+falling (`IsFallingDown`), but it joins the tracker only when its type is
+`ConsideredAircraft`. So the search never sees it.
+
+**What it changes in the game (Delta 6 only):** when the search includes
+the air bit, it also checks falling objects that aren't
+`ConsideredAircraft`.
+- They must be within the same square of rings the tracker covers.
+- It uses the same ally, enemy-house and `CanAutoTargetObject` rules as
+  the tracker loop, and the same `DistributedFire` listing.
+- When the search also has ground bits, falling objects of a kind the
+  rings already check are left to the rings.
+- Modelled: the page names no cause.
+
+**Checked:** `w14u_greatestthreat_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
