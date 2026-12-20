@@ -12,6 +12,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -177,7 +178,9 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		&& GetCell()->Land == LandType::Water // slot 111; +0xEC
 		&& !WarpingOut // +0x271
 		// LIBRARY Delta4 (Phobos 0.4): not one on a bridge over the water.
-		&& !(Library::Points && Library::Delta4::Bridge_Wreck(this))) {
+		&& !(Library::Points && Library::Delta4::Bridge_Wreck(this))
+		// LIBRARY Delta6 (Phobos 0.5's fix): not one killed in the air.
+		&& !(Library::Points && Library::Delta6::In_Series() && IsInAir())) {
 		// A heavy ship on water sinks: alive at 1 point, sinking, stunned.
 		Destroyed(attacker); // slot 238
 		Health = 1;

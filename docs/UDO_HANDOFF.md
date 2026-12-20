@@ -1479,3 +1479,22 @@ chosen weapons by their own index from Delta 4 on.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches two engine files.
+
+### Delta 6: a ship killed in the air does not sink (2026-12-19)
+
+**Files:**
+- `src/unit/unitdamage.cpp` (`UnitClass::ReceiveDamage`).
+- `tests/w15u_unitdamage_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):** a heavy ship (at least
+`ShipSinkingWeight`, over water) that is killed while in the air, for
+example while a magnetron lifts it, no longer sinks. It is destroyed the
+ordinary way. Delta 5 and earlier still sink it.
+
+**Checked:** `w15u_unitdamage_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

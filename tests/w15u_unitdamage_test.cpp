@@ -212,6 +212,23 @@ int main()
 	tank.Health = 50;
 	hit(100, &enemy);
 	Check("off the bridge, delta3 again: sinks", tank.IsSinking);
+	// LIBRARY Delta6 (Phobos 0.5's fix): a heavy one killed in the air (a
+	// magnetron's lift) does not sink; gamemd sinks it.
+	for (Library::Id id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Library::Clear();
+		Library::Select(id);
+		ready();
+		tank.Height = Unsorted::LevelHeight * 4; // the fake's GetHeight
+		Check("in the air: IsInAir", tank.IsInAir());
+		tank.Health = 50;
+		hit(100, &enemy);
+		bool const sank = tank.IsSinking && tank.UnInits == 0;
+		bool const exploded = !tank.IsSinking && tank.UnInits == 1;
+		Check(id == Library::Id::Delta5 ? "in the air, delta5: sinks" : "in the air, delta6: explodes",
+			id == Library::Id::Delta5 ? sank : exploded);
+		tank.Height = 0;
+	}
+	Library::Clear();
 	type.Naval = false;
 	type.Weight = 0.0;
 	world->At(5, 5).Land = LandType::Clear;

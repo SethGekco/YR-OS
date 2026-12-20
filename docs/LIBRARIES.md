@@ -2421,7 +2421,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow Reveal Crate to take effect when picking up by another player controlled house in campaign (0.5) | vanilla fix | planned |
 | Fixed an issue where the vanilla script ignores jumpjets (0.5) | vanilla fix | planned |
 | Fixed the issue where trigger events 2, 53 and 54 in persistent type triggers would be activated unconditionally after activation (0.5) | vanilla fix | planned |
-| Fixed the bug that naval ship will sink even they destroyed in air (0.5) | vanilla fix | planned |
+| Fixed the bug that naval ship will sink even they destroyed in air (0.5) | vanilla fix | built 12-19 (UnitClass::ReceiveDamage, Delta 6: a heavy ship killed while IsInAir(), a magnetron's lift say, is destroyed where it is instead of sinking; tests/w15u_unitdamage_test.cpp) |
 | Fixed MPDebug timer displaying when debug’s visibility is off (0.5) | vanilla fix | planned |
 | Fixed the issue that units will goto farest location if target is closer than MinimumRange (0.5) | vanilla fix | planned |
 | Fixed a bug where units can be promoted when created via trigger actions even if they have Trainable=false (0.5) | vanilla fix | built 12-19 (Reinforcements' group maker, Delta 6: a TeamType's VeteranLevel=2 or 3 promotes only Trainable= types; level 0 still makes rookies; tests/w14a_reinforce_test.cpp) |
