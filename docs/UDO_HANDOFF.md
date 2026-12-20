@@ -4835,3 +4835,36 @@ native and win32.
 
 **Port:** if Udo's Revenge took Phobos' code rather than YR OS's, check
 those four there.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) damage multipliers
+
+**Files:** src/library/delta6damage.cpp (new: Read_Damage_Rules,
+Read_Damage_Warhead, Multiplied_Damage, Reset_Damage),
+src/library/delta6.h, src/library/delta6.cpp (reset),
+src/library/library.cpp (readers), src/techno/technodeath.cpp
+(ReceiveDamage asks it first in the defences' branch);
+tests/w12u_receivedamage_test.cpp. All under Library::Points.
+
+**What:** [CombatDamage] DamageOwnerMultiplier=, DamageAlliesMultiplier=,
+DamageEnemiesMultiplier= (1.0), the first two's .NotAffectsEnemies= and all
+three's .Berzerk= (the base's), and a warhead's own (the base or, with its
+AffectsEnemies=no, the .NotAffectsEnemies one; .Berzerk= from
+[CombatDamage]'s), plus DamageSourceHealthMultiplier= and
+DamageTargetHealthMultiplier= (0.0). The damage a techno takes, before the
+armour, is multiplied by the value for its owner seen from the firing
+house (the attacker's owner, else the attacking house; the owner's own
+first, then allies, then enemies), the .Berzerk= set when the firing techno
+is berserk (modelled), plus the firer's and the target's health shares
+times the two health keys. Not for damage that ignores defences or heals
+(modelled). Cut to a whole number; a positive damage multiplied to 0 or
+less does nothing (modelled), while a 0 as it came still becomes gamemd's 1.
+
+**Checked:** w12u_receivedamage_test through TechnoClass::ReceiveDamage:
+Delta 5 unread; enemy 1.5, owner 0.5, ally 2.0, the house alone, no house;
+the warhead's 3; AffectsEnemies=no with .NotAffectsEnemies= 0 (no damage,
+Unaffected) and an ally's base; a berserk firer's .Berzerk=; both health
+terms; defences ignored; 0 still 1. Native and win32. technodeath.cpp
+byte-matches VC6 as the baseline. Not in a game.
+
+**Port:** Multiplied_Damage at the top of Udo's Revenge's defences branch
+in TechnoClass::ReceiveDamage, before the armour divide.

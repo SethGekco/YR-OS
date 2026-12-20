@@ -141,6 +141,20 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	}
 	bool const healing = *damage < 0;
 	if (!ignoreDefenses && !healing) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 DamageOwnerMultiplier=, DamageAlliesMultiplier=,
+			// DamageEnemiesMultiplier=, DamageSourceHealthMultiplier=,
+			// DamageTargetHealthMultiplier= (Phobos 0.5): before the armour.
+			// Changed to 0 or less, none (a 0 as it came is gamemd's 1 below).
+			int const multiplied = Library::Delta6::Multiplied_Damage(this, *damage, warhead, attacker, attackingHouse);
+			if (multiplied != *damage) {
+				*damage = multiplied;
+				if (multiplied <= 0) {
+					*damage = 0;
+					return DamageState::Unaffected;
+				}
+			}
+		}
 		double const amount = static_cast<double>(*damage);
 		double const armor = FPU::Chop_Multiply(Owner->GetArmorMultiplier(GetTechnoType()), ArmorMultiplier); // 0x50BD30; +0x158
 		*damage = FPU::Ftol(FPU::Chop_Divide(amount, armor));

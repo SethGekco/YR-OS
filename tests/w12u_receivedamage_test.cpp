@@ -528,6 +528,97 @@ void TestWarheadConditions()
 	Library::Clear();
 }
 
+// LIBRARY Delta6 damage multipliers (Phobos 0.5): before the armour (the
+// country's 2.0 halves what is left).
+void TestDamageMultipliers()
+{
+	WarheadTypeClass * const plain = new WarheadTypeClass("D6DMPLAIN"); // kept
+	WarheadTypeClass * const heavy = new WarheadTypeClass("D6DMHEAVY"); // kept
+	WarheadTypeClass * const gentle = new WarheadTypeClass("D6DMGENTLE"); // kept
+	WarheadTypeClass * const health = new WarheadTypeClass("D6DMHEALTH"); // kept
+	for (WarheadTypeClass * const warhead : {plain, heavy, gentle, health}) {
+		for (double & verses : warhead->Verses) {
+			verses = 1.0;
+		}
+		warhead->AffectsAllies = true;
+	}
+	CCINIClass ini;
+	ini.WriteString("CombatDamage", "DamageOwnerMultiplier", "0.5");
+	ini.WriteString("CombatDamage", "DamageAlliesMultiplier", "2.0");
+	ini.WriteString("CombatDamage", "DamageEnemiesMultiplier", "1.5");
+	ini.WriteString("CombatDamage", "DamageOwnerMultiplier.NotAffectsEnemies", "0.0");
+	ini.WriteString("CombatDamage", "DamageOwnerMultiplier.Berzerk", "4.0");
+	ini.WriteString("D6DMHEAVY", "DamageEnemiesMultiplier", "3");
+	ini.WriteString("D6DMGENTLE", "AffectsEnemies", "no");
+	ini.WriteString("D6DMHEALTH", "DamageTargetHealthMultiplier", "1.0");
+	ini.WriteString("D6DMHEALTH", "DamageSourceHealthMultiplier", "2.0");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (WarheadTypeClass * const warhead : {plain, heavy, gentle, health}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	HouseClass & friendly = *new HouseClass; // kept
+	friendly.Type = &fx->country;
+	friendly.ArrayIndex = 2;
+	friendly.Allies = 1u << 0;
+	Tank victim;
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	FakeUnit own;
+	Ready(own, &fx->me);
+	FakeUnit ally;
+	Ready(ally, &friendly);
+	auto hit = [&](ObjectClass * attacker, WarheadTypeClass * warhead, int amount, HouseClass * house = nullptr) {
+		Ready(victim, 200);
+		int damage = amount;
+		Hit(victim, damage, false, attacker, warhead, house);
+		return damage;
+	};
+
+	read(Library::Id::Delta5);
+	CheckIs("delta5: not read", hit(&enemy, plain, 100), 50);
+	read(Library::Id::Delta6);
+	CheckIs("delta6: an enemy's, 1.5", hit(&enemy, plain, 100), 75);
+	CheckIs("delta6: the owner's, 0.5", hit(&own, plain, 100), 25);
+	CheckIs("delta6: an ally's, 2.0", hit(&ally, plain, 100), 100);
+	CheckIs("delta6: the house alone, an enemy's", hit(nullptr, plain, 100, &fx->them), 75);
+	CheckIs("delta6: no house: 1.0", hit(nullptr, plain, 100), 50);
+	CheckIs("delta6: the warhead's own 3 for enemies", hit(&enemy, heavy, 100), 150);
+	CheckIs("delta6: ... the owner's still [CombatDamage]'s", hit(&own, heavy, 100), 25);
+	Ready(victim, 200);
+	int damage = 100;
+	DamageState const state = Hit(victim, damage, false, &own, gentle);
+	Check("delta6: AffectsEnemies=no: the owner's .NotAffectsEnemies= 0, nothing",
+		state == DamageState::Unaffected && damage == 0 && victim.Health == 200);
+	CheckIs("delta6: ... an ally's: the base 2.0 (no .NotAffectsEnemies=)", hit(&ally, gentle, 100), 100);
+	own.Berzerk = true;
+	CheckIs("delta6: a berserk firer: the owner's .Berzerk= 4", hit(&own, plain, 40), 80);
+	own.Berzerk = false;
+	victim.Health = 100;
+	enemy.Health = 100;
+	{
+		int amount = 40;
+		victim.Owner = &fx->me;
+		Hit(victim, amount, false, &enemy, health);
+		// 1.5 + 0.5 x 2.0 (the firer at half) + 0.5 x 1.0 (the target at
+		// half) = 3.0: 120, halved 60.
+		Check("delta6: the health terms added", amount == 60 && victim.Health == 40);
+	}
+	enemy.Health = 200;
+	{
+		Ready(victim, 200);
+		int amount = 100;
+		Hit(victim, amount, true, &enemy, plain);
+		Check("delta6: defences ignored: as it comes", amount == 100 && victim.Health == 100);
+	}
+	CheckIs("delta6: 0 as it came: gamemd's 1 at least", hit(&enemy, plain, 0), 1);
+	Library::Clear();
+	Ready(victim, 200);
+}
+
 void TestDeath()
 {
 	Seams seams;
@@ -971,6 +1062,7 @@ int main()
 	TestImmunities();
 	TestBerserk();
 	TestWarheadConditions();
+	TestDamageMultipliers();
 	TestDeath();
 	TestDelayKill();
 	TestYellowAndDisguise();

@@ -583,6 +583,19 @@ void Reset_Drain();
 // many it took.
 void Add_Commands();
 int Deselect_Last(int count);
+
+// Damage multipliers (delta6damage.cpp): [CombatDamage] and a warhead's
+// DamageOwnerMultiplier=, DamageAlliesMultiplier=,
+// DamageEnemiesMultiplier= (.NotAffectsEnemies=, .Berzerk=),
+// DamageSourceHealthMultiplier=, DamageTargetHealthMultiplier=.
+// Multiplied_Damage: `damage` (above 0) as `target` takes it from
+// `attacker` or `attackingHouse` with `warhead`, before the armour; 0 or
+// less, none.
+void Read_Damage_Rules(CCINIClass * ini);
+void Read_Damage_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+int Multiplied_Damage(TechnoClass const * target, int damage, WarheadTypeClass const * warhead,
+	ObjectClass const * attacker, HouseClass const * attackingHouse);
+void Reset_Damage();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();
