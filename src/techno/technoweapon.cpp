@@ -157,6 +157,11 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 	if (weapon == nullptr) {
 		return nullptr;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 RecountBurst= (Phobos 0.5): another weapon's burst
+		// from its first shot.
+		Library::Delta6::Recount_Burst(this, weapon);
+	}
 	// The target as an ObjectClass, from the target the caller gave (the
 	// spray and area shots below aim at a cell instead).
 	ObjectClass * const targetObject = (target != nullptr && IsObject(target)) ? static_cast<ObjectClass *>(target) : nullptr;

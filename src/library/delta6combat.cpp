@@ -24,12 +24,18 @@
 //   or its reload timer (Reload=) stands still (TechnoClass::Update, each
 //   frame: the timer's start moved on a frame; modelled). An aircraft's
 //   reload at an airfield does not use that timer and goes on.
+// - [General] and a TechnoType's RecountBurst= (no): yes, a techno that
+//   fires another weapon than its last (TechnoClass::Fire) starts that
+//   weapon's burst at its first shot, and one without a target for longer
+//   than the larger of its last weapon's ROF= and 30 frames starts its
+//   next burst over (TechnoClass::Update).
 
 #include "library/delta6.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "ebolt/ebolt.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -69,6 +75,22 @@ struct Holds
 };
 std::unordered_map<TechnoTypeClass const *, Holds> holds;
 bool anyHold = false;
+
+// RecountBurst=: [General]'s and each type's.
+bool recountGeneral = false;
+std::unordered_map<TechnoTypeClass const *, bool> recounts;
+struct Bursts
+{
+	WeaponTypeClass const * Last = nullptr; // the weapon fired last
+	int Idle = -1;                          // the frame its target went, -1 has one
+};
+std::unordered_map<TechnoClass const *, Bursts> bursts;
+
+bool Recounts(TechnoClass const * techno)
+{
+	auto const found = recounts.find(techno->GetTechnoType());
+	return found != recounts.end() ? found->second : recountGeneral;
+}
 
 void Note_Holds()
 {
@@ -132,6 +154,7 @@ void Read_Combat_Rules(CCINIClass * ini)
 	for (int i = 0; i < 4; ++i) {
 		holdGeneral[i] = ini->ReadBool("General", holdKeys[i], holdGeneral[i]);
 	}
+	recountGeneral = ini->ReadBool("General", "RecountBurst", recountGeneral);
 	Note_Holds();
 }
 
@@ -141,6 +164,10 @@ void Read_Combat_Techno(TechnoTypeClass * type, INIClass * ini)
 		return;
 	}
 	char const * const section = type->ID;
+	if (ini->Exists(section, "RecountBurst")) {
+		auto const found = recounts.find(type);
+		recounts[type] = ini->ReadBool(section, "RecountBurst", found != recounts.end() ? found->second : recountGeneral);
+	}
 	bool given = false;
 	for (char const * key : holdKeys) {
 		given = given || ini->Exists(section, key);
@@ -287,6 +314,43 @@ void Hold_Timers(TechnoClass * techno)
 	}
 }
 
+void Recount_Burst(TechnoClass * techno, WeaponTypeClass const * weapon)
+{
+	if ((!recountGeneral && recounts.empty()) || !In_Series() || techno == nullptr || weapon == nullptr
+		|| !Recounts(techno)) {
+		return;
+	}
+	Bursts & entry = bursts[techno];
+	if (entry.Last != nullptr && entry.Last != weapon) {
+		techno->CurrentBurstIndex = 0;
+	}
+	entry.Last = weapon;
+}
+
+void Burst_Idle(TechnoClass * techno)
+{
+	if (bursts.empty() || !In_Series() || techno == nullptr) {
+		return;
+	}
+	auto const found = bursts.find(techno);
+	if (found == bursts.end()) {
+		return;
+	}
+	Bursts & entry = found->second;
+	if (techno->Target != nullptr) {
+		entry.Idle = -1;
+		return;
+	}
+	if (entry.Idle < 0) {
+		entry.Idle = Unsorted::CurrentFrame;
+		return;
+	}
+	int const rof = entry.Last != nullptr ? entry.Last->ROF : 0;
+	if (Unsorted::CurrentFrame - entry.Idle > (rof > 30 ? rof : 30)) {
+		techno->CurrentBurstIndex = 0;
+	}
+}
+
 void Reset_Combat()
 {
 	aircraftScatter = true;
@@ -301,6 +365,9 @@ void Reset_Combat()
 	}
 	holds.clear();
 	anyHold = false;
+	recountGeneral = false;
+	recounts.clear();
+	bursts.clear();
 }
 
 } // namespace Delta6

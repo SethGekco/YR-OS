@@ -300,6 +300,68 @@ void TestThreatDelay()
 	Library::Clear();
 }
 
+void TestRecount()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D6CRTANK"); // kept
+	UnitTypeClass & stubborn = *new UnitTypeClass("D6CRSTUB"); // kept
+	WeaponTypeClass & cannon = *new WeaponTypeClass("D6CRGUN"); // kept
+	cannon.ROF = 50;
+	WeaponTypeClass & mg = *new WeaponTypeClass("D6CRMG"); // kept
+	mg.ROF = 10;
+	FakeUnit unit;
+	unit.Type = &tank;
+	FakeUnit other;
+	other.Type = &stubborn;
+	FakeUnit foe;
+	foe.Type = &tank;
+	CCINIClass ini;
+	ini.WriteString("General", "RecountBurst", "yes");
+	ini.WriteString("D6CRSTUB", "RecountBurst", "no");
+	auto const types = {static_cast<TechnoTypeClass *>(&tank), static_cast<TechnoTypeClass *>(&stubborn)};
+	Read(Library::Id::Delta5, ini, types);
+	Library::Delta6::Recount_Burst(&unit, &cannon);
+	unit.CurrentBurstIndex = 2;
+	Library::Delta6::Recount_Burst(&unit, &mg);
+	CheckIs("Delta5: the count goes on", unit.CurrentBurstIndex, 2);
+	Read(Library::Id::Delta6, ini, types);
+	Library::Delta6::Recount_Burst(&unit, &cannon);
+	unit.CurrentBurstIndex = 2;
+	Library::Delta6::Recount_Burst(&unit, &cannon);
+	CheckIs("the same weapon: goes on", unit.CurrentBurstIndex, 2);
+	Library::Delta6::Recount_Burst(&unit, &mg);
+	CheckIs("another weapon: from its first shot", unit.CurrentBurstIndex, 0);
+	Library::Delta6::Recount_Burst(&other, &cannon);
+	other.CurrentBurstIndex = 3;
+	Library::Delta6::Recount_Burst(&other, &mg);
+	CheckIs("the type's own no: goes on", other.CurrentBurstIndex, 3);
+
+	// Without a target for longer than the larger of ROF= (10 here) and 30.
+	int const now = Unsorted::CurrentFrame;
+	unit.CurrentBurstIndex = 1;
+	unit.Target = nullptr;
+	Library::Delta6::Burst_Idle(&unit); // the target went now
+	Unsorted::CurrentFrame = now + 30;
+	Library::Delta6::Burst_Idle(&unit);
+	CheckIs("30 frames without one: goes on", unit.CurrentBurstIndex, 1);
+	Unsorted::CurrentFrame = now + 31;
+	Library::Delta6::Burst_Idle(&unit);
+	CheckIs("31: over", unit.CurrentBurstIndex, 0);
+	Library::Delta6::Recount_Burst(&unit, &cannon); // ROF 50 now
+	unit.CurrentBurstIndex = 1;
+	unit.Target = &foe;
+	Library::Delta6::Burst_Idle(&unit);
+	unit.Target = nullptr;
+	Library::Delta6::Burst_Idle(&unit);
+	Unsorted::CurrentFrame = now + 31 + 50;
+	Library::Delta6::Burst_Idle(&unit);
+	CheckIs("ROF 50: 50 frames without one goes on", unit.CurrentBurstIndex, 1);
+	Unsorted::CurrentFrame = now + 31 + 51;
+	Library::Delta6::Burst_Idle(&unit);
+	CheckIs("... 51: over", unit.CurrentBurstIndex, 0);
+	Unsorted::CurrentFrame = now;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -311,6 +373,7 @@ int main()
 	TestEngineer();
 	TestHolds();
 	TestThreatDelay();
+	TestRecount();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

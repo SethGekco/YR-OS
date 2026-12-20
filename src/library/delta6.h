@@ -285,6 +285,11 @@ int Repaired_Sound(TechnoClass const * techno, int sound);
 // each frame, holds the rearm or reload timer of a techno under EMP or
 // held by a temporal weapon.
 void Hold_Timers(TechnoClass * techno);
+// RecountBurst= ([General] and a TechnoType's, no): Recount_Burst
+// (TechnoClass::Fire) starts the burst over for another weapon than the
+// last; Burst_Idle (TechnoClass::Update) after a while without a target.
+void Recount_Burst(TechnoClass * techno, WeaponTypeClass const * weapon);
+void Burst_Idle(TechnoClass * techno);
 // Promotion animations and the spawns' facing (delta6anims.cpp):
 // [AudioVisual] and a TechnoType's Promote.VeteranAnimation= and
 // Promote.EliteAnimation= (lists), [General] and a TechnoType's

@@ -3834,3 +3834,24 @@ warhead tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 2
 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) RecountBurst
+
+**Files:** src/library/delta6combat.cpp, delta6.h;
+src/techno/technoweapon.cpp (Fire, after the weapon test),
+src/techno/technoupdate.cpp (Update's library block);
+tests/delta6combat_test.cpp.
+
+**What:** `[General]` and a TechnoType's `RecountBurst=` (no), read only
+when Delta 6 is chosen. Fire sets CurrentBurstIndex to 0 when the weapon
+type differs from the one fired last; Update sets it to 0 once the techno
+has had no Target for more than max(last weapon's ROF, 30) frames.
+
+**Judgement calls:** "another weapon" compares weapon types, not slot
+indexes.
+
+**Checked:** delta6combat_test and the fire and update tests pass on
+native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

@@ -2356,7 +2356,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Extended gattling rate down logic (0.5) | tags | planned |
 | Sell or undeploy building on impact (0.5) | tags | planned |
 | No rearm and reload in EMP or temporal (0.5) | tags | built 12-20 (delta6combat.cpp Hold_Timers; TechnoClass::Update each frame: from Delta 6, `[General]` and a TechnoType's `NoRearm.UnderEMP=`, `NoRearm.Temporal=`, `NoReload.UnderEMP=`, `NoReload.Temporal=` (no): while the unit is under EMP or held by a temporal weapon its rearm timer (the weapon's ROF) or reload timer (Reload=) stands still, its start moved on a frame (modelled); an aircraft's reload at an airfield does not use that timer and goes on; tests/delta6combat_test.cpp). Not checked in a game |
-| Technos recount current burst index when change the firing weapon (0.5) | tags | planned |
+| Technos recount current burst index when change the firing weapon (0.5) | tags | built 12-20 (delta6combat.cpp Recount_Burst, Burst_Idle; TechnoClass::Fire and TechnoClass::Update: from Delta 6, `[General]` and a TechnoType's `RecountBurst=` (no): a techno that fires another weapon type than its last starts that burst at its first shot, and one without a target for longer than the larger of its last weapon's ROF= and 30 frames starts its next burst over; tests/delta6combat_test.cpp). Not checked in a game |
 | Shield armor inheritance customization (0.5) | tags | planned |
 | Damaged unit image changes (0.5) | tags | planned |
 | Customizable spawns queue (0.5) | tags | planned |
