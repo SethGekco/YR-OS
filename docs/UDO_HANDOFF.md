@@ -2342,3 +2342,29 @@ waypoint. A simple deployer that deploys to land is unchanged.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: tunnelling miners find docks past water and cliffs (2026-12-19)
+
+**Files:**
+- `src/foot/footclass.cpp` (`FootClass::FindCloserDockBuilding`,
+  0x4DEE80).
+- `tests/w13a_footslots_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code. Before a ground unit takes a dock, the dock's cell
+and the cell the unit heads for must share a zone for its
+`MovementZone=`. A `Subterannean` unit tunnels under water and cliffs,
+but its zones are still parted by them. So a tunnelling miner in an
+enclosed area finds no refinery and idles.
+
+**What it changes in the game (Delta 6 only):** a `Subterannean` unit
+skips the zone test in the dock search; any dock of the type that
+answers its radio counts.
+- Modelled: only the dock search changes; ore and repair-bay searches
+  keep gamemd's zones.
+
+**Checked:** `w13a_footslots_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

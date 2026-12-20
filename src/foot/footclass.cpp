@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -547,7 +548,12 @@ BuildingClass * FootClass::FindCloserDockBuilding(BuildingTypeClass * type, int 
 		if (unknown3 != 1 && !building->HasFreeLink(this)) { // 0x65ADF0
 			continue;
 		}
-		if (WhatAmI() != AbstractType::Aircraft) { // slot 11
+		// LIBRARY Delta6 (Phobos 0.5's fix): a MovementZone=Subterannean
+		// mover reaches any dock underground; gamemd asks its zones, which
+		// water and cliffs part, so such a miner walled in finds none.
+		bool const tunnels = Library::Points && Library::Delta6::In_Series()
+			&& GetTechnoType()->MovementZone == static_cast<int>(MovementZone::Subterrannean);
+		if (WhatAmI() != AbstractType::Aircraft && !tunnels) { // slot 11
 			// Reachable: the cell this object is heading for (slot 19, no
 			// docker) and the dock's cell in one zone for its movement
 			// zone (from the techno type, slot 33), from a bridge when it

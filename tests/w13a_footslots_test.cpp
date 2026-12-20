@@ -453,6 +453,30 @@ void TestDock()
 	Check("dock: the one in the other zone not asked", beyond.Asked == 0 && across.Asked == 1);
 	Check("dock: the destination and bridge asked with no docker", tank.DestinationsAsked == 2 && tank.BridgeAsked == 2
 		&& tank.LastDocker == nullptr);
+	{
+		// A Subterannean mover with only the dock past the wall: gamemd
+		// finds none (its zones are parted too); LIBRARY Delta6 (Phobos
+		// 0.5's fix) tunnels to it.
+		unitType->MovementZone = static_cast<int>(MovementZone::Subterrannean);
+		Check("precondition: the wall parts the subterranean zones",
+			!map.AreCellsInSameZone(&a, &c, unitType->MovementZone, false, false, false));
+		house->Buildings.Clear();
+		house->Buildings.AddItem(&beyond);
+		distance = -1;
+		Check("dock: subterranean, past the wall: none", tank.FootClass::FindCloserDockBuilding(type, 0, 0, &distance) == nullptr);
+		Library::Select(Library::Id::Delta6);
+		distance = -1;
+		found = tank.FootClass::FindCloserDockBuilding(type, 0, 0, &distance);
+		Check("dock: subterranean, past the wall, delta6: tunnels to it", found == &beyond && distance == 65536);
+		unitType->MovementZone = 0;
+		distance = -1;
+		Check("dock: past the wall, delta6, not subterranean: none",
+			tank.FootClass::FindCloserDockBuilding(type, 0, 0, &distance) == nullptr);
+		Library::Clear();
+		house->Buildings.Clear();
+		house->Buildings.AddItem(&beyond);
+		house->Buildings.AddItem(&across);
+	}
 
 	// The bio reactors it looks for on its own: gamemd takes the nearest
 	// wherever it is; Library Delta 4 (Phobos 0.4) only one in the zone it
