@@ -25,12 +25,14 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
+#include "ini/iniclass.h"
 #include "housetype/housetypeclass.h"
 #include "cell/cellclass.h"
 #include "library/delta3.h"
 #include "scenario/scenarioclass.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
+#include "types/technotypeclass.h"
 
 namespace Library {
 namespace Delta6 {
@@ -62,6 +64,52 @@ bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int dam
 bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike)
 {
 	return In_Series() && strike != nullptr && strike->Target != building; // +0x50
+}
+
+namespace {
+
+// Barrel_Note's record: the type, the barrel's four values (travel,
+// compress, hold, recover) and which were its own.
+TechnoTypeClass const * BarrelType = nullptr;
+int BarrelValue[4] = {0, 0, 0, 0};
+bool BarrelOwn[4] = {false, false, false, false};
+
+} // namespace
+
+void Barrel_Note(TechnoTypeClass const * type)
+{
+	BarrelType = nullptr;
+	if (!In_Series()) {
+		return;
+	}
+	TurretControl const & barrel = type->BarrelAnimData; // +0xCB8
+	TurretControl const & turret = type->TurretAnimData; // +0xCA4
+	BarrelValue[0] = barrel.Travel;
+	BarrelValue[1] = barrel.CompressFrames;
+	BarrelValue[2] = barrel.HoldFrames;
+	BarrelValue[3] = barrel.RecoverFrames;
+	BarrelOwn[0] = barrel.Travel != turret.Travel;
+	BarrelOwn[1] = barrel.CompressFrames != turret.CompressFrames;
+	BarrelOwn[2] = barrel.HoldFrames != turret.HoldFrames;
+	BarrelOwn[3] = barrel.RecoverFrames != turret.RecoverFrames;
+	BarrelType = type;
+}
+
+void Barrel_Keep(TechnoTypeClass * type, INIClass * ini, char const * section)
+{
+	if (BarrelType != type) {
+		return;
+	}
+	BarrelType = nullptr;
+	static char const * const keys[4] = {"BarrelTravel", "BarrelCompressFrames", "BarrelHoldFrames",
+		"BarrelRecoverFrames"};
+	TurretControl & barrel = type->BarrelAnimData;
+	int * const fields[4] = {&barrel.Travel, &barrel.CompressFrames, &barrel.HoldFrames, &barrel.RecoverFrames};
+	for (int i = 0; i < 4; ++i) {
+		if (BarrelOwn[i] && !ini->Exists(section, keys[i])) {
+			*fields[i] = BarrelValue[i];
+		}
+	}
 }
 
 bool Amphibious_Enters(int zone)

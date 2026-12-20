@@ -2283,3 +2283,37 @@ this is the same line with a Delta 6 switch.
 checked in a game.
 
 **Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.
+
+### Delta 6: a map section no longer wipes a type's barrel recoil (2026-12-19)
+
+**Files:**
+- `src/types/technotypeload.cpp` (`TechnoTypeClass::LoadFromINI`,
+  0x712170).
+- `src/library/delta6.h` and `src/library/delta6fixes.cpp` (new
+  `Barrel_Note` and `Barrel_Keep`).
+- `tests/w15u_technotypeload_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- Each read of a type copies the turret's recoil data over the barrel's.
+- It then reads the `Barrel*` keys with the turret's values as defaults.
+- When a map has a section for the type, that section is read after the
+  rules. Without `Barrel*` keys there, the barrel values the rules set
+  are replaced by the turret's.
+
+**What it changes in the game (Delta 6 only):** a barrel value that
+differed from the turret's before a read is kept when that read's
+section has no key for it. A value that matched the turret's (no
+`Barrel*` key earlier) still follows the turret's new value, as in
+gamemd.
+- Modelled: a `Barrel*` key set to the same number as the turret's
+  counts as following the turret.
+- The rule sits in two helpers called from `if constexpr
+  (Library::Points)` blocks, so `LoadFromINI` stays translatable for the
+  VC6 byte-match (a lambda would not be).
+
+**Checked:** `w15u_technotypeload_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. One engine file plus the Delta 6 helpers.

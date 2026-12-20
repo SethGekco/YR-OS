@@ -129,6 +129,14 @@ bool Spawn_Home(TechnoClass const * owner, int dx, int dy);
 // (delta6fixes.cpp); false before Delta 6.
 bool Amphibious_Enters(int zone);
 
+// TechnoTypeClass::LoadFromINI's barrel recoil: Barrel_Note, before the
+// turret's keys are read, notes which of the four barrel values differ
+// from the turret's (an earlier read's Barrel keys set them); Barrel_Keep,
+// after the barrel's keys are read, puts those back where `section` has
+// no key for them (delta6fixes.cpp). Nothing before Delta 6.
+void Barrel_Note(TechnoTypeClass const * type);
+void Barrel_Keep(TechnoTypeClass * type, INIClass * ini, char const * section);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

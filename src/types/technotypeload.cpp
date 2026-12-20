@@ -5,6 +5,7 @@
 
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "runtime/fixes.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -635,6 +636,14 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	// counts at least 1), then the barrel's: a copy of the turret's 0x14
 	// bytes (the flag behind included), its keys read with the turret's
 	// values as the defaults.
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): the barrel values that do not
+		// follow the turret's before this read (an earlier read's Barrel
+		// keys set them) are noted, and kept below where this section has
+		// no key for them; gamemd's later read of the type (the map's
+		// section) puts the turret's values back over them.
+		Library::Delta6::Barrel_Note(this);
+	}
 	TurretAnimData.SetTravel(ini->ReadInteger(section, "TurretTravel", TurretAnimData.GetTravel())); // +0xCA4
 	TurretAnimData.SetCompressFrames(ini->ReadInteger(section, "TurretCompressFrames", TurretAnimData.GetCompressFrames()));
 	TurretAnimData.SetHoldFrames(ini->ReadInteger(section, "TurretHoldFrames", TurretAnimData.GetHoldFrames()));
@@ -644,6 +653,9 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	BarrelAnimData.SetCompressFrames(ini->ReadInteger(section, "BarrelCompressFrames", TurretAnimData.GetCompressFrames()));
 	BarrelAnimData.SetHoldFrames(ini->ReadInteger(section, "BarrelHoldFrames", TurretAnimData.GetHoldFrames()));
 	BarrelAnimData.SetRecoverFrames(ini->ReadInteger(section, "BarrelRecoverFrames", TurretAnimData.GetRecoverFrames()));
+	if constexpr (Library::Points) {
+		Library::Delta6::Barrel_Keep(this, ini, section);
+	}
 
 	TiltsWhenCrushes = ini->ReadBool(section, "TiltsWhenCrushes", TiltsWhenCrushes); // +0xD2B
 	Accelerates = ini->ReadBool(section, "Accelerates", Accelerates); // +0xDBD

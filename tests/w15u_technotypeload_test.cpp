@@ -299,6 +299,33 @@ void TestLoadFromINI()
 	Check("delta4 ini: no speed key, kept", type.Speed == 33);
 	Library::Clear();
 
+	// A later read of the type whose section has no barrel keys (the
+	// map's): gamemd puts the turret's values over the barrel's; LIBRARY
+	// Delta6 (Phobos 0.5's fix) keeps a barrel value of its own, and one
+	// that followed the turret still follows it.
+	ini.Clear("W15UTANK", "BarrelTravel");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("map read: the barrel's travel lost", type.BarrelAnimData.Travel == 4);
+	type.BarrelAnimData.Travel = 6;
+	Library::Select(Library::Id::Delta6);
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("map read, delta6: the barrel's travel kept", type.BarrelAnimData.Travel == 6
+		&& type.BarrelAnimData.CompressFrames == 1 && type.BarrelAnimData.HoldFrames == 1);
+	ini.WriteString("W15UTANK", "TurretTravel", "8");
+	ini.WriteString("W15UTANK", "TurretCompressFrames", "3");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("map read, delta6: a new turret travel, the barrel's kept", type.TurretAnimData.Travel == 8
+		&& type.BarrelAnimData.Travel == 6);
+	Check("map read, delta6: a value that followed the turret follows it", type.TurretAnimData.CompressFrames == 3
+		&& type.BarrelAnimData.CompressFrames == 3);
+	ini.WriteString("W15UTANK", "BarrelTravel", "9");
+	type.TechnoTypeClass::LoadFromINI(&ini);
+	Check("map read, delta6: a barrel key still read", type.BarrelAnimData.Travel == 9);
+	Library::Clear();
+	ini.WriteString("W15UTANK", "TurretTravel", "4");
+	ini.WriteString("W15UTANK", "TurretCompressFrames", "0");
+	ini.WriteString("W15UTANK", "BarrelTravel", "6");
+
 	// ClearAllWeapons: the first two weapons of each kind go; the primary
 	// is not read.
 	ini.WriteString("W15UTANK", "ClearAllWeapons", "yes");
