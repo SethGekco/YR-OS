@@ -21,6 +21,7 @@ class BulletTypeClass;
 class CCINIClass;
 class INIClass;
 class ObjectClass;
+class SuperClass;
 class TechnoClass;
 class UnitClass;
 class UnitTypeClass;
@@ -380,6 +381,18 @@ bool Still_Deploying(BuildingClass const * building);
 bool Keeps_Occupants(BuildingClass const * building);
 void Sold_Quiet(TechnoClass * techno);
 void Drop_Super();
+
+// Batch 16 (beta4shared.cpp). Fix 3: a Cloning Vat plays its own
+// CreateUnitSound= for each clone. Fix 4: the Genetic Mutator's
+// infantryman that cannot be placed goes with its animation (Ares's).
+// Fix 11: a Chronosphere put on hold while its owner, the player, aims
+// the warp drops the aim (answers true; SuperClass::SetOnHold then drops
+// the source's animation). Fix 48: shrapnel passes over paradropping
+// infantry.
+void Clone_Sound(BuildingClass const * vat);
+bool Delete_Stuck_Mutation();
+bool Hold_Drops_Warp(SuperClass * super);
+bool Shrapnel_Skips(ObjectClass const * object);
 
 // Forgets every key read (Library::Clear).
 void Reset();

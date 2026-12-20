@@ -8,6 +8,7 @@
 #include "library/alpha8.h"
 #include "library/beta1.h"
 #include "library/beta3.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma12.h"
@@ -127,6 +128,13 @@ bool SuperClass::SetOnHold(bool hold)
 {
 	if (!IsPresent || IsOneTime || hold == IsSuspended || !CanHold) {
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 11 (NPatch Extended): a Chronosphere's warp
+		// being aimed is dropped, its source's animation too.
+		if (hold && Library::Beta4::Hold_Drops_Warp(this)) {
+			Drop_Animation();
+		}
 	}
 	if (!hold && !Type->ManualControl) {
 		if (RechargeTimer.StartTime == -1) {

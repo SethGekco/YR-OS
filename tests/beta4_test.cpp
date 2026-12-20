@@ -10,7 +10,8 @@
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
-// batch 13 (TestBatch13), batch 14 (TestBatch14) and batch 15 (TestBatch15).
+// batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15) and
+// batch 16 (TestBatch16).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -44,6 +45,8 @@
 #include "session/sessionclass.h"
 #include "side/sideclass.h"
 #include "spawn/spawnmanagerclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -1427,6 +1430,69 @@ void TestBatch15()
 	DisplayClass::Instance.CurrentSWTypeIndex = savedSuper;
 }
 
+// Batch 16: more fixes NPSE 2.0 restates (3, 4, 11, 48).
+void TestBatch16()
+{
+	static HouseTypeClass sideType;
+	HouseClass & player = *new HouseClass; // kept
+	HouseClass & other = *new HouseClass;  // kept
+	player.Type = &sideType;
+	other.Type = &sideType;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &player;
+	SuperWeaponTypeClass & chronoType = *new SuperWeaponTypeClass("B4CHRONO"); // kept
+	chronoType.Type = 3;
+	SuperWeaponTypeClass & warpType = *new SuperWeaponTypeClass("B4WARP"); // kept
+	warpType.Type = 4;
+	SuperWeaponTypeClass & nukeType = *new SuperWeaponTypeClass("B4NUKE"); // kept
+	nukeType.Type = 0;
+	SuperClass & ours = *new SuperClass(&chronoType, &player);    // kept
+	SuperClass & theirs = *new SuperClass(&chronoType, &other);   // kept
+	int const savedAim = Unsorted::CurrentSWType;
+	InfantryTypeClass & paraType = *new InfantryTypeClass("B4PARA"); // kept
+	FakeInfantry para;
+	para.Type = &paraType;
+	para.Owner = &player;
+	para.IsFallingDown = true;
+	UnitTypeClass & dropType = *new UnitTypeClass("B4DROPV"); // kept
+	FakeUnit dropped;
+	dropped.Type = &dropType;
+	dropped.Owner = &player;
+	dropped.IsFallingDown = true;
+	BuildingTypeClass & vatType = *new BuildingTypeClass("B4VATS"); // kept
+	FakeBuilding vat;
+	vat.Type = &vatType;
+	vat.Owner = &player;
+
+	Library::Clear();
+	Unsorted::CurrentSWType = warpType.GetArrayIndex();
+	Check("unchosen: gamemd's", !Library::Beta4::Delete_Stuck_Mutation() && !Library::Beta4::Hold_Drops_Warp(&ours)
+		&& Unsorted::CurrentSWType == warpType.GetArrayIndex() && !Library::Beta4::Shrapnel_Skips(&para));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		Check("fix 4: the stuck brute goes", Library::Beta4::Delete_Stuck_Mutation());
+		Unsorted::CurrentSWType = warpType.GetArrayIndex();
+		Check("fix 11: another house's hold changes nothing", !Library::Beta4::Hold_Drops_Warp(&theirs)
+			&& Unsorted::CurrentSWType == warpType.GetArrayIndex());
+		Check("fix 11: the player's warp dropped", Library::Beta4::Hold_Drops_Warp(&ours) && Unsorted::CurrentSWType == -1);
+		Unsorted::CurrentSWType = nukeType.GetArrayIndex();
+		Check("fix 11: another superweapon aimed stays", !Library::Beta4::Hold_Drops_Warp(&ours)
+			&& Unsorted::CurrentSWType == nukeType.GetArrayIndex());
+		para.IsFallingDown = true;
+		Check("fix 48: no shrapnel at a paratrooper", Library::Beta4::Shrapnel_Skips(&para));
+		Check("fix 48: a dropped vehicle can be hit", !Library::Beta4::Shrapnel_Skips(&dropped));
+		para.IsFallingDown = false;
+		Check("fix 48: one on the ground can be hit", !Library::Beta4::Shrapnel_Skips(&para));
+		vatType.CreateUnitSound = -1;
+		Library::Beta4::Clone_Sound(&vat); // no sound: nothing
+	}
+	Library::Clear();
+	Unsorted::CurrentSWType = savedAim;
+	HouseClass::CurrentPlayer = savedPlayer;
+}
+
 } // namespace
 
 int main()
@@ -1646,6 +1712,7 @@ int main()
 	TestBatch13();
 	TestBatch14();
 	TestBatch15();
+	TestBatch16();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

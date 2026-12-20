@@ -576,15 +576,15 @@ followed and the row says so.
 | Build notes #170 to #173: a secondary IsMagBeam weapon's beam from its own FLH (#170); EMPulseSparkles and Sparky work, a crashing helicopter cannot be selected (#171); EMP wearing off a deactivated Robot Tank (#172) | fixes | planned |
 | Fix 1. The random map generator's buttons in place | fix | planned |
 | Fix 2. A map's own Lightning Storm superweapon no internal error as the map loads; `LStormSounds=` (a list) works | fix | planned |
-| Fix 3. Cloning Vats' `CreateUnitSound=` (a list) works | fix | planned |
-| Fix 4. The Genetic Mutator's brute blocked by a unit leaks no memory each frame (and its stuck animation removed) | fix | planned |
+| Fix 3. Cloning Vats' `CreateUnitSound=` (a list) works | fix | built 12-20 (beta4shared.cpp; BuildingClass::KickOutUnit's cloning): each Cloning Vat plays its own CreateUnitSound= for its clone. The "(a list)" part: this tree reads CreateUnitSound as one sound, as gamemd does (modelled). Beta 4 to 6. Not checked in a game |
+| Fix 4. The Genetic Mutator's brute blocked by a unit leaks no memory each frame (and its stuck animation removed) | fix | built 12-20 (beta4shared.cpp; AnimClass::Update's MakeInfantry, as Ares's): an infantryman that cannot be placed is deleted with its animation, so nothing is made again each frame. Beta 4 to 6. Not checked in a game |
 | Fix 5. A map's or mode's [General] no longer multiplies PrismSupportModifier by 100 each read | fix | built 12-20 (beta4.cpp; RulesClass's [General] read, after Gamma 1's same fix, never twice): Beta 4 to 6 |
 | Fix 6. MCV repacking: no free infantry from selling then repacking; a Crewed=yes building that can be sold does not repack; a repacking building's crew once | fix | planned |
 | Fix 7. Temporal warheads: no experience for friendly kills, no double experience | fix | built 12-20 (gamma1.cpp's Temporal_Gains, as Ares 0.2's: none from the erasing itself, the kill pays once and never for an ally's; TemporalClass::Update): Beta 4, 5. Not checked in a game |
 | Fix 8. Ships in a shipyard can be hurt | fix | planned |
 | Fix 9. The AI's nukes and storms ignore cloaked units | fix | built 12-20 (Gamma 1's, HouseClass::PickIonCannonTarget): Beta 4, 5. Not checked in a game |
 | Fix 10. No guard order on enemy harvesters | fix | built 12-20 (Gamma 1's, Game::GuardSelected: only the player's own units take it): Beta 4, 5. Not checked in a game |
-| Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | planned |
+| Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | built 12-20 (beta4shared.cpp; SuperClass::SetOnHold): a Chronosphere put on hold while its owner (the player) aims the ChronoWarp drops the aim and the source's animation, so no target can be picked. Beta 4 to 6. Not checked in a game |
 | Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | planned |
 | Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | built 12-20 (beta4fire.cpp; UnitClass::Receive_Notice's crash landing): a crashable vehicle that is no BalloonHover (a helicopter) fires its DeathWeapon after its explosion. Vehicles only: an AircraftType's crash is unchanged (modelled). Beta 4 and 5. Not checked in a game |
 | Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
@@ -621,7 +621,7 @@ followed and the row says so.
 | Fix 45. Type select on a construction yard does not pick MCVs and back | fix | planned |
 | Fix 46. Dying and crashing infantry cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): infantry in a death sequence, and anything crashing (#171's helicopters). Beta 4 and 5. Not checked in a game |
 | Fix 47. The AI's prism resumes firing on a unit after its iron curtain ends | fix | planned |
-| Fix 48. Prism Tank scatter beams (ShrapnelWeapon) cannot hit paradropping infantry | fix | planned |
+| Fix 48. Prism Tank scatter beams (ShrapnelWeapon) cannot hit paradropping infantry | fix | built 12-20 (beta4shared.cpp; BulletClass::Shrapnel's target pick): no shrapnel at infantry that is still falling. Beta 4 to 6. Not checked in a game |
 | Fix 49. A primary factory not done deploying receives no units | fix | built 12-20 (beta4shared.cpp; ObjectTypeClass::FindFactory): a primary factory still in its build-up is passed over while another factory can take the unit (it is the last choice, so a lone one still works). Beta 4 to 6. Not checked in a game |
 | Fix 50. No Alt-forced fighter landing on any building | fix | planned |
 | Fix 51. SEALs and Tanya in an OpenTopped vehicle play no water sounds at shores | fix | built 12-20 (Gamma 1's, InfantryClass::PlayAnim): Beta 4 to 6. Sound untested |

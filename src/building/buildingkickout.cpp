@@ -12,6 +12,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/beta2.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -262,6 +263,10 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 				Library::Delta3::Cloned_Strength(vat, copy);
 			}
 			vat->KickOutUnit(static_cast<TechnoClass *>(copy), CellStruct{InitialValues::g_89c818, InitialValues::g_89c81a});
+			if constexpr (Library::Points) {
+				// LIBRARY Beta4 fix 3 (NPatch Extended): the vat's sound.
+				Library::Beta4::Clone_Sound(vat);
+			}
 		}
 	}
 	CoordStruct const out = CellCentre(exit);

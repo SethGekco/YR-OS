@@ -2953,3 +2953,22 @@ choice; fix 89's group keys are the three Modes_Off callers.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 16 (more fixes NPSE 2.0 restates)
+
+**Files:** `src/library/beta4shared.cpp`, `beta4.h`. Hooks:
+`building/buildingkickout.cpp` (each Cloning Vat's clone),
+`anim/animupdate.cpp` (MakeInfantry, beside Ares's),
+`super/superclass.cpp` (SetOnHold), `bullet/bulletshrapnel.cpp` (the
+target pick). Test: `beta4_test` (TestBatch16).
+
+**What it changes:** fixes 3, 4, 11, 48 (Beta 4 to 6), as the LIBRARIES
+rows say.
+
+**Judgement calls:** fix 3 plays the vat's one sound (no list); fix 11
+is the player's own aim only.
+
+**Checked:** 12 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

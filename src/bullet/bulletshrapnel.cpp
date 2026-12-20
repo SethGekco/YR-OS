@@ -8,6 +8,7 @@
 
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/library.h"
@@ -172,7 +173,8 @@ void BulletClass::Shrapnel()
 			// LIBRARY Delta4 Shrapnel.UseWeaponTargeting= (Phobos 0.4).
 			if (object == nullptr || object == Owner || Owner == nullptr
 				|| (Library::Points ? !Library::Delta4::Shrapnel_Hits(this, weapon, object)
-									: Owner->Owner->IsAlliedWith(object))) { // +0x21C; 0x4F9A90
+									: Owner->Owner->IsAlliedWith(object)) // +0x21C; 0x4F9A90
+				|| (Library::Points && Library::Beta4::Shrapnel_Skips(object))) { // LIBRARY Beta4 fix 48 (NPatch Extended)
 				continue;
 			}
 			// BulletTypeClass::CreateBullet (0x46B050), inlined.

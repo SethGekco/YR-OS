@@ -456,7 +456,8 @@ void AnimClass::Update()
 					if constexpr (Library::Points) {
 						// LIBRARY Gamma1 (Ares 0.1): the animation goes, and
 						// the infantryman with it.
-						if (Library::Gamma1::Delete_Stuck_Mutation()) {
+						// LIBRARY Beta4 fix 4 (NPatch Extended): the same.
+						if (Library::Gamma1::Delete_Stuck_Mutation() || Library::Beta4::Delete_Stuck_Mutation()) {
 							delete infantry;
 							TimeToDie = true;
 							UnInit();
