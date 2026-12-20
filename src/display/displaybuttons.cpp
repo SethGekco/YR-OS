@@ -3,6 +3,8 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/library.h"
+#include "library/performancegpu.h"
 #include "map/mouseclass.h"
 #include "platform/sleep.h"
 #include "platform/windowops.h"
@@ -172,6 +174,12 @@ void DisplayClass::UpdatePrimarySurface(bool mouseCaptured, Surface * surface, R
 		WWMouseClass::Instance->func_3C(surface, false); // slot 15
 	}
 	primary->CopyFromPart(&screen, surface, &source, false, Unsorted::WSDialogCount == 0); // slot 2; 0xA8ED8C
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (YR OS's own) LaserGlow=: the beams' glow
+		// goes to the screen with the picture (the stand-in's surfaces
+		// are copied by hand here, not by its Blt).
+		Library::Performance::Laser_Shown(surface, source, screen);
+	}
 	if (mouseCaptured && WWMouseClass::Instance != nullptr) {
 		Platform::Sleep_For(50); // 0x7E11F0
 		WWMouseClass::Instance->func_40(surface, false); // slot 16

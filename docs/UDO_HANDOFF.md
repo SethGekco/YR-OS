@@ -4329,3 +4329,54 @@ in a game.
 **Port:** Udo's Revenge can take crtfloat.* as they are and make the same
 four call-site changes; FPU::Nearest stays for printf's float to text.
 
+
+## 2026-12-20: Performance: archives in memory and laser glow
+
+**Files:** new src/library/performanceram.h, performanceram.cpp;
+src/library/performancegpu.h, performancegpu.cpp (Video_Settings reads
+LaserGlow= and calls Ram_Settings; Gpu_Shutdown calls Ram_Shutdown; the
+glow lines and their drawing; the helper pool fix); src/mix/mixfileclass.cpp
+(the constructor calls Preload_Archive; Offset keeps the disk start for
+callers that ask no member address); src/laserdraw/laserdrawclass.cpp
+(DrawAll calls Laser_Frame, Draw and DrawHouseColor call Laser_Glow);
+src/display/displaybuttons.cpp (UpdatePrimarySurface calls Laser_Shown
+after its copy); new tests/performanceram_test.cpp,
+tests/performanceglow_test.cpp; tests/performancegpu_test.cpp. All game
+code changes are under Library::Points.
+
+**What:** RA2MD.INI `[Performance] PreloadArchives=` (MB, default 1024,
+0 to 3072): an archive opened from a file is read whole into a block
+(new(nothrow)) and MixFileClass::Buffer set to it, so its members are
+served from memory; an archive opened inside one already in memory points
+into that block (no copy); MOVIES*/MOVMD* are skipped; an archive over the
+budget stays on disk; reopening the same name, size and count reuses its
+block. Offset() adds FileStartOffset for a disk archive as before, and
+with the plugin also when the caller asks for no member address (the Bink
+and VQA players open mixfile->FileName themselves and need the offset in
+the file). `LaserGlow=` (0 to 100, default 0), OpenGL renderer only: each
+beam's screen ends, colour and intensity are recorded for the surface
+being drawn (DSurface::Temp); when that surface is copied to the screen
+(UpdatePrimarySurface's copy, or the stand-in's Blt) the lines move and
+scale with the copy and the renderer's thread draws them as additive
+(GL_SRC_ALPHA, GL_ONE) bands, strongest on the line, scissored to the
+copied part. None once the battlefield has not been copied for a second,
+or when a fill or another surface's copy covers that part. The game's own
+lines and random draws are untouched.
+
+**Fix:** Helpers_Pool threads started after a Stop began from job count
+0 and ran the last job again (its context was gone): they now start from
+the current count, and Stop clears the job. Only tests stop and restart
+the pool.
+
+**Checked:** performanceram_test, performanceglow_test, performancegpu_test
+(30 runs), performance_test, the MIX tests (w13a_mixfile, w12m_mixneutral,
+gamma2_mixwav, w17m_sidemix, w21l_cd) and the beam tests (w19m_laserdraw,
+w20a_laser, w25m_a_beams, w14a_render, w19g_render, delta3trails), native
+and win32. VC6: laserdrawclass.cpp and displaybuttons.cpp give the same
+results as the baseline. Under Wine: 690 MB of archives preloaded, a
+skirmish ran; the glow drawn in a skirmish with two lines injected by a
+scratch build (not committed). No real beam seen glowing.
+
+**Port:** Udo's Revenge can take performanceram.* and the glow code with
+its performancegpu.*; its MixFileClass needs the same constructor call
+and Offset change, its laser and screen-copy code the same three calls.

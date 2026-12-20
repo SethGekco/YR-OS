@@ -8,6 +8,7 @@
 #include "graphics/surface.h"
 #include "library/delta3.h"
 #include "library/library.h"
+#include "library/performancegpu.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/randomizer.h"
@@ -207,6 +208,11 @@ unsigned char Outer_Channel(unsigned char color, int draw)
 // gamemd 0x550240 LaserDrawClass::DrawAll() (?)
 void LaserDrawClass::DrawAll()
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (YR OS's own) LaserGlow=: this frame's glow
+		// starts.
+		Library::Performance::Laser_Frame(DSurface::Temp);
+	}
 	int const count = Array.Count; // 0xABC888, read once
 	for (int i = count - 1; i >= 0; --i) {
 		Array.Items[i]->Draw(); // 0x550260
@@ -272,6 +278,12 @@ void LaserDrawClass::Draw()
 		intensity = FPU::Chop_To_Float(FPU::Chop_Add(value, EndIntensity));
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (YR OS's own) LaserGlow=: the beam's glow.
+		if (Library::Performance::Laser_Glow_On()) {
+			Library::Performance::Laser_Glow(DSurface::Temp, start, end, InnerColor, intensity);
+		}
+	}
 	Surface * const surface = DSurface::Temp;                 // 0x887314
 	RectangleStruct const * const clip = &DSurface::ViewBounds; // 0x886FA0
 	OuterSteps const & steps = OuterLines[eighth];
@@ -422,6 +434,12 @@ void LaserDrawClass::DrawHouseColor()
 	// (solid). The Direct3D scene's flag (0x8A0DF0) would skip the drawing
 	// and the colour's step; it is only ever cleared (WinMain, 0x6BB9A0;
 	// see DisplayClass::vt_entry_44), so that branch is left out.
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (YR OS's own) LaserGlow=: the beam's glow.
+		if (Library::Performance::Laser_Glow_On()) {
+			Library::Performance::Laser_Glow(DSurface::Temp, start, end, full, intensity);
+		}
+	}
 	Surface * const surface = DSurface::Temp;                   // 0x887314
 	RectangleStruct const * const clip = &DSurface::ViewBounds; // 0x886FA0
 	SideSteps const & steps = SideLines[eighth];

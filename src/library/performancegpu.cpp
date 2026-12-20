@@ -8,12 +8,15 @@
 #include "graphics/surface.h"
 #include "ini/iniclass.h"
 #include "library/performance.h"
+#include "library/performanceram.h"
 #include "platform/ddraw.h"
 #include "platform/ddrawmode.h"
 #include "platform/stricmp.h"
+#include "runtime/debuglog.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
@@ -39,6 +42,7 @@ bool openGL = false;   // Renderer=OpenGL
 bool vsync = true;     // VSync=
 int threadsAsked = 0;  // Threads=
 bool installed = false;
+int laserGlow = 0;     // LaserGlow=, 0 to 100
 
 // ---------------------------------------------------------------------
 // The helper threads: a fixed set, each taking its share of the rows of
@@ -57,8 +61,11 @@ public:
 		Stop();
 		std::lock_guard<std::mutex> hold(guard);
 		stopping = false;
+		// New threads start from the job count as it stands: the last job
+		// before a restart is not theirs (its rows' context is gone).
+		unsigned const now = generation;
 		for (int i = 0; i < count; ++i) {
-			threads.emplace_back([this, i]() { Loop(i + 1); });
+			threads.emplace_back([this, i, now]() { Loop(i + 1, now); });
 		}
 	}
 
@@ -75,6 +82,10 @@ public:
 			}
 		}
 		threads.clear();
+		std::lock_guard<std::mutex> hold(guard);
+		job = nullptr;
+		jobContext = nullptr;
+		pending = 0;
 	}
 
 	// False when another thread's job is running (the caller then does
@@ -103,9 +114,8 @@ public:
 	}
 
 private:
-	void Loop(int part)
+	void Loop(int part, unsigned seen)
 	{
-		unsigned seen = 0;
 		for (;;) {
 			void (*work)(int, int, void *) = nullptr;
 			void * context = nullptr;
@@ -185,6 +195,91 @@ class Soft_Surface;
 std::mutex primaryGuard;
 Soft_Surface * primary = nullptr;
 void (*Primary_Changed)() = nullptr;
+
+// LaserGlow=: the surface this frame's beams are drawn on, their lines (in
+// its pixels) until it is copied to the screen, and the lines shown with
+// the screen (in its pixels) within the part of it that copy covered.
+std::mutex glowGuard;
+Platform::IDirectDrawSurface * glowSurface = nullptr;
+bool glowFrame = false;
+std::vector<Glow_Line> glowPending;
+std::vector<Glow_Line> glowShown;
+int glowClip[4] = {0, 0, 0, 0}; // left, top, right, bottom
+std::chrono::steady_clock::time_point glowAt{}; // the battlefield's last copy to the screen
+bool glowLogged = false;                        // the debug log told once
+
+// Whether the screen's part `left` to `right`, `top` to `bottom` covers
+// the battlefield's (something else, a menu, now shown there).
+bool Covers_Glow(int left, int top, int right, int bottom)
+{
+	return left <= glowClip[0] && top <= glowClip[1] && right >= glowClip[2] && bottom >= glowClip[3];
+}
+
+// A copy of `source`'s `src` to the screen's `dest`, of which `left` to
+// `right` and `top` to `bottom` is on the screen. The battlefield's
+// surface: a new frame's lines move to the screen as the copy moves its
+// pixels (scaled when it stretches), clipped to that part. Another
+// surface's copy over the whole battlefield takes the lines away.
+void Commit_Glow(Platform::IDirectDrawSurface * source, Platform::DDRect const & src, Platform::DDRect const & dest,
+	int left, int top, int right, int bottom)
+{
+	std::lock_guard<std::mutex> hold(glowGuard);
+	if (source != glowSurface || glowSurface == nullptr) {
+		if (!glowShown.empty() && Covers_Glow(left, top, right, bottom)) {
+			glowShown.clear();
+		}
+		return;
+	}
+	glowAt = std::chrono::steady_clock::now();
+	if (!glowFrame) {
+		return; // the same picture again: the same lines
+	}
+	if (!glowLogged && !glowPending.empty()) {
+		glowLogged = true;
+		Debug::Log("Performance: laser glow shown (%d beams on the first frame with any)\n",
+			static_cast<int>(glowPending.size()));
+	}
+	float const scaleX = static_cast<float>(dest.Right - dest.Left) / static_cast<float>(src.Right - src.Left);
+	float const scaleY = static_cast<float>(dest.Bottom - dest.Top) / static_cast<float>(src.Bottom - src.Top);
+	glowShown.clear();
+	for (Glow_Line line : glowPending) {
+		line.X0 = static_cast<float>(dest.Left) + (line.X0 - static_cast<float>(src.Left)) * scaleX;
+		line.X1 = static_cast<float>(dest.Left) + (line.X1 - static_cast<float>(src.Left)) * scaleX;
+		line.Y0 = static_cast<float>(dest.Top) + (line.Y0 - static_cast<float>(src.Top)) * scaleY;
+		line.Y1 = static_cast<float>(dest.Top) + (line.Y1 - static_cast<float>(src.Top)) * scaleY;
+		glowShown.push_back(line);
+	}
+	glowClip[0] = left;
+	glowClip[1] = top;
+	glowClip[2] = right;
+	glowClip[3] = bottom;
+	glowPending.clear();
+	glowFrame = false;
+}
+
+// A colour fill of the screen's `left` to `right`, `top` to `bottom`: over
+// the whole battlefield, the lines go.
+void Fill_Over_Glow(int left, int top, int right, int bottom)
+{
+	std::lock_guard<std::mutex> hold(glowGuard);
+	if (!glowShown.empty() && Covers_Glow(left, top, right, bottom)) {
+		glowShown.clear();
+	}
+}
+
+// The lines to draw now: none once the battlefield has not been copied to
+// the screen for a second (the game left it, or stopped drawing it).
+std::vector<Glow_Line> Glow_Now(int * clip)
+{
+	std::lock_guard<std::mutex> hold(glowGuard);
+	if (laserGlow <= 0 || glowShown.empty() || std::chrono::steady_clock::now() - glowAt > std::chrono::seconds(1)) {
+		return {};
+	}
+	if (clip != nullptr) {
+		std::memcpy(clip, glowClip, sizeof(glowClip));
+	}
+	return glowShown;
+}
 
 // A 16-bit (5-6-5) surface's description.
 void Describe_Format(Platform::DDSurfaceDesc & desc, int width, int height, int pitch, unsigned caps)
@@ -457,6 +552,9 @@ int Soft_Surface::Blt(Platform::DDRect * destRect, Platform::IDirectDrawSurface 
 	if ((flags & Platform::DDBLT_COLORFILL) != 0) {
 		job.Fill = static_cast<std::uint16_t>(fx != nullptr ? fx->FillColor : 0);
 		Run_Rows(bottom - top, right - left, job);
+		if ((Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && laserGlow > 0) {
+			Fill_Over_Glow(left, top, right, bottom);
+		}
 	} else {
 		auto * const from = dynamic_cast<Soft_Surface *>(source);
 		if (from == nullptr) {
@@ -538,6 +636,9 @@ int Soft_Surface::Blt(Platform::DDRect * destRect, Platform::IDirectDrawSurface 
 				job.SavedPitch = width;
 			}
 			Run_Rows(height, width, job);
+		}
+		if ((Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && laserGlow > 0) {
+			Commit_Glow(source, src, dest, left, top, right, bottom);
 		}
 	}
 	if (showing.owns_lock()) {
@@ -814,7 +915,77 @@ private:
 		glTexCoord2f(0.0f, 0.0f);
 		glVertex2f(-1.0f, 1.0f);
 		glEnd();
+		Draw_Glow(width, height, scale, x, clientHeight - y - shownHeight);
 		SwapBuffers(dc);
+	}
+
+	// LaserGlow=: each line a band of light across its width (strongest on
+	// the line, none at the band's edges) and past its ends, added to the
+	// picture, within the battlefield's part of the screen. `width` and
+	// `height` are the picture's, shown `scale` times as large from window
+	// pixel `left`, `bottom` (OpenGL counts up from the bottom).
+	void Draw_Glow(int width, int height, double scale, int left, int bottom)
+	{
+		int clip[4] = {};
+		std::vector<Glow_Line> const lines = Glow_Now(clip);
+		if (lines.empty()) {
+			return;
+		}
+		float const radius = 3.0f + 0.09f * static_cast<float>(laserGlow); // picture pixels
+		float const strength = 0.25f + 0.0075f * static_cast<float>(laserGlow);
+		glMatrixMode(GL_PROJECTION);
+		glLoadIdentity();
+		glOrtho(0.0, width, height, 0.0, -1.0, 1.0);
+		glDisable(GL_TEXTURE_2D);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+		glShadeModel(GL_SMOOTH);
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(left + static_cast<int>(clip[0] * scale), bottom + static_cast<int>((height - clip[3]) * scale),
+			static_cast<int>((clip[2] - clip[0]) * scale + 0.5), static_cast<int>((clip[3] - clip[1]) * scale + 0.5));
+		glBegin(GL_QUADS);
+		for (Glow_Line const & line : lines) {
+			float dx = line.X1 - line.X0;
+			float dy = line.Y1 - line.Y0;
+			float const length = std::sqrt(dx * dx + dy * dy);
+			if (length < 0.001f) {
+				dx = 1.0f;
+				dy = 0.0f;
+			} else {
+				dx /= length;
+				dy /= length;
+			}
+			// Along the line and across it, `radius` long.
+			float const ax = dx * radius;
+			float const ay = dy * radius;
+			float const nx = -dy * radius;
+			float const ny = dx * radius;
+			float const alpha = std::clamp(line.A * strength, 0.0f, 1.0f);
+			// Four points along (past the start, the start, the end, past the
+			// end) by three across (one side, the line, the other side); the
+			// light only at the line's own two points.
+			float const xs[4] = {line.X0 - ax, line.X0, line.X1, line.X1 + ax};
+			float const ys[4] = {line.Y0 - ay, line.Y0, line.Y1, line.Y1 + ay};
+			float const alphas[4] = {0.0f, alpha, alpha, 0.0f};
+			for (int along = 0; along < 3; ++along) {
+				for (int side = -1; side <= 1; side += 2) {
+					glColor4f(line.R, line.G, line.B, alphas[along]);
+					glVertex2f(xs[along], ys[along]);
+					glColor4f(line.R, line.G, line.B, alphas[along + 1]);
+					glVertex2f(xs[along + 1], ys[along + 1]);
+					glColor4f(line.R, line.G, line.B, 0.0f);
+					glVertex2f(xs[along + 1] + side * nx, ys[along + 1] + side * ny);
+					glVertex2f(xs[along] + side * nx, ys[along] + side * ny);
+				}
+			}
+		}
+		glEnd();
+		glDisable(GL_SCISSOR_TEST);
+		glDisable(GL_BLEND);
+		glEnable(GL_TEXTURE_2D);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		glMatrixMode(GL_PROJECTION);
+		glLoadIdentity();
 	}
 
 	void Loop()
@@ -1121,6 +1292,9 @@ void Video_Settings(INIClass & ini)
 	openGL = Platform_Stricmp(value, "OpenGL") == 0;
 	vsync = ini.ReadBool("Performance", "VSync", true);
 	threadsAsked = std::clamp(ini.ReadInteger("Performance", "Threads", 0), 0, 16);
+	laserGlow = std::clamp(ini.ReadInteger("Performance", "LaserGlow", 0), 0, 100);
+	// PreloadArchives= (performanceram.cpp).
+	Ram_Settings(ini);
 	if (!Chosen()) {
 		return;
 	}
@@ -1179,6 +1353,74 @@ void Gpu_Shutdown()
 	openGL = false;
 	vsync = true;
 	threadsAsked = 0;
+	laserGlow = 0;
+	{
+		std::lock_guard<std::mutex> hold(glowGuard);
+		glowSurface = nullptr;
+		glowFrame = false;
+		glowPending.clear();
+		glowShown.clear();
+		glowLogged = false;
+	}
+	// The archives' blocks (performanceram.cpp).
+	Ram_Shutdown();
+}
+
+bool Laser_Glow_On()
+{
+	return installed && laserGlow > 0;
+}
+
+namespace {
+
+// The DirectDraw surface under a game surface (null for one that has none).
+Platform::IDirectDrawSurface * Under(Surface * surface)
+{
+	if (surface == nullptr || !surface->IsDSurface()) {
+		return nullptr;
+	}
+	return static_cast<DSurface *>(surface)->VideoSurfacePtr;
+}
+
+} // namespace
+
+void Laser_Frame(Surface * surface)
+{
+	if (!Laser_Glow_On()) {
+		return;
+	}
+	std::lock_guard<std::mutex> hold(glowGuard);
+	glowSurface = Under(surface);
+	glowFrame = glowSurface != nullptr;
+	glowPending.clear();
+}
+
+void Laser_Glow(Surface * surface, Point2D const & start, Point2D const & end, ColorStruct const & color, float intensity)
+{
+	if (!Laser_Glow_On()) {
+		return;
+	}
+	std::lock_guard<std::mutex> hold(glowGuard);
+	if (!glowFrame || Under(surface) != glowSurface || glowPending.size() >= 4096) {
+		return;
+	}
+	glowPending.push_back(Glow_Line{static_cast<float>(start.X), static_cast<float>(start.Y), static_cast<float>(end.X),
+		static_cast<float>(end.Y), color.R / 255.0f, color.G / 255.0f, color.B / 255.0f, std::clamp(intensity, 0.0f, 1.0f)});
+}
+
+void Laser_Shown(Surface * from, RectangleStruct const & fromRect, RectangleStruct const & toRect)
+{
+	if (!Laser_Glow_On() || fromRect.Width <= 0 || fromRect.Height <= 0 || toRect.Width <= 0 || toRect.Height <= 0) {
+		return;
+	}
+	Platform::DDRect const src{fromRect.X, fromRect.Y, fromRect.X + fromRect.Width, fromRect.Y + fromRect.Height};
+	Platform::DDRect const dest{toRect.X, toRect.Y, toRect.X + toRect.Width, toRect.Y + toRect.Height};
+	Commit_Glow(Under(from), src, dest, std::max(dest.Left, 0), std::max(dest.Top, 0), dest.Right, dest.Bottom);
+}
+
+std::vector<Glow_Line> Shown_Glow()
+{
+	return Glow_Now(nullptr);
 }
 
 } // namespace Performance

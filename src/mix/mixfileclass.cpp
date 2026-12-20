@@ -7,6 +7,8 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "library/library.h"
+#include "library/performanceram.h"
 #include "platform/stricmp.h"
 #include "runtime/crc.h"
 #include "runtime/fixes.h"
@@ -121,6 +123,11 @@ MixFileClass::MixFileClass(char const * filename, PKey const * key)
 				// The tail of the list (0xABEFF0) is read, this archive
 				// unlinked (0x5B4590) and linked after it: AddTail.
 				MIXes.AddTail(this);
+				if constexpr (Library::Points) {
+					// LIBRARY Performance (YR OS's own) [Performance]
+					// PreloadArchives=: the body read into memory now.
+					Library::Performance::Preload_Archive(*this, file);
+				}
 			}
 		}
 		// The cipher straw dies here (its Blowfish holder released
@@ -271,7 +278,16 @@ bool MixFileClass::Offset(char const * filename, void ** data, MixFileClass ** m
 					if (data != nullptr && mix->Buffer != nullptr) {
 						*data = static_cast<char *>(mix->Buffer) + entry->Offset;
 					}
-					if (mix->Buffer == nullptr && offset != nullptr) {
+					bool onDisk = mix->Buffer == nullptr;
+					if constexpr (Library::Points) {
+						// LIBRARY Performance (YR OS's own) PreloadArchives=:
+						// a caller that takes no address reads the archive's
+						// own file (the movies, binkplayer.cpp and
+						// vqaclass.cpp): the place in it, as when the archive
+						// is not in memory.
+						onDisk = onDisk || data == nullptr;
+					}
+					if (onDisk && offset != nullptr) {
 						// Not in memory: the offset is made absolute in
 						// the archive file.
 						*offset += mix->FileStartOffset;

@@ -107,9 +107,19 @@ the section of that version into the release's text on GitHub.
   helper threads (`Threads=`) that share its large copies and fills.
   Run under Wine with software OpenGL (the movies, the menus, a skirmish
   started with the mouse); not on Windows or a graphics card. The game's
-  own drawing and logic still use one core; archives in memory and
-  graphics-card lasers are not built. See "Performance" in
+  own drawing and logic still use one core. See "Performance" in
   `docs/PLUGINS.md`.
+- `Performance` keeps the game's archives in memory
+  (`PreloadArchives=`, 1,024 MB by default; movie archives stay on disk):
+  a stock install reads about 690 MB of them at start. Run under Wine (the
+  menus and a skirmish); load times not measured, not on Windows.
+- `Performance`, with the OpenGL renderer, can add a glow to laser beams
+  (`LaserGlow=`, 1 to 100, off by default), drawn by the graphics card in
+  each beam's colour over the battlefield. The game's own beams are drawn
+  exactly as before. Unit-tested and seen drawn under Wine with test lines;
+  no real beam has been seen glowing in a game yet.
+- The `Performance` helper threads no longer run a finished copy again
+  when they are stopped and started (only the tests did that).
 
 ## 2026.12.20
 

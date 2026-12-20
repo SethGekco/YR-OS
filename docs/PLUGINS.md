@@ -229,13 +229,43 @@ OpenGL the same game ran at the same speed with either renderer (drawing
 is capped at 120 pictures a second, a small part of the time); on
 Windows with a graphics card it has not been measured. When the display
 cannot take the game's size, the picture sits at the top left at its own
-size: scaling it is not built. Lasers drawn by the graphics card and
-archives kept in memory are not built yet.
+size: scaling it is not built.
+
+**Archives in memory.** `PreloadArchives=` is how many megabytes of the
+game's archives (its `.mix` files) the plugin reads into memory as the
+game opens them, so that what the game reads later comes from memory,
+not the disk (1024, the default; 0: none; at most 3072). An archive
+inside another costs nothing more. Movie archives (`MOVIES*.MIX`,
+`MOVMD*.MIX`) stay on disk, and so does an archive that does not fit in
+what is left. The memory is kept until the game ends. A stock install
+reads about 690 MB at start (`RA2.MIX`, `RA2MD.MIX`, the language and
+music archives, the multiplayer maps). It works with either renderer.
+YR OS is a 32-bit program: if a large mod runs short of memory, lower it
+or set 0.
+
+**Laser glow.** With the OpenGL renderer, `LaserGlow=` (1, faint, to
+100, strong; 0, the default, for none) has the graphics card add a glow
+around the game's laser beams (weapons with `IsLaser=yes`, and
+house-coloured beams), in each beam's colour and as bright as the beam
+(a fading beam's glow fades with it). The beams themselves are drawn
+exactly as before; the glow is added over the battlefield, over a
+building that stands in front of a beam too, never over the sidebar.
+
+```ini
+[Performance]
+PreloadArchives=1024  ; MB of archives kept in memory; 0: none
+LaserGlow=40          ; 1 to 100; 0: none (OpenGL only)
+```
 
 Tested: unit tests, and under Wine (software OpenGL): the intro and
 menu movies, the menus, starting a skirmish with the mouse, the game's
 cursor. Not tested: Windows, a real graphics card, alt-tab, changing the
-resolution during a game, a whole game.
+resolution during a game, a whole game. The archives in memory: unit
+tests, and under Wine (690 MB read, the menus and a skirmish); load
+times not measured. The laser glow: unit tests (the game's own beams
+hand their lines over and draw exactly as without it), and under Wine
+with two test lines put in by a test build; no real beam has been seen
+glowing in a game yet.
 
 ## 2. Making a library of your own
 

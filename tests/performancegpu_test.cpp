@@ -16,10 +16,12 @@
 #include "platform/ddrawmode.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -287,10 +289,128 @@ void TestHelpers()
 
 } // namespace
 
+// LaserGlow=: the beams' lines recorded on the surface their frame is drawn
+// on, carried to the screen by the copy of that surface (moved and scaled
+// as its pixels are), kept until the next frame's copy; nothing without the
+// OpenGL renderer or with LaserGlow=0.
+void Choose_Glow(char const * renderer, char const * glow)
+{
+	Library::Clear();
+	Library::Select(Library::Id::Performance);
+	CCINIClass ini;
+	ini.WriteString("Performance", "Renderer", renderer);
+	if (glow != nullptr) {
+		ini.WriteString("Performance", "LaserGlow", glow);
+	}
+	P::Video_Settings(ini);
+}
+
+bool Near(float a, float b)
+{
+	return a > b - 0.001f && a < b + 0.001f;
+}
+
+void TestGlow()
+{
+	Choose_Glow("OpenGL", nullptr);
+	Check("glow: off by default", !P::Laser_Glow_On());
+	Choose_Glow("DirectDraw", "50");
+	Check("glow: not with DirectDraw", !P::Laser_Glow_On());
+	Choose_Glow("OpenGL", "50");
+	Check("glow: on", P::Laser_Glow_On());
+
+	Platform::IDirectDraw * object = nullptr;
+	Platform::DirectDrawCreate(&object);
+	Platform::SetDisplayMode(object, 800, 600, 16);
+	Platform::DDSurfaceDesc wanted{};
+	wanted.Size = 0x6C;
+	wanted.Flags = Platform::DDSD_CAPS;
+	wanted.Caps = Platform::DDSCAPS_PRIMARYSURFACE;
+	Platform::IDirectDrawSurface * screen = nullptr;
+	object->CreateSurface(&wanted, &screen, nullptr);
+	Platform::IDirectDrawSurface * const view = Make(object, 400, 300);
+	DSurface * const tactical = new DSurface(view);
+	DSurface * const other = new DSurface(Make(object, 400, 300));
+
+	P::Laser_Frame(tactical);
+	P::Laser_Glow(tactical, Point2D{10, 20}, Point2D{30, 40}, ColorStruct{255, 0, 51}, 0.5f);
+	P::Laser_Glow(other, Point2D{1, 1}, Point2D{2, 2}, ColorStruct{0, 255, 0}, 1.0f);
+	Check("glow: nothing shown before the copy", P::Shown_Glow().empty());
+	// Another surface copied to the screen: not this frame's.
+	Platform::DDRect to{0, 0, 400, 300};
+	screen->Blt(&to, other->VideoSurfacePtr, nullptr, 0, nullptr);
+	Check("glow: another surface's copy shows nothing", P::Shown_Glow().empty());
+	// The tactical surface copied to (100, 50).
+	Platform::DDRect at{100, 50, 500, 350};
+	screen->Blt(&at, view, nullptr, 0, nullptr);
+	std::vector<P::Glow_Line> shown = P::Shown_Glow();
+	Check("glow: one line shown", shown.size() == 1);
+	if (shown.size() == 1) {
+		P::Glow_Line const & line = shown[0];
+		Check("glow: moved with the copy", Near(line.X0, 110) && Near(line.Y0, 70) && Near(line.X1, 130) && Near(line.Y1, 90));
+		Check("glow: its colour and strength", Near(line.R, 1.0f) && Near(line.G, 0.0f) && Near(line.B, 0.2f)
+			&& Near(line.A, 0.5f));
+	}
+	// Copied again without a new frame: still shown.
+	screen->Blt(&at, view, nullptr, 0, nullptr);
+	Check("glow: kept until the next frame", P::Shown_Glow().size() == 1);
+	// A frame with no beams: none after its copy.
+	P::Laser_Frame(tactical);
+	Check("glow: the old frame shown until the copy", P::Shown_Glow().size() == 1);
+	screen->Blt(&at, view, nullptr, 0, nullptr);
+	Check("glow: a frame with no beams, none", P::Shown_Glow().empty());
+	// Stretched to twice its size (a zoomed view): the lines scale.
+	P::Laser_Frame(tactical);
+	P::Laser_Glow(tactical, Point2D{100, 50}, Point2D{200, 150}, ColorStruct{0, 0, 255}, 2.0f);
+	Platform::DDRect half{100, 50, 300, 200};
+	Platform::DDRect whole{0, 0, 800, 600};
+	screen->Blt(&whole, view, &half, 0, nullptr);
+	shown = P::Shown_Glow();
+	Check("glow: stretched", shown.size() == 1 && Near(shown[0].X0, 0) && Near(shown[0].Y0, 0) && Near(shown[0].X1, 400)
+		&& Near(shown[0].Y1, 400) && Near(shown[0].A, 1.0f));
+
+	// Something small from another surface over the battlefield (the
+	// cursor): the lines stay. A fill of the whole screen (a menu): gone.
+	Platform::DDRect cursor{120, 60, 152, 92};
+	Platform::DDRect shape{0, 0, 32, 32};
+	screen->Blt(&cursor, other->VideoSurfacePtr, &shape, 0, nullptr);
+	Check("glow: a small copy over it keeps it", P::Shown_Glow().size() == 1);
+	Platform::DDBltFX fx{};
+	fx.Size = 100;
+	screen->Blt(nullptr, nullptr, nullptr, Platform::DDBLT_COLORFILL, &fx);
+	Check("glow: a whole fill takes it away", P::Shown_Glow().empty());
+	// Another surface copied over the whole battlefield: gone.
+	P::Laser_Frame(tactical);
+	P::Laser_Glow(tactical, Point2D{100, 50}, Point2D{200, 150}, ColorStruct{0, 0, 255}, 1.0f);
+	screen->Blt(&whole, view, &half, 0, nullptr);
+	Check("glow: shown again", P::Shown_Glow().size() == 1);
+	Platform::DDRect menu{0, 0, 400, 300};
+	screen->Blt(&whole, other->VideoSurfacePtr, &menu, 0, nullptr);
+	Check("glow: another picture over the battlefield takes it away", P::Shown_Glow().empty());
+	// The battlefield not copied for over a second: none.
+	P::Laser_Frame(tactical);
+	P::Laser_Glow(tactical, Point2D{100, 50}, Point2D{200, 150}, ColorStruct{0, 0, 255}, 1.0f);
+	screen->Blt(&whole, view, &half, 0, nullptr);
+	std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+	Check("glow: none a second after the battlefield's last copy", P::Shown_Glow().empty());
+	screen->Blt(&whole, view, &half, 0, nullptr);
+	Check("glow: back with the next copy", P::Shown_Glow().size() == 1);
+
+	// LaserGlow=0: nothing.
+	Choose_Glow("OpenGL", "0");
+	Check("glow: 0 is off", !P::Laser_Glow_On() && P::Shown_Glow().empty());
+	delete tactical;
+	delete other;
+	screen->Release();
+	Platform::ReleaseDirectDraw(object);
+	Library::Clear();
+}
+
 int main()
 {
 	TestSettings();
 	TestHelpers();
+	TestGlow();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;
