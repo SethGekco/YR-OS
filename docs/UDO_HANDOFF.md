@@ -4900,3 +4900,36 @@ a game; no sound heard.
 
 **Port:** Combat_Alert after Udo's Revenge's ReceiveDamage result, before
 its yellow-health voice.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) return warheads
+
+**Files:** src/library/delta6return.cpp (new: Read_Return_Rules,
+Read_Return_Warhead, Returns, Return_Roll, Return_From, the
+Return_Detonation seam, Reset_Return), src/library/delta6.h,
+src/library/delta6.cpp (reset), src/library/library.cpp (readers),
+src/library/delta2warheads.cpp (Detonated asks it after the sell step);
+tests/delta6small_test.cpp. Library files only; no gamemd file changed.
+
+**What:** a warhead's ReturnWarhead= (none: none), .Damage= (0), .Chance=
+(0.0; "25%" or 0.25), .ApplyChancePerTarget= ([CombatDamage]'s, no),
+.FullDetonation= (yes), .AffectsTarget= (all; Phobos' target list with
+land/water as Delta 3's CanTarget=), .AffectsHouse= (all, seen from the
+firer's house). When the warhead goes off with a firer, each techno its
+effects reach (Delta 2's Reached plus Delta 4's Effects_Reach) sends the
+return warhead back at the firer, as fired by that techno for its house:
+a full detonation through Delta 4's Detonate_Full, else (or no projectile)
+Delta 3's Detonate_At. One roll for the detonation unless per target.
+Modelled: rolls in 1/10000 steps of the scenario's random numbers, no
+return from the firer to itself or to a dead/missing firer, and returns
+inside returns stop 8 deep (the page warns a self-return can freeze).
+
+**Checked:** delta6small_test through Delta2::Detonated with the seam:
+Delta 5 none; three technos in the spread send one each (at the firer,
+from that techno, its house, 30, full); AffectsHouse=enemies two (not
+full); AffectsTarget=infantry none; Chance=0 none; per-target roll passes;
+no firer none; a dead firer none; the firer inside its own spread skipped.
+Native and win32. Not in a game.
+
+**Port:** the Returns/Return_Roll/Return_From loop at the end of Udo's
+Revenge's per-techno warhead effects in BulletClass::Detonate's library
+step.

@@ -18,6 +18,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -527,6 +528,123 @@ void TestBuildingSell()
 	Library::Clear();
 }
 
+struct Returned
+{
+	WarheadTypeClass * Warhead;
+	int Damage;
+	bool Full;
+	TechnoClass * At;
+	TechnoClass * From;
+	HouseClass * House;
+};
+std::vector<Returned> returned;
+
+void Record_Return(WarheadTypeClass * warhead, int damage, bool full, TechnoClass * at, TechnoClass * from,
+	HouseClass * house)
+{
+	returned.push_back(Returned{warhead, damage, full, at, from, house});
+}
+
+// ReturnWarhead= (Phobos 0.5) through Delta 2's Detonated: one back at
+// the firer from each techno reached, owned by it.
+void TestReturnWarhead()
+{
+	HouseTypeClass & country = *new HouseTypeClass; // kept
+	HouseClass & mine = *new HouseClass;            // kept
+	HouseClass & theirs = *new HouseClass;          // kept
+	mine.Type = theirs.Type = &country;
+	mine.ArrayIndex = 0;
+	theirs.ArrayIndex = 1;
+	UnitTypeClass & tank = *new UnitTypeClass("D6RWTANK"); // kept
+	WarheadTypeClass * const back = new WarheadTypeClass("D6RWBACK");     // kept
+	WarheadTypeClass * const enemies = new WarheadTypeClass("D6RWENEMY"); // kept
+	WarheadTypeClass * const foot = new WarheadTypeClass("D6RWFOOT");     // kept
+	WarheadTypeClass * const never = new WarheadTypeClass("D6RWNEVER");   // kept
+	WarheadTypeClass * const each = new WarheadTypeClass("D6RWEACH");     // kept
+	WarheadTypeClass * const home = new WarheadTypeClass("D6RWHOME");     // kept
+	for (WarheadTypeClass * const warhead : {back, enemies, foot, never, each, home}) {
+		warhead->CellSpread = 2.0f;
+		for (double & verses : warhead->Verses) {
+			verses = 1.0;
+		}
+	}
+	CCINIClass ini;
+	for (char const * section : {"D6RWBACK", "D6RWENEMY", "D6RWFOOT", "D6RWNEVER", "D6RWEACH"}) {
+		ini.WriteString(section, "ReturnWarhead", "D6RWHOME");
+		ini.WriteString(section, "ReturnWarhead.Damage", "30");
+		ini.WriteString(section, "ReturnWarhead.Chance", "100%");
+	}
+	ini.WriteString("D6RWENEMY", "ReturnWarhead.AffectsHouse", "enemies");
+	ini.WriteString("D6RWENEMY", "ReturnWarhead.FullDetonation", "no");
+	ini.WriteString("D6RWFOOT", "ReturnWarhead.AffectsTarget", "infantry");
+	ini.WriteString("D6RWNEVER", "ReturnWarhead.Chance", "0");
+	ini.WriteString("D6RWEACH", "ReturnWarhead.Chance", "0.0001");
+	ini.WriteString("CombatDamage", "ReturnWarhead.ApplyChancePerTarget", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (WarheadTypeClass * const warhead : {back, enemies, foot, never, each, home}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	auto place = [&](FakeUnit & unit, HouseClass & house, int x) {
+		unit.Type = &tank;
+		unit.Owner = &house;
+		unit.IsAlive = true;
+		unit.IsOnMap = true;
+		unit.InLimbo = false;
+		unit.Health = 100;
+		unit.Location = CoordStruct{x, 1000, 0};
+	};
+	FakeUnit firer;
+	place(firer, mine, 1000 + 10 * 256);
+	FakeUnit first;
+	place(first, theirs, 1000);
+	FakeUnit second;
+	place(second, theirs, 1100);
+	FakeUnit own;
+	place(own, mine, 1200);
+	FakeUnit far;
+	place(far, theirs, 1000 + 4 * 256);
+	auto (*const saved)(WarheadTypeClass *, int, bool, TechnoClass *, TechnoClass *, HouseClass *)
+		= Library::Delta6::Return_Detonation;
+	Library::Delta6::Return_Detonation = &Record_Return;
+	CoordStruct const at{1000, 1000, 0};
+	auto blow = [&](WarheadTypeClass * warhead, TechnoClass * by) {
+		returned.clear();
+		Library::Delta2::Detonated(warhead, at, by, nullptr);
+		return static_cast<int>(returned.size());
+	};
+
+	read(Library::Id::Delta5);
+	CheckIs("Delta5: none", blow(back, &firer), 0);
+	read(Library::Id::Delta6);
+	CheckIs("Delta6: one from each techno in the spread (all houses)", blow(back, &firer), 3);
+	Check("... at the firer, from that techno, its house's, 30, a full detonation",
+		returned[0].At == &firer && returned[0].Warhead == home && returned[0].Damage == 30 && returned[0].Full
+		&& returned[0].From == &first && returned[0].House == &theirs);
+	CheckIs("AffectsHouse=enemies: the two of the other house", blow(enemies, &firer), 2);
+	Check("... FullDetonation=no", !returned[0].Full && !returned[1].Full);
+	CheckIs("AffectsTarget=infantry: no vehicle sends one", blow(foot, &firer), 0);
+	CheckIs("Chance=0: none", blow(never, &firer), 0);
+	Check("ApplyChancePerTarget=yes ([CombatDamage]): the detonation's roll passes",
+		Library::Delta6::Return_Roll(each));
+	CheckIs("no firer: none", blow(back, nullptr), 0);
+	firer.Health = 0;
+	CheckIs("the firer dead: none", blow(back, &firer), 0);
+	firer.Health = 100;
+	place(firer, mine, 1050);
+	CheckIs("the firer in its own spread: not from itself", blow(back, &firer), 3);
+	Library::Delta6::Return_Detonation = saved;
+	Library::Clear();
+	for (FakeUnit * unit : {&firer, &first, &second, &own, &far}) {
+		unit->IsAlive = false;
+		unit->IsOnMap = false;
+		unit->Owner = nullptr;
+	}
+}
+
 } // namespace
 
 int main()
@@ -542,6 +660,7 @@ int main()
 	TestTrackTarget();
 	TestSinkKeys();
 	TestBuildingSell();
+	TestReturnWarhead();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

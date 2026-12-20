@@ -495,6 +495,16 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
+	if (Delta_Series() >= 6 && firer != nullptr && Delta6::Returns(warhead)) {
+		// Delta 6 (Phobos 0.5): ReturnWarhead= from each techno the
+		// effects reach, back at the firer.
+		bool const rolled = Delta6::Return_Roll(warhead);
+		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+			if (rolled && Present(firer) && Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+				Delta6::Return_From(warhead, techno, firer, rolled);
+			}
+		}
+	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl
 			&& (Delta_Series() >= 4 ? Delta4::Attached_Crit(firer, warhead, keys->CritChance) : keys->CritChance) <= 0.0)) {

@@ -53,6 +53,7 @@ void Reset()
 	Reset_Drain();
 	Reset_Damage();
 	Reset_Alert();
+	Reset_Return();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

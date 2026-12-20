@@ -608,6 +608,24 @@ void Read_Alert_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 int Combat_Alert(TechnoClass * techno, WarheadTypeClass const * warhead, ObjectClass const * attacker,
 	HouseClass const * attackingHouse);
 void Reset_Alert();
+
+// Return warheads (delta6return.cpp): a warhead's ReturnWarhead= and its
+// .Damage=, .Chance=, .ApplyChancePerTarget= ([CombatDamage]'s),
+// .FullDetonation=, .AffectsTarget=, .AffectsHouse=. Returns: the warhead
+// has one that may go off; Return_Roll, the detonation's roll (true when
+// each techno rolls its own); Return_From, the return from `techno` at
+// `firer` (true when it went off).
+void Read_Return_Rules(CCINIClass * ini);
+void Read_Return_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Returns(WarheadTypeClass const * warhead);
+bool Return_Roll(WarheadTypeClass const * warhead);
+bool Return_From(WarheadTypeClass const * warhead, TechnoClass * techno, TechnoClass * firer, bool rolled);
+// The detonation itself (a seam for the tests): Delta 4's Detonate_Full
+// at `at` when `full`, else (or when no projectile was made) Delta 3's
+// Detonate_At, fired by `from` for `house`.
+extern void (*Return_Detonation)(WarheadTypeClass * warhead, int damage, bool full, TechnoClass * at,
+	TechnoClass * from, HouseClass * house);
+void Reset_Return();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

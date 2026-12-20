@@ -71,6 +71,10 @@ the section of that version into the release's text on GitHub.
   or an EVA line), with keys to leave out buildings, units on screen,
   damage from allies and quiet warheads. Tested by unit tests only, not in
   a game; no sound was heard.
+- Phobos 0.5 (`Delta6`): `ReturnWarhead=`: each unit a warhead hits can
+  send a warhead of its own back at the shooter (`.Damage=`, `.Chance=`,
+  `.ApplyChancePerTarget=`, `.FullDetonation=`, `.AffectsTarget=`,
+  `.AffectsHouse=`). Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): six more keys on earlier features:
   `PowerPlantEnhancer.MaxCount=`, `FactoryPlant.MaxCount=`,
   `[CombatDamage] AllowBerzerkOnAllies=`, `ParadropDelay=` and
