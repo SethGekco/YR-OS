@@ -3216,3 +3216,28 @@ the low-power animation" means chrono-frozen ones; that is fix 39
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 29 (neutral garrisons, guard range, falling deployers, lifted vehicles)
+
+**Files:** `src/library/beta4npse.cpp` (Neutral_Locked, Open_Guard_Range,
+Falling_No_Deploy, Chrono_Lifted), `beta4.h`. Hooks:
+`building/buildingclass.cpp` (CanBeOccupiedBy), `infantry/infantrymouse.cpp`
+(the engineer's repair action), `infantry/infantryposition.cpp` (the
+engineer's entry), `techno/technoslots13.cpp` (GetGuardRange),
+`techno/technodeploy.cpp` (CanDeploySlashUnload),
+`super/superclass.cpp` (the Chronosphere's per-object warp). Test:
+`beta4_test` (TestBatch29).
+
+**What it changes:** Beta 6 only, as the LIBRARIES rows say. The last
+Beta 6 rows are marked: the Chrono Legionnaire and Slave Miner rows not
+built, the Chronosphere and Battle Bunker rows in part.
+
+**Judgement calls:** "auto-acquire range" is the guard (scan) range, not
+the firing range; any vehicle refuses deploy and unload orders while
+falling, not only deployers; "lifted" is a magnetron's hold
+(IsAttackedByLocomotor), not its drop.
+
+**Checked:** 9 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

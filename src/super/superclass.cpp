@@ -1308,8 +1308,9 @@ void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, C
 		// LIBRARY Gamma2 Chronosphere.AffectsIronCurtain= (Ares 0.2).
 		curtained = Library::Gamma2::Chrono_Curtained(&super, curtained);
 	}
+	// LIBRARY Beta6 (NPSE 2.0): not one a magnetron holds.
 	if (curtained || foot->IsImmobilized || foot->IsBeingWarpedOut() || foot->IsWarpingIn() // +0x27C; slots 117, 118
-		|| inFactory) {
+		|| inFactory || (Library::Points && Library::Beta4::Chrono_Lifted(foot))) {
 		return;
 	}
 	if constexpr (Library::Points) {

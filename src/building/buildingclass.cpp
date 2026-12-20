@@ -588,7 +588,9 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 		// at red health takes infantry.
 		// LIBRARY Gamma12 (Ares 3.0p1): in a campaign, player-controlled
 		// allies' infantry count as the owner's.
-		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive
+		// LIBRARY Beta6 (NPSE 2.0): not a neutral one with a TechLevel.
+		return (Owner == infantry->Owner
+				   || (Owner->Type->MultiplayPassive && !(Library::Points && Library::Beta4::Neutral_Locked(this)))
 				   || (Library::Points && Library::Gamma12::Campaign_Occupier(this, infantry)))
 			&& GetOccupantCount() != Type->MaxNumberOccupants
 			&& !(Library::Points ? Library::Gamma6::Red_Refuses(this) && !Library::Beta4::Red_Takes(this) : IsRedHP())

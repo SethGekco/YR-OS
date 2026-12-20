@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -113,9 +114,11 @@ int InfantryClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 			CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
 			return MapClass::Instance.IsLinkedBridgeDestroyed(cell) ? 29 : 32; // 0x87F7E8, 0x587410
 		}
+		// LIBRARY Beta6 (NPSE 2.0): not a neutral one with a TechLevel.
 		if (Owner->IsAlliedWith(object) // 0x4F9A90
 			|| (building->Owner->Type->MultiplayPassive && type->CanBeOccupied // +0x21C, +0x34, +0x1A6; +0x157B
-				&& !object->IsBeingWarpedOut())) { // slot 117
+				&& !object->IsBeingWarpedOut() // slot 117
+				&& !(Library::Points && Library::Beta4::Neutral_Locked(building)))) {
 			// Doubles compared as fcompl leaves them (a NaN would count as
 			// less and as equal).
 			double const yellow = RulesClass::Instance->unknown_double_16F8; // 0x8871E0, +0x16F8

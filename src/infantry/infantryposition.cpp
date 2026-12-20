@@ -256,7 +256,10 @@ void InfantryClass::UpdatePosition(int how)
 					}
 					building->GotHijacked();
 				} else if (!Owner->IsAlliedWith(building) // 0x4F9A90
-					&& !(building->Owner->Type->MultiplayPassive && building->Type->CanBeOccupied)) { // +0x34; +0x1A6; +0x157B
+					&& !(building->Owner->Type->MultiplayPassive && building->Type->CanBeOccupied // +0x34; +0x1A6; +0x157B
+						&& !(Library::Points && Library::Beta4::Neutral_Locked(building)))) {
+					// LIBRARY Beta6 (NPSE 2.0): a neutral one with a TechLevel
+					// is an enemy's (the test above).
 					bool capturable = false;
 					if (building->WhatAmI() == AbstractType::Building) {
 						capturable = building->Type->Capturable; // +0x1572

@@ -14,8 +14,8 @@
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
-// batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27) and
-// batch 28 (TestBatch28).
+// batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
+// batch 28 (TestBatch28) and batch 29 (TestBatch29).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2252,6 +2252,82 @@ void TestBatch28()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 29: NPSE 2.0's neutral garrison rules, the open-topped guard range,
+// falling deployers and lifted vehicles.
+void TestBatch29()
+{
+	static HouseTypeClass neutralType;
+	static HouseTypeClass playerType;
+	neutralType.MultiplayPassive = true;
+	HouseClass & neutral = *new HouseClass; // kept
+	neutral.Type = &neutralType;
+	HouseClass & player = *new HouseClass; // kept
+	player.Type = &playerType;
+	BuildingTypeClass & bunkerType = *new BuildingTypeClass("B6NBUNKER"); // kept
+	BuildingTypeClass & houseType = *new BuildingTypeClass("B6NHOUSE");   // kept
+	bunkerType.CanBeOccupied = true;
+	bunkerType.TechLevel = 3;
+	houseType.CanBeOccupied = true;
+	houseType.TechLevel = -1;
+	FakeBuilding bunker;
+	bunker.Type = &bunkerType;
+	bunker.Owner = &neutral;
+	FakeBuilding house;
+	house.Type = &houseType;
+	house.Owner = &neutral;
+	FakeBuilding mine;
+	mine.Type = &bunkerType;
+	mine.Owner = &player;
+
+	WeaponTypeClass & cannon = *new WeaponTypeClass("B6FORTGUN"); // kept
+	WeaponTypeClass & rifle = *new WeaponTypeClass("B6FORTRIFLE"); // kept
+	cannon.Range = 512;
+	rifle.Range = 1280;
+	UnitTypeClass & fortType = *new UnitTypeClass("B6FORT"); // kept
+	fortType.OpenTopped = true;
+	fortType.Weapon[0].WeaponType = &cannon;
+	InfantryTypeClass & riderType = *new InfantryTypeClass("B6RIDER"); // kept
+	riderType.Weapon[0].WeaponType = &rifle;
+	FakeUnit fort;
+	fort.Type = &fortType;
+	fort.Owner = &player;
+	FakeInfantry rider;
+	rider.Type = &riderType;
+	rider.Owner = &player;
+	fort.Passengers.FirstPassenger = &rider;
+
+	Library::Clear();
+	int range = 0;
+	Check("unchosen: neutral bunkers as before", !Library::Beta4::Neutral_Locked(&bunker));
+	Check("unchosen: the shortest range", !Library::Beta4::Open_Guard_Range(&fort, &range) && fort.GetGuardRange(1) == 1024);
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		Check("a neutral garrison with a TechLevel", Library::Beta4::Neutral_Locked(&bunker) == npse);
+		Check("TechLevel=-1: as before", !Library::Beta4::Neutral_Locked(&house));
+		Check("not neutral: as before", !Library::Beta4::Neutral_Locked(&mine));
+		Check("the open-topped guard range", fort.GetGuardRange(1) == (npse ? 2560 : 1024));
+		Check("firing range unchanged", fort.GetWeaponRange(0) == 512);
+		fort.Passengers.FirstPassenger = nullptr;
+		Check("empty: its own", fort.GetGuardRange(1) == 1024);
+		fort.Passengers.FirstPassenger = &rider;
+		fort.HasParachute = true;
+		Check("under a parachute: no deploy", Library::Beta4::Falling_No_Deploy(&fort) == npse);
+		fort.HasParachute = false;
+		fort.IsFallingDown = true;
+		Check("falling: no deploy", Library::Beta4::Falling_No_Deploy(&fort) == npse);
+		fort.IsFallingDown = false;
+		Check("landed: as before", !Library::Beta4::Falling_No_Deploy(&fort));
+		fort.IsAttackedByLocomotor = true;
+		Check("held by a magnetron: not chronoshifted", Library::Beta4::Chrono_Lifted(&fort) == npse);
+		fort.IsAttackedByLocomotor = false;
+		Check("not held: as before", !Library::Beta4::Chrono_Lifted(&fort));
+	}
+	fort.Passengers.FirstPassenger = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2484,6 +2560,7 @@ int main()
 	TestBatch26();
 	TestBatch27();
 	TestBatch28();
+	TestBatch29();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

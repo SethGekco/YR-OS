@@ -521,6 +521,22 @@ int Prism_Modifier(BuildingClass const * tower);
 int Prism_Duration(BuildingClass const * tower);
 void Prism_Delays(BuildingClass const * tower, int * delay, int * veteran, int * elite);
 
+// Batch 29 (beta4npse.cpp; NPSE 2.0 only). Neutral_Locked: a garrisonable
+// building of a MultiplayPassive house (a map's civilians) with a
+// TechLevel other than -1 takes no one else's infantry; an engineer does
+// not repair it (BuildingClass::CanBeOccupiedBy; InfantryClass's mouse
+// action and its entry), so one with Capturable=yes is captured as an
+// enemy's. Open_Guard_Range: an open-topped transport (not with Phobos's
+// OpenTopped.IgnoreRangefinding=) scans for targets with the longest of
+// its own and its passengers' weapons (gamemd's GetWeaponRange answers
+// the shortest; firing ranges are unchanged). Falling_No_Deploy: a
+// vehicle under its parachute or falling takes no deploy or unload
+// order. Chrono_Lifted: a vehicle a magnetron holds is not chronoshifted.
+bool Neutral_Locked(BuildingClass const * building);
+bool Open_Guard_Range(TechnoClass const * transport, int * range);
+bool Falling_No_Deploy(UnitClass const * unit);
+bool Chrono_Lifted(FootClass const * foot);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

@@ -7,6 +7,7 @@
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -126,7 +127,9 @@ int TechnoClass::GetGuardRange(int mode) const
 		return 0;
 	}
 	int range = GetTechnoType()->GuardRange;
-	if (range == 0) {
+	if (range == 0 && Library::Points && Library::Beta4::Open_Guard_Range(this, &range)) {
+		// LIBRARY Beta6 (NPSE 2.0): an open-topped transport's longest.
+	} else if (range == 0) {
 		// The longer weapon range, asked again for the answer.
 		int const secondary = GetWeaponRange(1); // slot 90
 		if (GetWeaponRange(0) > secondary) {

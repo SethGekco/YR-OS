@@ -6,6 +6,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/library.h"
@@ -43,6 +44,10 @@ bool TechnoClass::CanDeploySlashUnload() const
 			// LIBRARY Delta4 Ammo.DeployUnlockMinimumAmount=,
 			// .DeployUnlockMaximumAmount= (Phobos 0.4).
 			if (Library::Delta4::Deploy_Locked(unit)) {
+				return false;
+			}
+			// LIBRARY Beta6 (NPSE 2.0): not while falling.
+			if (Library::Beta4::Falling_No_Deploy(unit)) {
 				return false;
 			}
 		}

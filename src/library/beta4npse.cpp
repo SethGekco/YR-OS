@@ -5,7 +5,9 @@
 // IsCrewed= with CrewEscape=; [General] OccupyBuildingRange=, weapon
 // OccupyWeaponRange=, [CombatDamage] DestroyableBridges=; projectile
 // AirShrapnelWeapon=, ShrapnelWeapons=; ActiveAttack=, CanBeDetected=;
-// building PrismType= with its prism keys); beta4.h.
+// building PrismType= with its prism keys; the neutral garrison rules,
+// an open-topped transport's guard range, falling deployers, lifted
+// vehicles left by the Chronosphere); beta4.h.
 // [General] AIBuildWalls= is read in beta4ai.cpp.
 
 #include "library/beta4.h"
@@ -16,6 +18,9 @@
 #include "bullettype/bullettypeclass.h"
 #include "foot/footclass.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "library/delta3.h"
+#include "library/delta4.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "locomotion/locomotionclass.h"
@@ -23,6 +28,7 @@
 #include "runtime/fpu.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
+#include "unit/unitclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -388,6 +394,57 @@ bool Parasite_Survives(TechnoClass const * parasite)
 	}
 	TechnoTypeClass const * const type = parasite->GetTechnoType();
 	return type != nullptr && type->SuppressionThreshold < 0;
+}
+
+bool Neutral_Locked(BuildingClass const * building)
+{
+	return NPSE2() && building != nullptr && building->Owner != nullptr && building->Owner->Type->MultiplayPassive
+		&& building->Type->CanBeOccupied && building->Type->TechLevel != -1;
+}
+
+bool Open_Guard_Range(TechnoClass const * transport, int * range)
+{
+	if (!NPSE2() || transport == nullptr || !transport->GetTechnoType()->OpenTopped
+		|| Delta3::Ignore_Rangefinding(transport)) {
+		return false;
+	}
+	TechnoClass * const self = const_cast<TechnoClass *>(transport);
+	int longest = 0;
+	for (int i = 0; i < 2; ++i) {
+		WeaponStruct const * const slot = self->GetWeapon(i);
+		if (slot != nullptr && slot->WeaponType != nullptr) {
+			int const reach = Delta4::Attached_Range(transport, slot->WeaponType, slot->WeaponType->Range);
+			if (reach > longest) {
+				longest = reach;
+			}
+		}
+	}
+	for (FootClass * passenger = transport->Passengers.GetFirstPassenger(); passenger != nullptr;
+			passenger = static_cast<FootClass *>(passenger->NextObject)) {
+		WeaponStruct const * const weapon = Delta3::Open_Weapon(passenger);
+		if (weapon != nullptr && weapon->WeaponType != nullptr) {
+			int const reach = Delta4::Attached_Range(passenger, weapon->WeaponType, weapon->WeaponType->Range);
+			if (reach > longest) {
+				longest = reach;
+			}
+		}
+		if (passenger->NextObject != nullptr
+			&& (passenger->NextObject->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+			break;
+		}
+	}
+	*range = longest;
+	return true;
+}
+
+bool Falling_No_Deploy(UnitClass const * unit)
+{
+	return NPSE2() && unit != nullptr && (unit->HasParachute || unit->IsFallingDown);
+}
+
+bool Chrono_Lifted(FootClass const * foot)
+{
+	return NPSE2() && foot != nullptr && foot->IsAttackedByLocomotor;
 }
 
 } // namespace Beta4
