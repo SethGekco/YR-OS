@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -321,7 +322,10 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		// The draw scaled by 1 / 0x7FFFFFFE (the double at 0x7E3570),
 		// chopped, against [General] CrewEscape (fcompl with C0: below).
 		int const drawn = ScenarioClass::Instance->Random.RandomRanged(0, 0x7FFFFFFE); // +0x218; 0x65C7E0
-		if (FPU::Chop_Multiply(static_cast<double>(drawn), 0x1.0000000400000p-31) < RulesClass::Instance->CrewEscape) { // +0x5C0
+		// LIBRARY Beta6 IsCrewed=, CrewEscape= (NPSE 2.0): the type's own.
+		if (FPU::Chop_Multiply(static_cast<double>(drawn), 0x1.0000000400000p-31)
+			< (Library::Points ? Library::Beta4::Crew_Escape(Type, RulesClass::Instance->CrewEscape)
+							   : RulesClass::Instance->CrewEscape)) { // +0x5C0
 			// (The original reads HijackerInfantryType again here; it is
 			// still -1.)
 			InfantryTypeClass * const crew = GetCrew(); // slot 195

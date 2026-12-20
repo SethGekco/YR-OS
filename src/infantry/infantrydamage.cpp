@@ -15,6 +15,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha1.h"
 #include "library/alpha5.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -274,6 +275,12 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			death = warhead != nullptr ? warhead->InfDeath : 0; // +0x120
 		} else {
 			death = warhead->InfDeath;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta6 FlyingDeath= (NPSE 2.0): always flung.
+			if (Library::Beta4::Flying_Death(Type)) {
+				death = 3;
+			}
 		}
 		if (SequenceAnim == Sequence::Paradrop) { // +0x6C4
 			if (death == 8) {

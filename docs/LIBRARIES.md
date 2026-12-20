@@ -718,10 +718,10 @@ Sources `src/library/beta6*.cpp`.
 | [General] `OccupyBuildingRange=`; weapon `OccupyWeaponRange=` (up to 255) | tags | planned |
 | Weapon `FireWhileMoving=` (yes) for every weapon | tag | built 12-20 (beta4npse.cpp; AircraftClass::GetFireError): an aircraft's FireWhileMoving=no weapon fires only while the aircraft is not moving (vehicles keep gamemd's test; infantry stop to fire anyway). Not checked in a game |
 | `CanBeDetected=` (no: never on the radar map, no psychic sensor line) | tag | planned |
-| Warhead `TreeTargeting=` | tag | planned |
-| Infantry `FlyingDeath=` | tag | planned |
+| Warhead `TreeTargeting=` | tag | built 12-20 (beta4npse.cpp; TechnoClass's terrain-target test): a Wood=yes warhead's TreeTargeting=yes gives the attack cursor on trees, left out or no falling back to [CombatDamage] TreeTargeting; a Wood=no warhead never (a TerrainFire=yes weapon still may). Not checked in a game |
+| Infantry `FlyingDeath=` | tag | built 12-20 (beta4npse.cpp; InfantryClass::ReceiveDamage): FlyingDeath=yes dies the InfDeath=3 (flung) way whatever kills it, so no other death animation plays. Not checked in a game |
 | `AimLaser=` with TargetLaser=yes: the line shown into the shroud | tag | planned |
-| Vehicle and aircraft `IsCrewed=`, `CrewEscape=`; aircraft crew by chance and random health as vehicles | tags | planned |
+| Vehicle and aircraft `IsCrewed=`, `CrewEscape=`; aircraft crew by chance and random health as vehicles | tags | built 12-20 (beta4npse.cpp; UnitClass::ReceiveDamage, Beta 2's aircraft crew): an IsCrewed=yes type's own CrewEscape= (a percent) in place of [General] CrewEscape, Crewed=yes still needed; aircraft crew by chance with random health was already Beta 2's. Not checked in a game |
 | `ImmuneToEMP=` (NPExt's EMPHardened); EMP_PROOF veteran and elite abilities; weapon and [General] `EMPulsePower=`, [General] `EMPulsePowerTime=` (1000): EMP on a power plant blacks out the grid | tags | built 12-20 (beta4emp.cpp): ImmuneToEMP= in EMPHardened='s place; EMP_PROOF in VeteranAbilities= (veteran and elite) or EliteAbilities= (elite); warhead EMPulsePower= (the manual's "local warhead": read on the warhead, modelled) else [General]'s: a Power= above 0 building reached starts its owner's PowerBlackoutTimer for EMPulsePowerTime= frames. Not checked in a game |
 | Building `AIPlanningCount=` (0; NPExt's AIBasePlanningCount, not limited by BuildLimit) | tag | built 12-20 (beta4.cpp, with NPExt's AIBasePlanningCount=; no BuildLimit cap). Not checked in a game |
 | Building `PrismType=` with `PrismSupportModifier=`, `PrismSupportMax=`, `PrismSupportDelay=`, `PrismSupportDuration=`, `PrismGroup=`, `PrismSupportDelayVeteran=`, `PrismSupportDelayElite=` | tags | planned |

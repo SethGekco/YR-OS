@@ -178,6 +178,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	Read_Deploy_Techno(type, ini);
 	Read_Ai_Techno(type, ini);
 	Read_Burst_Techno(type, ini);
+	Read_Npse_Techno(type, ini);
 	char const * const section = type->ID;
 	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
 		"AIBasePlanningCount", "AIPlanningCount"};
@@ -211,6 +212,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 	}
 	Read_Emp_Warhead(warhead, ini);
 	Read_Blast_Warhead(warhead, ini);
+	Read_Npse_Warhead(warhead, ini);
 	char const * const section = warhead->ID;
 	static char const * const keys[] = {"SuppressesInfantryDeathWeapon", "SuppressesVehiclesDeathWeapon",
 		"DoesntAffectEnemies", "IsLocalShake", "WeaponShakeXlo", "WeaponShakeXhi", "WeaponShakeYlo", "WeaponShakeYhi",
@@ -639,6 +641,7 @@ void Reset()
 	Reset_Burst();
 	Reset_Mind();
 	Reset_Fire();
+	Reset_Npse();
 }
 
 } // namespace Beta4

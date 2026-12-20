@@ -452,6 +452,19 @@ bool Must_Stop(FootClass * foot, WeaponTypeClass const * weapon);
 bool Parasite_Survives(TechnoClass const * parasite);
 bool No_Walls();
 
+// Batch 22 (beta4npse.cpp; NPSE 2.0 only). Warhead TreeTargeting= (no):
+// the attack cursor on a tree for a Wood=yes warhead, no falling back to
+// [CombatDamage] TreeTargeting; a Wood=no warhead never (a TerrainFire=
+// weapon still may). Infantry FlyingDeath=yes dies the InfDeath=3 way
+// whatever hits it. Vehicle and aircraft IsCrewed=yes: its own CrewEscape=
+// (a percent) for its crew's chance in place of [General] CrewEscape.
+void Read_Npse_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Read_Npse_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+bool Tree_Targeting(WeaponTypeClass const * weapon, bool global);
+bool Flying_Death(TechnoTypeClass const * type);
+double Crew_Escape(TechnoTypeClass const * type, double global);
+void Reset_Npse();
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

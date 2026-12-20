@@ -6,6 +6,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
+#include "library/beta4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -94,7 +95,9 @@ InfantryClass * Aircraft_Crew(AircraftClass * aircraft, bool preventPassengerEsc
 		return nullptr;
 	}
 	int const drawn = ScenarioClass::Instance->Random.RandomRanged(0, 0x7FFFFFFE);
-	if (FPU::Chop_Multiply(static_cast<double>(drawn), 0x1.0000000400000p-31) >= RulesClass::Instance->CrewEscape) {
+	// Beta 6 (NPSE 2.0): an IsCrewed=yes type's own CrewEscape=.
+	if (FPU::Chop_Multiply(static_cast<double>(drawn), 0x1.0000000400000p-31)
+		>= Beta4::Crew_Escape(type, RulesClass::Instance->CrewEscape)) {
 		return nullptr;
 	}
 	InfantryTypeClass * const crew = aircraft->GetCrew();

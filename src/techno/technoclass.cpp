@@ -1464,7 +1464,10 @@ bool TechnoClass::CanDisguiseAs(AbstractClass * target) const
 	}
 	// The target's kind is asked without a null check.
 	if (target->WhatAmI() == AbstractType::Terrain) { // slot 11
-		return RulesClass::Instance->TreeTargeting || weapon->TerrainFire; // 0x8871E0 +0x17E9; +0x138
+		// LIBRARY Beta6 warhead TreeTargeting= (NPSE 2.0).
+		return (Library::Points ? Library::Beta4::Tree_Targeting(weapon, RulesClass::Instance->TreeTargeting)
+								: RulesClass::Instance->TreeTargeting)
+			|| weapon->TerrainFire; // 0x8871E0 +0x17E9; +0x138
 	}
 	if (!weapon->TerrainFire) {
 		return false;

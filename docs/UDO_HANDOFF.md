@@ -3070,3 +3070,22 @@ AIBuildWalls=yes keeps gamemd's base walls (per-building walls not built).
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 22 (TreeTargeting=, FlyingDeath=, IsCrewed=, CrewEscape=)
+
+**Files:** `src/library/beta4npse.cpp` (readers, Reset_Npse), `beta4.cpp`
+(the readers and the reset chained), `beta4.h`, `beta2crew.cpp` (the
+aircraft crew's chance). Hooks: `techno/technoclass.cpp` (the
+terrain-target test), `infantry/infantrydamage.cpp` (InfDeath),
+`unit/unitdamage.cpp` (the crew's chance). Test: `beta4_test`
+(TestBatch22).
+
+**What it changes:** Beta 6 only, as the LIBRARIES rows say.
+
+**Judgement calls:** TreeTargeting= left out falls back to the rules';
+a TerrainFire= weapon still targets trees.
+
+**Checked:** 12 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

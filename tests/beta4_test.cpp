@@ -12,7 +12,8 @@
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
-// batch 19 (TestBatch19), batch 20 (TestBatch20) and batch 21 (TestBatch21).
+// batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21) and
+// batch 22 (TestBatch22).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -1797,6 +1798,64 @@ void TestBatch21()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 22: NPSE 2.0's TreeTargeting=, FlyingDeath=, IsCrewed=, CrewEscape=.
+void TestBatch22()
+{
+	WarheadTypeClass & axe = *new WarheadTypeClass("B6AXE"); // kept
+	axe.Wood = true;
+	WarheadTypeClass & saw = *new WarheadTypeClass("B6SAW"); // kept
+	saw.Wood = true;
+	WarheadTypeClass & bullet = *new WarheadTypeClass("B6BULLET"); // kept
+	WeaponTypeClass & axeWeapon = *new WeaponTypeClass("B6AXEW"); // kept
+	axeWeapon.Warhead = &axe;
+	WeaponTypeClass & sawWeapon = *new WeaponTypeClass("B6SAWW"); // kept
+	sawWeapon.Warhead = &saw;
+	WeaponTypeClass & gun = *new WeaponTypeClass("B6GUNW"); // kept
+	gun.Warhead = &bullet;
+	InfantryTypeClass & flung = *new InfantryTypeClass("B6FLUNG"); // kept
+	UnitTypeClass & tank = *new UnitTypeClass("B6CREWED"); // kept
+	UnitTypeClass & plain = *new UnitTypeClass("B6UNCREWED"); // kept
+	CCINIClass rules;
+	rules.WriteString("B6AXE", "TreeTargeting", "yes");
+	rules.WriteString("B6BULLET", "TreeTargeting", "yes");
+	rules.WriteString("B6FLUNG", "FlyingDeath", "yes");
+	rules.WriteString("B6CREWED", "IsCrewed", "yes");
+	rules.WriteString("B6CREWED", "CrewEscape", "75%");
+	rules.WriteString("B6UNCREWED", "CrewEscape", "10%");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto read = [&]() {
+		for (WarheadTypeClass * warhead : {&axe, &saw, &bullet}) {
+			Library::Beta4::Read_Warhead_Type(warhead, &rules);
+		}
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&flung, &tank, &plain}) {
+			Library::Beta4::Read_Techno_Type(type, &rules);
+		}
+	};
+
+	Library::Clear();
+	read();
+	Check("unchosen: gamemd's", !Library::Beta4::Tree_Targeting(&gun, false) && Library::Beta4::Tree_Targeting(&gun, true)
+		&& !Library::Beta4::Flying_Death(&flung) && Library::Beta4::Crew_Escape(&tank, 0.25) == 0.25);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		read();
+		Check("TreeTargeting=yes on a Wood warhead", Library::Beta4::Tree_Targeting(&axeWeapon, false) == npse);
+		Check("TreeTargeting left out: the rules'", !Library::Beta4::Tree_Targeting(&sawWeapon, false)
+			&& Library::Beta4::Tree_Targeting(&sawWeapon, true));
+		Check("Wood=no: never", Library::Beta4::Tree_Targeting(&gun, true) == !npse);
+		Check("FlyingDeath=yes", Library::Beta4::Flying_Death(&flung) == npse);
+		Check("IsCrewed=yes: its own CrewEscape", Library::Beta4::Crew_Escape(&tank, 0.25) == (npse ? 0.75 : 0.25));
+		Check("no IsCrewed: the rules'", Library::Beta4::Crew_Escape(&plain, 0.25) == 0.25);
+	}
+	Library::Clear();
+	read();
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2022,6 +2081,7 @@ int main()
 	TestBatch19();
 	TestBatch20();
 	TestBatch21();
+	TestBatch22();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;
