@@ -26,7 +26,7 @@ KINDS = [
      r'\b(multiplayer|network|sync|lockstep|online|CnCNet|reconnect|spawner|LAN)\b'),
     ('save', 'Across a saved game', r'\b(save|saved|savegame|savegames)\b'),
     ('sound', 'In the speakers (sounds, voices, EVA, music)',
-     r'\b(sound|sounds|voice|voices|EVA|music|taunt|taunts|speech|audio)\b'),
+     r'\b(sound|sounds|voice|voices|EVA|music|taunts?(?! warhead)|speech|audio)\b'),
     ('screen', 'On the screen (drawing, animations, interface)',
      r'\b(draw|drawn|drawing|pips?|health ?bars?|palettes?|tint|tints|shadows?|lasers?|railgun|particles?|'
      r'cameos?|tooltips?|cursors?|sidebar|font|digits?|flash|lighting|colou?rs?|voxel|SHP|translucen\w*|'
