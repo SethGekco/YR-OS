@@ -9,6 +9,8 @@
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "platform/wprintf.h"
 #include "runtime/fixes.h"
 #include "runtime/systemtimer.h"
@@ -82,7 +84,10 @@ bool Over_Route_Server()
 // gamemd 0x55F1E0 DrawMPDebugInfo() (?)
 void Unsorted::DrawMPDebugInfo()
 {
-	if (Game::Network::LastEventAge != 0xFFFFFFFFu) { // 0x8373A0
+	// LIBRARY Delta6 (Phobos 0.5's fix): the event age (the timer at the
+	// top) only while the stats are shown.
+	bool const timer = !(Library::Points && Library::Delta6::In_Series() && !Unsorted::DrawMPDebugStats);
+	if (timer && Game::Network::LastEventAge != 0xFFFFFFFFu) { // 0x8373A0
 		// x87: the unsigned milliseconds widened to 64 bits, times 0.001
 		// (0x7E3818); only printed.
 		double const seconds = static_cast<double>(Game::Network::LastEventAge) * 0.001;

@@ -1626,3 +1626,22 @@ was checked in a game. The cursor thread now takes the mouse lock 16 times
 as often; whether that costs frame rate wasn't measured.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: the MPDebug timer hidden with the stats (2026-12-19)
+
+**Files:**
+- `src/ipx/mpdebug.cpp` (`DrawMPDebugInfo`).
+- `tests/w15a_mpdebug_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):** with `-MPDEBUG`, the
+seconds-since-the-last-event figure at the top of the screen (the
+"timer") is drawn only while the debug stats are switched on. gamemd
+draws it even when they are off.
+
+**Checked:** `w15a_mpdebug_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

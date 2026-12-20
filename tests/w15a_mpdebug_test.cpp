@@ -22,6 +22,7 @@
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/library.h"
 #include "runtime/systemtimer.h"
 #include "runtime/timer.h"
 #include "session/nodenametype.h"
@@ -367,6 +368,20 @@ void TestPanel(Mouse & mouse)
 	Unsorted::DrawMPDebugInfo();
 	Check("switched off: only the event age", page.Text(100, 0) == u"0.02" && page.Fills.empty()
 		&& page.Column(0, 302) == 0 && mouse.Hides == hides);
+	// LIBRARY Delta6 (Phobos 0.5's fix): switched off, not the event age
+	// either; switched on, it is drawn.
+	Library::Select(Library::Id::Delta6);
+	page.Clear();
+	Unsorted::DrawMPDebugInfo();
+	Check("delta6, switched off: nothing", page.Empty() && mouse.Hides == hides);
+	SessionClass::Instance.GameMode = 0;
+	Unsorted::DrawMPDebugStats = true;
+	page.Clear();
+	Unsorted::DrawMPDebugInfo();
+	Check("delta6, switched on, mode 0: the event age", page.Text(100, 0) == u"0.02");
+	Library::Clear();
+	SessionClass::Instance.GameMode = 3;
+	Unsorted::DrawMPDebugStats = false;
 
 	// Grey the last scheme: GetColorScheme answers one past the end; the
 	// executable reads past the vector there, so only FIX
