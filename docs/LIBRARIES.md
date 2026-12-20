@@ -2393,7 +2393,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Aggressive attack move mission (0.5) | tags | planned |
 | Amphibious access vehicle (0.5) | tags | planned |
 | Allow miners do area guard (0.5) | tags | planned |
-| Make harvesters do addtional scan after unload (0.5) | tags | planned |
+| Make harvesters do addtional scan after unload (0.5) | tags | built 12-20 (delta6harvest.cpp Note_Unloaded, Return_Target; UnitClass::UpdatePosition's NotifyUnloaded, its leaving the dock and the harvest mission's return to the archive cell: from Delta 6, `[General]` and a VehicleType's `HarvesterScanAfterUnload=` (no): a harvester that has unloaded scans for ore once (Harvester.LongScan=, [General] TiberiumLongScan=) and goes to ore nearer than the cell it left, counted in the scan's rings (modelled); tests/delta6harvest_test.cpp). Not checked in a game |
 | Passenger-based insignias (0.5) | tags | planned |
 | Use InsigniaType to set the properties of insignia in a batch (0.5) | tags | planned |
 | Tiberium eater logic (0.5) | tags | planned |

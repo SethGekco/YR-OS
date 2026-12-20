@@ -337,6 +337,16 @@ void Set_Flare(TechnoClass const * designator);
 bool Flare_Line(ColorStruct * color);
 ColorStruct Flare_Dot();
 ColorStruct Flare_Shade(ColorStruct const & color, int shade);
+// The harvester's scan after it unloads (delta6harvest.cpp): [General]
+// and a VehicleType's HarvesterScanAfterUnload= (no).
+// - Note_Unloaded (UnitClass::UpdatePosition's NotifyUnloaded): marks the
+//   harvester for one scan.
+// - Return_Target (the harvest mission and the dock's leaving, in place
+//   of the archive target): a nearer ore cell, or `archive`.
+void Read_Harvest_Rules(CCINIClass * ini);
+void Read_Harvest_Techno(TechnoTypeClass * type, INIClass * ini);
+void Note_Unloaded(UnitClass * unit);
+AbstractClass * Return_Target(UnitClass * unit, AbstractClass * archive);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -350,6 +360,7 @@ void Reset_Combat();
 void Reset_Anims();
 void Reset_Overload();
 void Reset_Looks();
+void Reset_Harvest();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

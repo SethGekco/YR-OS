@@ -3,6 +3,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma12.h"
 #include "library/library.h"
 #include "runtime/comerror.h"
@@ -118,7 +119,8 @@ int UnitClass::Mission_Harvest()
 		}
 		bool noArchive = true;
 		if (ArchiveTarget != nullptr) { // +0x218
-			SetDestination(ArchiveTarget, true); // slot 288
+			// LIBRARY Delta6 HarvesterScanAfterUnload= (Phobos 0.5): nearer ore.
+			SetDestination(Library::Points ? Library::Delta6::Return_Target(this, ArchiveTarget) : ArchiveTarget, true); // slot 288
 			SetArchiveTarget(nullptr);           // 0x70C610
 			noArchive = false;
 		}

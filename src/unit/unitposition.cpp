@@ -6,6 +6,7 @@
 
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -387,6 +388,10 @@ void UnitClass::UpdatePosition(int how)
 				}
 				if (!settled) {
 					RadioCommand const answer = SendToFirstLink(RadioCommand::NotifyUnloaded);
+					if constexpr (Library::Points) {
+						// LIBRARY Delta6 HarvesterScanAfterUnload= (Phobos 0.5).
+						Library::Delta6::Note_Unloaded(this);
+					}
 					if (answer == RadioCommand::AnswerLeave) {
 						AbstractClass * const destination = Destination;
 						if (destination != nullptr && destination != GetCell()) {
@@ -425,7 +430,8 @@ void UnitClass::UpdatePosition(int how)
 					} else if (answer != RadioCommand::AnswerNegative && (Type->Harvester || Type->Weeder)) {
 						if (ArchiveTarget != nullptr) {
 							QueueMission(Mission::Harvest, false);
-							SetDestination(ArchiveTarget, true);
+							// LIBRARY Delta6 HarvesterScanAfterUnload= (Phobos 0.5): nearer ore.
+							SetDestination(Library::Points ? Library::Delta6::Return_Target(this, ArchiveTarget) : ArchiveTarget, true);
 							SetArchiveTarget(nullptr);
 						} else if (Destination == nullptr) {
 							Scatter(ZeroCoords(), true, false);

@@ -46,6 +46,7 @@ void Reset()
 	Reset_Anims();
 	Reset_Overload();
 	Reset_Looks();
+	Reset_Harvest();
 }
 
 } // namespace Delta6

@@ -45,6 +45,8 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): the Mastermind's `Overload.*` per type,
   `RadarInvisibleToHouse=`, and a designator's `LaserTargetColor=` and
   `AirstrikeLineColor=`. Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `HarvesterScanAfterUnload=`. Tested by unit
+  tests only, not in a game.
 
 ## 2026.12.20
 

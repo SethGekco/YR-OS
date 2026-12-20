@@ -3761,3 +3761,26 @@ in a game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) harvester scan after unload
+
+**Files:** src/library/delta6harvest.cpp (new), delta6.h, delta6.cpp,
+library.cpp; src/unit/unitposition.cpp (NotifyUnloaded and the dock's
+leaving), src/unit/unitharvest.cpp (the harvest mission's return to the
+archive target); tests/delta6harvest_test.cpp (new).
+
+**What:** `[General]` and a VehicleType's `HarvesterScanAfterUnload=`
+(no), read only when Delta 6 is chosen. Note_Unloaded marks a harvester
+when it sends NotifyUnloaded; the next time the archive target would
+become its destination, Return_Target scans once (ScanForTiberium, the
+long scan) and answers the ore cell when it is fewer rings away than the
+archive cell.
+
+**Judgement calls:** "nearer" counts the scan's rings (the larger of the
+two distances across); one scan per unload.
+
+**Checked:** delta6harvest_test and the harvest, scan and mission tests
+pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.
