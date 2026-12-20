@@ -29,6 +29,7 @@
 #include "library/delta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
+#include "session/sessionclass.h"
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -578,6 +579,51 @@ void TestHeal()
 	Library::Delta3::Self_Heal(&tank);
 	CheckIs("delta3: the key not read", tank.Health, 110);
 	houses.Own.Type->MultiplayPassive = false;
+
+	// Delta 6 GainSelfHealFromAllies=yes (Phobos 0.5): an ally's healing
+	// buildings count too (not an enemy's); GainSelfHealFromPlayerControl=
+	// yes: in a campaign the player's other houses' as well.
+	houses.Own.UnitsSelfHeal = 0;
+	houses.Friendly.UnitsSelfHeal = 1;
+	houses.Enemy.UnitsSelfHeal = 1;
+	int const housesBefore = HouseClass::Array.Count;
+	HouseClass::Array.AddItem(&houses.Own);
+	HouseClass::Array.AddItem(&houses.Friendly);
+	HouseClass::Array.AddItem(&houses.Enemy);
+	ini.WriteString("General", "GainSelfHealFromAllies", "yes");
+	Read({Library::Id::Delta5}, ini, types);
+	Unsorted::CurrentFrame = 500;
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("delta5: none of its own: nothing", tank.Health, 100);
+	Read({Library::Id::Delta6}, ini, types);
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("delta6 FromAllies=yes: the ally's one, not the enemy's: 5", tank.Health, 105);
+	Library::Delta3::Heal_Pip(&tank, &show, &flash, &pip, &x, &y);
+	Check("delta6 FromAllies=yes: the sign shown", show);
+	ini.WriteString("General", "GainSelfHealFromAllies", "no");
+	ini.WriteString("General", "GainSelfHealFromPlayerControl", "yes");
+	houses.Own.IsInPlayerControl = true;
+	houses.Enemy.IsInPlayerControl = true;
+	int const mode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	Read({Library::Id::Delta6}, ini, types);
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("delta6 FromPlayerControl=yes, a campaign: the player's other house's: 5", tank.Health, 105);
+	SessionClass::Instance.GameMode = 1;
+	hurt();
+	Library::Delta3::Self_Heal(&tank);
+	CheckIs("delta6 FromPlayerControl=yes, not a campaign: nothing", tank.Health, 100);
+	SessionClass::Instance.GameMode = mode;
+	houses.Own.IsInPlayerControl = false;
+	houses.Enemy.IsInPlayerControl = false;
+	ini.WriteString("General", "GainSelfHealFromPlayerControl", "no");
+	HouseClass::Array.Count = housesBefore; // the three taken off again
+	houses.Own.UnitsSelfHeal = 3;
+	houses.Friendly.UnitsSelfHeal = 0;
+	houses.Enemy.UnitsSelfHeal = 0;
 
 	// Delta 4 SelfHealGainType=noheal; Delta 3 does not know it.
 	ini.WriteString("D3GHDRONE", "SelfHealGainType", "NoHeal");

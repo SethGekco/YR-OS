@@ -81,6 +81,9 @@ the section of that version into the release's text on GitHub.
   `AffectsVeterancy=`. Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `BuildingRadioLink.SyncOwner=`. Tested by unit
   tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `GainSelfHealFromAllies=` and
+  `GainSelfHealFromPlayerControl=`. Tested by unit tests only, not in a
+  game.
 
 ## 2026.12.20
 

@@ -4114,3 +4114,26 @@ game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) GainSelfHealFromAllies / FromPlayerControl
+
+**Files:** src/library/delta3heal.cpp (Read_Heal_General, Heal_Count for
+Self_Heal and Heal_Pip, Reset_Heal); tests/delta3grinder_test.cpp.
+
+**What:** `[General] GainSelfHealFromAllies=` (no) and
+`GainSelfHealFromPlayerControl=` (no), read only when Delta 6 is chosen.
+The healing count an object's self-heal and its sign use becomes its
+house's InfantrySelfHeal/UnitsSelfHeal plus, for every other house in
+HouseClass::Array, that house's count when it is allied to the object's
+house (FromAllies) or, in a campaign (GameMode 0) with the object's
+house IsInPlayerControl, when that house is IsInPlayerControl
+(FromPlayerControl). The cap applies to the sum.
+
+**Judgement calls:** "PlayerControl=true houses" read as
+HouseClass::IsInPlayerControl; the sum is capped once.
+
+**Checked:** delta3grinder_test and the update, Beta 4 and Gamma 7 units
+tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 3
+plugin files.

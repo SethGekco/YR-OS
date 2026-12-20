@@ -9,7 +9,12 @@
 // buildings never); delta3.h. Delta 4 (Phobos 0.4): [General]
 // GainSelfHealAllowMultiplayPassive= (yes): no is no self-healing (and no
 // sign) for a MultiplayPassive=yes house's objects; SelfHealGainType=noheal
-// (none still read as well).
+// (none still read as well). Delta 6 (Phobos 0.5): [General]
+// GainSelfHealFromAllies= (no): yes, the buildings of houses allied to the
+// object's own heal it too; GainSelfHealFromPlayerControl= (no): yes, in a
+// campaign an object of a house the player controls is healed by the
+// buildings of every house the player controls (Heal_Count: their
+// buildings' counts summed, then held to the cap).
 
 #include "library/delta3.h"
 
@@ -22,6 +27,7 @@
 #include "particle/particlesystemclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
+#include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -41,6 +47,8 @@ std::unordered_map<TechnoTypeClass const *, int> gains; // SelfHealGainType=
 int infantryCap = 0; // InfantryGainSelfHealCap= (0: none)
 int unitsCap = 0;    // UnitsGainSelfHealCap=
 bool passiveHeals = true; // Delta 4 GainSelfHealAllowMultiplayPassive=
+bool healFromAllies = false;  // Delta 6 GainSelfHealFromAllies=
+bool healFromControl = false; // Delta 6 GainSelfHealFromPlayerControl=
 int const defaultFrames[3][2] = {{13, 20}, {13, 20}, {13, 20}};
 int const defaultOffsets[3][2] = {{25, -35}, {33, -32}, {15, 10}};
 // Where gamemd draws the sign (an infantry, a vehicle); a building has no
@@ -126,6 +134,8 @@ void Read_Heal_General(CCINIClass * ini)
 		infantryCap = 0;
 		unitsCap = 0;
 		passiveHeals = true;
+		healFromAllies = false;
+		healFromControl = false;
 		for (int i = 0; i < 3; ++i) {
 			for (int j = 0; j < 2; ++j) {
 				pipFrames[i][j] = defaultFrames[i][j];
@@ -138,6 +148,10 @@ void Read_Heal_General(CCINIClass * ini)
 	if (Delta_Series() >= 4) {
 		passiveHeals = ini->ReadBool("General", "GainSelfHealAllowMultiplayPassive", passiveHeals);
 	}
+	if (Delta_Series() >= 6) {
+		healFromAllies = ini->ReadBool("General", "GainSelfHealFromAllies", healFromAllies);
+		healFromControl = ini->ReadBool("General", "GainSelfHealFromPlayerControl", healFromControl);
+	}
 	static char const * const kinds[] = {"Infantry", "Units", "Buildings"};
 	for (int i = 0; i < 3; ++i) {
 		char key[0x40];
@@ -147,6 +161,32 @@ void Read_Heal_General(CCINIClass * ini)
 		Read_Pair(ini, "AudioVisual", key, pipOffsets[i]);
 	}
 }
+
+namespace {
+
+// The healing buildings counted for `techno` (its house's, and from Delta
+// 6 its allies' and the player's other houses' when so set).
+int Heal_Count(TechnoClass const * techno, bool units)
+{
+	HouseClass const * const owner = techno->Owner;
+	int count = units ? owner->UnitsSelfHeal : owner->InfantrySelfHeal;
+	if (Delta_Series() < 6 || (!healFromAllies && !healFromControl)) {
+		return count;
+	}
+	bool const control = healFromControl && SessionClass::Instance.GameMode == 0 && owner->IsInPlayerControl;
+	for (int i = 0; i < HouseClass::Array.Count; ++i) {
+		HouseClass const * const house = HouseClass::Array.Items[i];
+		if (house == nullptr || house == owner) {
+			continue;
+		}
+		if ((healFromAllies && house->IsAlliedWith(owner)) || (control && house->IsInPlayerControl)) {
+			count += units ? house->UnitsSelfHeal : house->InfantrySelfHeal;
+		}
+	}
+	return count;
+}
+
+} // namespace
 
 // TechnoClass::Update's house self-healing in the series: by the gain
 // type, the house's step held to the cap (a cap under 1 is none) and to
@@ -165,7 +205,7 @@ bool Self_Heal(TechnoClass * techno)
 	RulesClass const * const rules = RulesClass::Instance;
 	bool const units = gain == Gain_Units;
 	int const frames = units ? rules->SelfHealUnitFrames : rules->SelfHealInfantryFrames;
-	int count = units ? techno->Owner->UnitsSelfHeal : techno->Owner->InfantrySelfHeal;
+	int count = Heal_Count(techno, units);
 	int const cap = units ? unitsCap : infantryCap;
 	if (count <= 0 || frames <= 0 || Unsorted::CurrentFrame % frames != 0) {
 		return true;
@@ -199,10 +239,10 @@ void Heal_Pip(TechnoClass const * techno, bool * show, bool * flash, int * frame
 	bool const hurt = techno->Health < techno->GetTechnoType()->Strength;
 	*show = false;
 	*flash = false;
-	if (gain == Gain_Infantry && techno->Owner->HasInfantrySelfHeal()) {
+	if (gain == Gain_Infantry && Heal_Count(techno, false) > 0) {
 		*show = true;
 		*flash = Unsorted::CurrentFrame % rules->SelfHealInfantryFrames <= 5 && hurt;
-	} else if (gain == Gain_Units && techno->Owner->HasUnitsSelfHeal()) {
+	} else if (gain == Gain_Units && Heal_Count(techno, true) > 0) {
 		*show = true;
 		*flash = Unsorted::CurrentFrame % rules->SelfHealUnitFrames <= 5 && hurt;
 	}
@@ -219,6 +259,8 @@ void Reset_Heal()
 	infantryCap = 0;
 	unitsCap = 0;
 	passiveHeals = true;
+	healFromAllies = false;
+	healFromControl = false;
 	for (int i = 0; i < 3; ++i) {
 		for (int j = 0; j < 2; ++j) {
 			pipFrames[i][j] = defaultFrames[i][j];
