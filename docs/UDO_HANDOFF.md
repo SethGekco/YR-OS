@@ -3386,3 +3386,16 @@ group.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended, the rows left (not built)
+
+**Files:** `docs/LIBRARIES.md` only. No code.
+
+**What it changes:** the 20 Beta 4 rows still planned are marked "not
+built" with the reason each could not be built from NPatch Extended's
+notes and a reading of gamemd: fixes 1, 2, 6, 20, 22, 23, 28, 33, 35, 38,
+43, 47, 50, 54, 84, 85, 87, 90, 98, 99. Most need a failing case seen in a
+game; fix 33's notes contradict its row; fixes 2 and 22 belong to NPatch
+features no library builds. Beta 4, 5 and 6 have no planned rows left.
+
+**Port:** nothing to port.
