@@ -5027,3 +5027,35 @@ Native and win32. Not in a game.
 **Port:** the particle read and the spawn after IncreaseTiberium in Udo's
 Revenge's Delta 2 ore spawner.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) jumpjet climbing keys
+
+**Files:** src/library/delta6climb.cpp (new: Read_Climb_Rules,
+Read_Climb_Techno, Climb_Height_Ahead, Climb_Without_Cut_Out,
+Reset_Climb), src/library/delta6.h, src/library/delta6.cpp (reset),
+src/library/library.cpp (readers),
+src/locomotion/jumpjetlocomotionclass.cpp (Ground_Height_Ahead,
+Movement_AI); tests/w12m_jumpjetstates_test.cpp (TestDelta6Climb). All
+under Library::Points.
+
+**What:** [General] JumpjetClimbPredictHeight= (no): Ground_Height_Ahead
+answers gamemd's value for the next cell raised to the highest of the
+four cells beyond it (the same AdjacentCoord step, 2 to 5 times; a bridge
+head's deck counted on its own cell). [General] JumpjetClimbWithoutCutOut=
+(no): Movement_AI skips the stop below half and a quarter of the height
+away from the destination's cell. [General] JumpjetClimbIgnoreBuilding=
+(no) and [TechnoType] JumpjetClimbIgnoreBuilding= (the general one): a
+building's cell counts its floor (GetContentTopHeight without the
+building's Dimension2 Z). Climb_Height_Ahead answers false (gamemd's
+code) when neither the prediction nor the ignoring applies.
+
+**Checked:** w12m_jumpjetstates_test: Delta 5 gamemd's; Delta 6 sees a
+hill four and five cells on, not six, a bridge deck three on, the cell
+underneath at rest; a 100-high building gamemd's 111, ignored by the
+general key, the type's no over the general yes, the type's own yes;
+without the cut-out a low jumpjet climbs and moves on. Native and win32;
+w13m_jumpjet_test still passes. jumpjetlocomotionclass.cpp byte-matches
+VC6 as before. Not in a game.
+
+**Port:** the two Library::Points checks at the top of Ground_Height_Ahead
+and in Movement_AI's stop condition, and delta6climb.cpp.
+

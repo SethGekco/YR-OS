@@ -308,6 +308,14 @@ bool Is_Any_Barracks(BuildingTypeClass const * type)
 // gamemd 0x54D820 JumpjetLocomotionClass::Ground_Height_Ahead() const (?)
 int JumpjetLocomotionClass::Ground_Height_Ahead() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 JumpjetClimbPredictHeight=, JumpjetClimbIgnoreBuilding=
+		// (Phobos 0.5): 5 cells ahead, a building's height 0.
+		int ahead = 0;
+		if (Library::Delta6::Climb_Height_Ahead(this, &ahead)) {
+			return ahead;
+		}
+	}
 	CoordStruct at = LinkedTo->Location; // +0x0C, +0x9C
 	int here = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->GetContentTopHeight(); // 0x485080
 	if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) { // +0x140: a bridge head
@@ -592,7 +600,9 @@ void JumpjetLocomotionClass::Movement_AI()
 	// below a quarter (both halved toward zero).
 	CellStruct now;
 	object->GetMapCoords(&now); // slot 110
-	if (now.X != static_cast<short>(DestinationCoords.X / 256) || now.Y != static_cast<short>(DestinationCoords.Y / 256)) {
+	// LIBRARY Delta6 JumpjetClimbWithoutCutOut= (Phobos 0.5): it keeps moving.
+	if ((now.X != static_cast<short>(DestinationCoords.X / 256) || now.Y != static_cast<short>(DestinationCoords.Y / 256))
+		&& !(Library::Points && Library::Delta6::Climb_Without_Cut_Out())) {
 		if (level < desired / 2) {
 			CurrentSpeed = 0.0;
 		}

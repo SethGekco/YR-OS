@@ -42,11 +42,13 @@
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1176,6 +1178,116 @@ void TestGroundedFacing()
 
 } // namespace
 
+// Library Delta 6 (Phobos 0.5) jumpjet climbing: [General]
+// JumpjetClimbPredictHeight= (5 cells ahead), JumpjetClimbWithoutCutOut=
+// (no stop when low) and JumpjetClimbIgnoreBuilding= with the TechnoType's
+// own; Delta 5 keeps gamemd's.
+void TestDelta6Climb(World & world)
+{
+	auto select = [&](Library::Id id, CCINIClass & rules, TechnoTypeClass * type) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		if (type != nullptr) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+	};
+	{
+		// Moving east from (5, 5) at 30: the next cell lower (11), a hill
+		// four cells on (90), another six on (120, not seen; a level is a char).
+		Rig rig;
+		ClearTops(world);
+		SetTop(world, 5, 5, 30);
+		SetTop(world, 6, 5, 11);
+		SetTop(world, 9, 5, 90);
+		SetTop(world, 11, 5, 120);
+		rig.Loco.CurrentSpeed = 1.0;
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
+		CCINIClass rules;
+		rules.WriteString("General", "JumpjetClimbPredictHeight", "yes");
+		select(Library::Id::Delta5, rules, nullptr);
+		CheckIs("delta5 PredictHeight: gamemd's, the next cell", rig.Loco.Ground_Height_Ahead(), (11 + 30) / 2);
+		select(Library::Id::Delta6, rules, nullptr);
+		CheckIs("delta6 PredictHeight: the hill four cells on", rig.Loco.Ground_Height_Ahead(), 90);
+		SetTop(world, 10, 5, 110);
+		CheckIs("delta6 PredictHeight: five cells on", rig.Loco.Ground_Height_Ahead(), 110);
+		SetTop(world, 9, 5, 0);
+		SetTop(world, 10, 5, 0);
+		CheckIs("delta6 PredictHeight: not six", rig.Loco.Ground_Height_Ahead(), (11 + 30) / 2);
+		world.At(8, 5).Flags = 0x100;
+		CheckIs("delta6 PredictHeight: a bridge deck ahead", rig.Loco.Ground_Height_Ahead(), 416);
+		world.At(8, 5).Flags = 0;
+		rig.Loco.CurrentSpeed = 0.0;
+		SetTop(world, 9, 5, 90);
+		CheckIs("delta6 PredictHeight: at rest, the cell underneath", rig.Loco.Ground_Height_Ahead(), 30);
+		ClearTops(world);
+	}
+	{
+		// A building 100 high on the next cell (11): gamemd climbs to 111;
+		// ignoring buildings, the mean of the floors.
+		Rig rig;
+		ClearTops(world);
+		SetTop(world, 5, 5, 30);
+		SetTop(world, 6, 5, 11);
+		rig.Loco.CurrentSpeed = 1.0;
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
+		std::strcpy(rig.Type.ID, "W12MCLIMB");
+		BuildingTypeClass tall;
+		tall.Height = 100;
+		FakeBuilding block;
+		block.Type = &tall;
+		CellClass & cell = world.At(6, 5);
+		ObjectClass * const savedFirst = cell.FirstObject;
+		cell.FirstObject = &block;
+		block.NextObject = nullptr;
+		bool const savedActive = Game::IsActive;
+		Game::IsActive = true;
+		CCINIClass none;
+		select(Library::Id::Delta6, none, &rig.Type);
+		CheckIs("delta6 without keys: gamemd's, over the building", rig.Loco.Ground_Height_Ahead(), 111);
+		CCINIClass general;
+		general.WriteString("General", "JumpjetClimbIgnoreBuilding", "yes");
+		select(Library::Id::Delta6, general, &rig.Type);
+		CheckIs("delta6 IgnoreBuilding: the building's height 0", rig.Loco.Ground_Height_Ahead(), (11 + 30) / 2);
+		general.WriteString("W12MCLIMB", "JumpjetClimbIgnoreBuilding", "no");
+		select(Library::Id::Delta6, general, &rig.Type);
+		CheckIs("delta6 IgnoreBuilding: the type's no over the general yes", rig.Loco.Ground_Height_Ahead(), 111);
+		CCINIClass own;
+		own.WriteString("W12MCLIMB", "JumpjetClimbIgnoreBuilding", "yes");
+		select(Library::Id::Delta6, own, &rig.Type);
+		CheckIs("delta6 IgnoreBuilding: the type's own", rig.Loco.Ground_Height_Ahead(), (11 + 30) / 2);
+		select(Library::Id::Delta5, own, &rig.Type);
+		CheckIs("delta5 IgnoreBuilding: gamemd's", rig.Loco.Ground_Height_Ahead(), 111);
+		Game::IsActive = savedActive;
+		cell.FirstObject = savedFirst;
+		Retire(block);
+		ClearTops(world);
+	}
+	{
+		// Low against the height away from the destination: gamemd stops;
+		// without the cut-out it climbs and moves on.
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Descending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.MaxSpeed = 10.0;
+		rig.Loco.CurrentSpeed = 10.0;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		rig.Unit.Location = Middle(5, 5, 49);
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
+		CCINIClass rules;
+		rules.WriteString("General", "JumpjetClimbWithoutCutOut", "yes");
+		select(Library::Id::Delta6, rules, nullptr);
+		rig.Loco.Movement_AI();
+		Check("delta6 WithoutCutOut: climbs and moves on", rig.Loco.CurrentSpeed == 10.0
+			&& Same(rig.Unit.Location, CoordStruct{5 * 256 + 138, 5 * 256 + 128, 54}));
+		select(Library::Id::Delta5, rules, nullptr);
+		rig.Unit.Location = Middle(5, 5, 49);
+		rig.Loco.Movement_AI();
+		Check("delta5 WithoutCutOut: gamemd's stop", rig.Loco.CurrentSpeed == 0.0 && Same(rig.Unit.Location, Middle(5, 5, 54)));
+	}
+	Library::Clear();
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1196,6 +1308,7 @@ int main()
 	TestDescending(world);
 	TestProcess(world);
 	TestGroundedFacing();
+	TestDelta6Climb(world);
 	level = savedLevel;
 	bridge = savedBridge;
 	Unsorted::LevelHeight = savedLevelHeight;

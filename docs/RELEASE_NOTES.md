@@ -94,6 +94,12 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): `SpawnsTiberium.Particle=` on an ore-spawning
   terrain type puts that particle on each cell it gives ore. Tested by
   unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): jumpjet climbing. `[General]
+  JumpjetClimbPredictHeight=` makes jumpjets climb for cliffs and
+  buildings up to 5 cells ahead, `JumpjetClimbWithoutCutOut=` keeps them
+  moving while they climb, and `JumpjetClimbIgnoreBuilding=` (also per
+  unit type) lets them treat buildings as flat. Tested by unit tests only,
+  not in a game.
 - Phobos 0.5 (`Delta6`): six more keys on earlier features:
   `PowerPlantEnhancer.MaxCount=`, `FactoryPlant.MaxCount=`,
   `[CombatDamage] AllowBerzerkOnAllies=`, `ParadropDelay=` and

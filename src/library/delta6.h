@@ -26,6 +26,7 @@ class EBolt;
 class HouseClass;
 class INIClass;
 class InfantryTypeClass;
+class JumpjetLocomotionClass;
 class SuperClass;
 class SuperWeaponTypeClass;
 class TechnoClass;
@@ -636,6 +637,19 @@ void Read_Select_Rules(CCINIClass * ini);
 bool Type_Selects_Building(TechnoClass const * techno);
 bool Building_Waypoints(TechnoClass const * techno);
 void Reset_Select();
+
+// Jumpjet climbing (delta6climb.cpp): [General] JumpjetClimbPredictHeight=,
+// JumpjetClimbWithoutCutOut=, JumpjetClimbIgnoreBuilding= and the
+// TechnoType's JumpjetClimbIgnoreBuilding=. Climb_Height_Ahead
+// (JumpjetLocomotionClass::Ground_Height_Ahead): true with the height to
+// clear when a key changes it (5 cells ahead, a building's height 0),
+// false for gamemd's. Climb_Without_Cut_Out (Movement_AI): a jumpjet low
+// against its height keeps moving.
+void Read_Climb_Rules(CCINIClass * ini);
+void Read_Climb_Techno(TechnoTypeClass const * type, INIClass * ini);
+bool Climb_Height_Ahead(JumpjetLocomotionClass const * loco, int * height);
+bool Climb_Without_Cut_Out();
+void Reset_Climb();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

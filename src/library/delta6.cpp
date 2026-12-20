@@ -55,6 +55,7 @@ void Reset()
 	Reset_Alert();
 	Reset_Return();
 	Reset_Select();
+	Reset_Climb();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();
