@@ -3919,3 +3919,24 @@ on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) Bolt.FollowFLH
+
+**Files:** src/library/delta6combat.cpp, delta6.h;
+src/techno/technoweapon.cpp (FireEBolt, after Delta 4's Own_Bolt);
+src/ebolt/ebolt.cpp (DrawAll, the destructor);
+src/techno/technoclass.cpp (the destructor); tests/delta6combat_test.cpp.
+
+**What:** a weapon's `Bolt.FollowFLH=`, read only when Delta 6 is chosen
+and only acted on when the weapon gives it. No on a vehicle's bolt:
+Delta 4's Bolt_Gone, then EBolt::ClearOwner (gamemd's own slot freed).
+Yes on any other firer: the library keeps bolt → firer and weapon index;
+DrawAll asks Bolt_Source for a bolt without an owner and takes the
+firer's GetFLH as the start, a zero answer skipped as gamemd does. The
+firer must be alive; its destructor and the bolt's drop the record.
+
+**Checked:** delta6combat_test and the Delta 4, bolt, fire and veinhole
+tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 4
+and Delta 6 plugin files.

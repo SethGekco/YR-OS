@@ -284,6 +284,15 @@ void Read_Combat_Weapon(WeaponTypeClass * weapon, INIClass * ini);
 bool Firing_Scatters(TechnoClass const * aircraft);
 bool Berzerk_Refuses(TechnoClass const * techno, TechnoClass const * target);
 void Bolt_Duration(EBolt * bolt, WeaponTypeClass const * weapon);
+// Bolt.FollowFLH= (a weapon's; yes for a vehicle, no for the rest):
+// Follow_Bolt (TechnoClass::FireEBolt, after gamemd and Delta 4 took the
+// bolt) lets a vehicle's bolt go or keeps another firer's; Bolt_Source
+// (EBolt::DrawAll) answers that firer's position for a bolt with no owner;
+// Bolt_Gone (EBolt's destructor) and Drop_Followed (TechnoClass's) forget.
+void Follow_Bolt(TechnoClass * techno, EBolt * bolt, int weaponIndex, WeaponTypeClass const * weapon);
+bool Bolt_Source(EBolt const * bolt, Vector3D<int> * where);
+void Bolt_Gone(EBolt const * bolt);
+void Drop_Followed(TechnoClass const * techno);
 void Engineer_Repair(BuildingClass const * building, TechnoClass const * engineer);
 int Repaired_Health(TechnoClass const * techno, int strength);
 int Repaired_Sound(TechnoClass const * techno, int sound);

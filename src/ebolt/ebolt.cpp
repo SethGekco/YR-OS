@@ -16,6 +16,7 @@ EBolt::EBolt()
 #include "game/initialvalues.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "particle/particlesystemclass.h"
 #include "library/alpha5.h"
@@ -81,6 +82,8 @@ EBolt::~EBolt()
 		// LIBRARY Delta4 (Phobos 0.4): a vehicle's second bolt lets go of
 		// it alone.
 		Library::Delta4::Bolt_Gone(this);
+		// LIBRARY Delta6 Bolt.FollowFLH= (Phobos 0.5).
+		Library::Delta6::Bolt_Gone(this);
 	}
 	if (Owner != nullptr) {
 		Owner->ElectricBolt = nullptr;
@@ -384,6 +387,14 @@ void EBolt::DrawAll()
 			CoordStruct const & where = *bolt->Owner->GetFLH(&flh, bolt->WeaponSlot, CoordStruct{0, 0, 0}); // slot 44 (+0xB0); +0x24
 			// Compared with the CoordStruct at 0x8A0E50 (zero).
 			if (where.X != 0 || where.Y != 0 || where.Z != 0) {
+				bolt->Point1 = where;
+			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 Bolt.FollowFLH= (Phobos 0.5): a firer that is
+			// not a vehicle.
+			CoordStruct where;
+			if (bolt->Owner == nullptr && Library::Delta6::Bolt_Source(bolt, &where)) {
 				bolt->Point1 = where;
 			}
 		}

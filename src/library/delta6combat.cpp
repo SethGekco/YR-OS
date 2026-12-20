@@ -29,6 +29,12 @@
 //   weapon's burst at its first shot, and one without a target for longer
 //   than the larger of its last weapon's ROF= and 30 frames starts its
 //   next burst over (TechnoClass::Update).
+// - [Weapon] Bolt.FollowFLH= (yes for a vehicle, no for the rest): an
+//   electric bolt's start follows the firer's firing position every frame
+//   (TechnoClass::FireEBolt, EBolt::DrawAll). No lets a vehicle's bolt
+//   stay where it was fired; yes has any other firer's follow it, kept
+//   here (Follow_Bolt, Bolt_Source, Bolt_Gone, Drop_Followed). Only a
+//   weapon that gives the key is changed.
 // - A gattling TechnoType's RateDown.Delay= (0 frames): its value starts
 //   coming down only that long after it last went up (or since its rate
 //   down began); RateDown.Reset= (no): yes, it falls to nothing at once
@@ -47,6 +53,7 @@
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "audio/vocclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -63,6 +70,13 @@ bool aircraftScatter = true;               // [General] AircraftFiringForceScatt
 int berzerkHouses = Delta3::HousesAll;     // [General] BerzerkTargeting=
 std::unordered_map<TechnoTypeClass const *, bool> scatter;  // FiringForceScatter=
 std::unordered_map<WeaponTypeClass const *, int> boltFrames; // Bolt.Duration=
+std::unordered_map<WeaponTypeClass const *, bool> boltFollows; // Bolt.FollowFLH=
+struct Followed
+{
+	TechnoClass * Firer = nullptr;
+	int WeaponIndex = 0;
+};
+std::unordered_map<EBolt const *, Followed> followed; // bolts of non-vehicles
 
 struct RepairKeys
 {
@@ -233,11 +247,76 @@ void Read_Combat_Techno(TechnoTypeClass * type, INIClass * ini)
 
 void Read_Combat_Weapon(WeaponTypeClass * weapon, INIClass * ini)
 {
-	if (!In_Series() || weapon == nullptr || ini == nullptr || !ini->Exists(weapon->ID, "Bolt.Duration")) {
+	if (!In_Series() || weapon == nullptr || ini == nullptr) {
+		return;
+	}
+	if (ini->Exists(weapon->ID, "Bolt.FollowFLH")) {
+		auto const found = boltFollows.find(weapon);
+		bool const follows = found != boltFollows.end() ? found->second : true;
+		boltFollows[weapon] = ini->ReadBool(weapon->ID, "Bolt.FollowFLH", follows);
+	}
+	if (!ini->Exists(weapon->ID, "Bolt.Duration")) {
 		return;
 	}
 	auto const found = boltFrames.find(weapon);
 	boltFrames[weapon] = ini->ReadInteger(weapon->ID, "Bolt.Duration", found != boltFrames.end() ? found->second : 17);
+}
+
+void Follow_Bolt(TechnoClass * techno, EBolt * bolt, int weaponIndex, WeaponTypeClass const * weapon)
+{
+	if (boltFollows.empty() || !In_Series() || techno == nullptr || bolt == nullptr) {
+		return;
+	}
+	auto const found = boltFollows.find(weapon);
+	if (found == boltFollows.end()) {
+		return;
+	}
+	if (!found->second) {
+		// A second bolt Delta 4 gave the vehicle lets go of it alone, then
+		// gamemd's own frees the vehicle's slot.
+		Delta4::Bolt_Gone(bolt);
+		bolt->ClearOwner();
+		return;
+	}
+	if (techno->WhatAmI() != AbstractType::Unit && techno->IsAlive) {
+		followed[bolt] = Followed{techno, weaponIndex};
+	}
+}
+
+bool Bolt_Source(EBolt const * bolt, CoordStruct * where)
+{
+	if (followed.empty()) {
+		return false;
+	}
+	auto const found = followed.find(bolt);
+	if (found == followed.end() || !found->second.Firer->IsAlive) {
+		return false;
+	}
+	CoordStruct flh;
+	found->second.Firer->GetFLH(&flh, found->second.WeaponIndex, CoordStruct{0, 0, 0}); // slot 44
+	if (flh.X == 0 && flh.Y == 0 && flh.Z == 0) {
+		return false; // as gamemd: a zero position is not taken
+	}
+	*where = flh;
+	return true;
+}
+
+void Bolt_Gone(EBolt const * bolt)
+{
+	if (!followed.empty()) {
+		followed.erase(bolt);
+	}
+}
+
+void Drop_Followed(TechnoClass const * techno)
+{
+	for (auto at = followed.begin(); at != followed.end();) {
+		if (at->second.Firer == techno) {
+			at = followed.erase(at);
+		} else {
+			++at;
+		}
+	}
 }
 
 bool Firing_Scatters(TechnoClass const * aircraft)
@@ -448,6 +527,8 @@ void Reset_Combat()
 	bursts.clear();
 	rates.clear();
 	rating.clear();
+	boltFollows.clear();
+	followed.clear();
 }
 
 } // namespace Delta6

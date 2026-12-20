@@ -63,6 +63,8 @@ the section of that version into the release's text on GitHub.
   tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `NoTurret.TrackTarget=` (not for a jumpjet's
   OmniFire weapon). Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): a weapon's `Bolt.FollowFLH=`. Tested by unit
+  tests only, not in a game.
 
 ## 2026.12.20
 

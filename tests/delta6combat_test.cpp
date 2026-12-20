@@ -15,6 +15,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta4.h"
 #include "library/delta6.h"
 #include "library/library.h"
 #include "types/warheadtypeclass.h"
@@ -420,6 +421,72 @@ void TestRateDown()
 	Library::Clear();
 }
 
+// Bolt.FollowFLH= (Follow_Bolt, Bolt_Source, Bolt_Gone, Drop_Followed;
+// the calls in FireEBolt, EBolt::DrawAll and the two destructors are
+// checked by the code review).
+void TestFollowFLH()
+{
+	WeaponTypeClass & follows = *new WeaponTypeClass("D6CFOLLOW"); // kept
+	WeaponTypeClass & stays = *new WeaponTypeClass("D6CSTAY");     // kept
+	WeaponTypeClass & plain = *new WeaponTypeClass("D6CFPLAIN");   // kept
+	CCINIClass ini;
+	ini.WriteString("D6CFOLLOW", "Bolt.FollowFLH", "yes");
+	ini.WriteString("D6CSTAY", "Bolt.FollowFLH", "no");
+	auto const weapons = {&follows, &stays, &plain};
+	FakeInfantry soldier;
+	soldier.IsAlive = true;
+	soldier.Location = CoordStruct{1000, 2000, 30};
+	FakeUnit tesla;
+	tesla.IsAlive = true;
+	tesla.InLimbo = false;
+	CoordStruct where{0, 0, 0};
+
+	Read(Library::Id::Delta5, ini, {}, weapons);
+	{
+		EBolt bolt;
+		Library::Delta6::Follow_Bolt(&soldier, &bolt, 0, &follows);
+		Check("Delta5: a soldier's bolt stays", !Library::Delta6::Bolt_Source(&bolt, &where));
+	}
+
+	Read(Library::Id::Delta6, ini, {}, weapons);
+	{
+		EBolt bolt;
+		Library::Delta6::Follow_Bolt(&soldier, &bolt, 1, &follows);
+		Check("yes: a soldier's bolt follows", Library::Delta6::Bolt_Source(&bolt, &where)
+			&& where.X == 1000 && where.Y == 2000 && where.Z == 30);
+		soldier.Location = CoordStruct{1500, 2000, 30};
+		Check("... where it is now", Library::Delta6::Bolt_Source(&bolt, &where) && where.X == 1500);
+		soldier.IsAlive = false;
+		Check("... not once it is dead", !Library::Delta6::Bolt_Source(&bolt, &where));
+		soldier.IsAlive = true;
+		Library::Delta6::Drop_Followed(&soldier);
+		Check("the soldier gone: forgotten", !Library::Delta6::Bolt_Source(&bolt, &where));
+		Library::Delta6::Follow_Bolt(&soldier, &bolt, 1, &plain);
+		Check("not given: the soldier's stays (gamemd)", !Library::Delta6::Bolt_Source(&bolt, &where));
+		Library::Delta6::Follow_Bolt(&soldier, &bolt, 1, &follows);
+	}
+	{
+		EBolt later;
+		Check("a bolt gone: forgotten", !Library::Delta6::Bolt_Source(&later, &where));
+	}
+	EBolt * first = new EBolt;
+	tesla.ElectricBolt = first;
+	first->SetOwner(&tesla, 0);
+	EBolt * second = new EBolt;
+	Library::Delta4::Own_Bolt(&tesla, second, 1);
+	Library::Delta6::Follow_Bolt(&tesla, second, 1, &stays);
+	Check("no: Delta 4's second bolt let go", second->Owner == nullptr);
+	Check("... the vehicle's own kept", tesla.ElectricBolt == first && first->Owner == &tesla);
+	Library::Delta6::Follow_Bolt(&tesla, first, 0, &follows);
+	Check("yes: a vehicle's left to gamemd", first->Owner == &tesla
+		&& !Library::Delta6::Bolt_Source(first, &where));
+	Library::Delta6::Follow_Bolt(&tesla, first, 0, &stays);
+	Check("no: the vehicle's own let go", first->Owner == nullptr && tesla.ElectricBolt == nullptr);
+	delete second;
+	delete first;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -433,6 +500,7 @@ int main()
 	TestThreatDelay();
 	TestRecount();
 	TestRateDown();
+	TestFollowFLH();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

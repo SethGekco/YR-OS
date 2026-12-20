@@ -1062,6 +1062,8 @@ EBolt * TechnoClass::FireEBolt(AbstractClass * target)
 	if constexpr (Library::Points) {
 		// LIBRARY Delta4 (Phobos 0.4): a second bolt follows the gun too.
 		Library::Delta4::Own_Bolt(this, bolt, weaponIndex);
+		// LIBRARY Delta6 Bolt.FollowFLH= (Phobos 0.5).
+		Library::Delta6::Follow_Bolt(this, bolt, weaponIndex, weapon);
 	}
 	return bolt;
 }

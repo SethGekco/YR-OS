@@ -2943,6 +2943,8 @@ TechnoClass::~TechnoClass()
 		Library::Delta4::Forget_Charge(this);
 		Library::Delta4::Forget_Strafe(this);
 		Library::Delta4::Forget_Attached(this);
+		// LIBRARY Delta6 Bolt.FollowFLH= (Phobos 0.5).
+		Library::Delta6::Drop_Followed(this);
 	}
 	if (PlanningToken != nullptr) {
 		PlanningToken->Destroy();
