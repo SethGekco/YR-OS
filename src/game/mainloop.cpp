@@ -30,6 +30,7 @@
 #include "ipx/nullmodemclass.h"
 #include "layer/layerclass.h"
 #include "layer/logicclass.h"
+#include "library/liverules.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -1631,6 +1632,11 @@ bool Game::MainLoop()
 		}
 		Platform::Sleep_For(500);
 		Message_Pump();
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY LiveRules (YR OS's own): a changed rules or art file, or
+		// the Reload rules key, read again before the frame's logic.
+		Library::LiveRules::Frame();
 	}
 	// An empty SessionClass function (0x69A300, dropped) is called once
 	// the frame reaches the session's unknown_30AC.

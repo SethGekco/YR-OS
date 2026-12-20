@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "game/init.h"
 #include "ini/cciniclass.h"
+#include "library/liverules.h"
 #include "library/alpha7.h"
 #include "library/beta2.h"
 #include "library/delta2.h"
@@ -120,6 +121,8 @@ void Game::Init_Commands()
 		Library::Alpha7::Add_Commands();
 		// LIBRARY Beta2 toggle power (NPatch SE): its command.
 		Library::Beta2::Add_Commands();
+		// LIBRARY LiveRules (YR OS's own): Reload rules.
+		Library::LiveRules::Add_Commands();
 		// LIBRARY Gamma1 hotkeys (0.1): its four commands.
 		Library::Gamma1::Add_Commands();
 		// LIBRARY Gamma6 Toggle Power (Ares 0.8): its command.

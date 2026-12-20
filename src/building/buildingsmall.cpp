@@ -2,6 +2,7 @@
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "library/beta4.h"
 #include "library/delta1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -343,6 +344,11 @@ void BuildingClass::FireLaser(CoordStruct coords)
 	RearmTimer.StartTime = Unsorted::CurrentFrame; // +0x2EC; 0xA8ED84
 	RearmTimer.Clock = coords.Y; // quirk kept: the stack word under the temporary timer
 	RearmTimer.TimeLeft = RulesClass::Instance->PrismSupportDelay; // +0x4A4
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 PrismSupportDelayVeteran=, PrismSupportDelayElite=
+		// (NPExt 7): by the supporting tower's rank.
+		RearmTimer.TimeLeft = Library::Beta4::Prism_Support_Delay(this, RulesClass::Instance->PrismSupportDelay);
+	}
 }
 
 #include "cell/cellclass.h"

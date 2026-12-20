@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -3632,7 +3633,9 @@ void TechnoClass::Uncloak(bool silent)
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma5 DecloakSound= (Ares 0.5): the type's or the
 			// global decloak sound.
-			VocClass::PlayAt(Library::Gamma5::Cloak_Sound(this, false, RulesClass::Instance->CloakSound), where, nullptr);
+			// LIBRARY Beta4 DecloakSound= (NPExt 14): the same keys.
+			VocClass::PlayAt(Library::Beta4::Cloak_Sound(this, false,
+				Library::Gamma5::Cloak_Sound(this, false, RulesClass::Instance->CloakSound)), where, nullptr);
 		} else {
 			VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
 		}
@@ -3665,7 +3668,9 @@ void TechnoClass::Cloak(bool silent)
 		CoordStruct const where = Location; // +0x9C
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma5 CloakSound= (Ares 0.5): the type's sound.
-			VocClass::PlayAt(Library::Gamma5::Cloak_Sound(this, true, RulesClass::Instance->CloakSound), where, nullptr);
+			// LIBRARY Beta4 CloakSound= (NPExt 14): the same key.
+			VocClass::PlayAt(Library::Beta4::Cloak_Sound(this, true,
+				Library::Gamma5::Cloak_Sound(this, true, RulesClass::Instance->CloakSound)), where, nullptr);
 		} else {
 			VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
 		}

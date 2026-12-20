@@ -7,11 +7,47 @@ RockPatch, NPatch, Ares and Phobos, written from those projects' public
 documentation, never from their code. `docs/LIBRARIES.md` lists what each
 one covers, row by row, and what is still open.
 
-This guide has three parts:
+This guide has four parts:
 
+0. How plugins work, in short.
 1. Turning on the libraries YR OS already has. That needs no code.
 2. Making a library of your own, with a worked example you can copy.
 3. What is hard about it today, so you know before you start.
+
+## 0. How plugins work
+
+- **A plugin is code built into the game.** Each one is a few C++ files
+  in `src/library/`, compiled into `openyr.exe` with the rest of the
+  game. YR OS does not load plugin DLLs, and it cannot load Syringe
+  extension DLLs (Ares, Phobos and the like): those patch the original
+  program's machine code, which YR OS does not have.
+- **Off unless chosen.** A game folder chooses plugins when the game
+  starts (part 1). With none chosen, nothing below runs and the game is
+  the original.
+- **Extension points.** Where a plugin changes the game, the game's
+  function has a block `if constexpr (Library::Points) { ... }` next to
+  the original's code, marked with a `// LIBRARY` comment. Inside it, the
+  plugin is asked whether it is chosen and what to do. The original's
+  path around it is never changed, so the game with no plugin is the
+  carbon copy.
+- **Reading the mod's INI files.** Each time the game reads a section of
+  `rulesmd.ini`, `artmd.ini`, a map or a game mode (the general section,
+  a unit, a weapon, a warhead, an animation and so on), each chosen
+  plugin then reads its own keys from the same section.
+- **Plugins keep their own tables.** A plugin never adds fields to the
+  game's classes, whose layouts are the original's. It keeps what it read
+  in tables keyed by the type (`std::unordered_map`), and its state of
+  each object in tables keyed by the object.
+- **Families and series.** Plugins that reproduce one extension form a
+  family (Alpha is RockPatch, Beta NPatch, Gamma Ares, Delta Phobos), and
+  each family has one plugin per *series*: a run of the extension's
+  releases in which no tag changed meaning. Only one series of a family
+  is on at a time. Families combine, as mods stack Ares and Phobos.
+- **Saved games.** A plugin's own tables are not written into saved
+  games yet. Loading a game saved with a plugin's feature in use loses
+  that feature's state.
+- **Multiplayer.** Every player needs the same plugins and the same mod,
+  as with extensions. Nothing checks that yet.
 
 ## 1. Turning on a library (no code)
 
@@ -29,16 +65,56 @@ below runs. A game folder chooses libraries in either of two ways:
 - **`-LIBRARY=<name>`** on the command line, once per library, in order:
   `openyr.exe -LIBRARY=Gamma12 -LIBRARY=Delta4`.
 
-The names:
+The names, and how complete each is (`docs/STATUS.md` has the counts,
+`docs/LIBRARIES.md` every change):
 
-| Name | Reproduces |
-|---|---|
-| `Alpha1` to `Alpha8` | RockPatch, from 1.00 to 1.10 |
-| `Beta1` to `Beta3` | NPatch 1.00, SE and AE |
-| `Gamma1` to `Gamma12`, `Gamma12A` | Ares, from 0.1 to 3.0p1 (`Gamma12A`: 3.0p1 as Antares rebuilds it) |
-| `Delta1` to `Delta6` | Phobos, from 0.1 to 0.5 (0.5 by its release branch until its stable) |
+| Name | Reproduces | State |
+|---|---|---|
+| `Alpha1` to `Alpha8` | RockPatch, from 1.00 to 1.10 | every documented change built but one |
+| `Beta1` to `Beta3` | NPatch 1.00, SE and AE | every documented change built |
+| `Beta4`, `Beta5` | NPatch Extended (NPExt) on SE #0022 and on AE #0011 | in progress (manual found 12-20) |
+| `Beta6` | NPSE 2.0 (#208), from the three parts of its manual found | in progress |
+| `Gamma1` to `Gamma12`, `Gamma12A` | Ares, from 0.1 to 3.0p1 (`Gamma12A`: 3.0p1 as Antares rebuilds it) | all but 5 changes built |
+| `Delta1` to `Delta5` | Phobos, from 0.1 to 0.4.0.2 | all but 34 changes built |
+| `Delta6` | Phobos 0.5 (by its release branch until its stable) | in progress: 115 of about 510 changes |
+| `LiveRules` | YR OS's own: change the mod while playing (below) | built |
+
+None has been compared side by side with the real extension in a game
+yet. Each change has a test of the decision it makes; how it looks,
+sounds or plays in a game is for players to check
+(`docs/HUMAN_CHECKS_ROWS.md`). Please report anything that plays
+differently from the real extension.
 
 `src/library/library.h` gives the exact releases each name covers.
+
+### LiveRules: modding while playing
+
+`LiveRules` is YR OS's own plugin, after the idea of the old YR Dynamic
+Patcher: edit the mod while a game runs and see the change at once. With
+it chosen (`1=LiveRules` beside any other libraries), a skirmish or
+campaign game reads its rules again:
+
+- when you save `rulesmd.ini` (or the `RULEMD*.INI` file the game
+  started with) or `artmd.ini` in the game folder: the game looks about
+  once a second and reloads half a second after the file stops changing;
+- when you press the **Reload rules** key (Options, Keyboard, Interface;
+  it has no key until you give it one).
+
+A message in the game says when it reloaded, and the debug log names the
+files. The reload replays what the game read when the scenario started,
+in the same order: the rules file (with Ares's `[#include]` files when an
+Ares series is chosen), `LANGRULE.INI`, the game mode's file, a campaign
+mission's own INI, the map, and `TMCJ4F.INI` where skirmish reads it. So a
+map's own values still win, as they do at the start.
+
+Every type the files name is read again, so units, weapons and warheads
+already on the map use the new values right away (a tank fires its
+weapon's new `Damage=` on its next shot), and a new section makes a new
+type. Not read again: `aimd.ini` (AI teams and triggers), theaters,
+sounds and music, and what an object copied from its type when it was
+made: a unit keeps its current health and a house its country's
+bonuses. Network games never reload, since every player must run the
+same rules.
 
 Each family (a Greek letter) has one series at a time: choosing `Gamma11`
 and then `Gamma12` keeps only `Gamma12`. Phobos (`Delta`) is a family of

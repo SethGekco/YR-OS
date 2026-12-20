@@ -23,7 +23,7 @@ class WeaponTypeClass;
 namespace Library {
 namespace Beta2 {
 
-// True in NPatch's series 2 and on.
+// True in NPatch's series 2 and on (Beta 3 to Beta 6 have SE's changes).
 bool In_Series();
 
 // Its own [UISettings] UseDropDownColors (Use_UISettings.htm,

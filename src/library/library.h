@@ -57,6 +57,9 @@ enum class Id : int {
 	Beta1, // NPatch 1.00 (NP-1)
 	Beta2, // NPatch SE #0020 to #0022 (NP-2)
 	Beta3, // NPatch AE #0011 (NP-3)
+	Beta4, // NPatch SE #0022 Extended #173 (NPExt on SE)
+	Beta5, // NPatch AE #0011 Extended #175 (NPExt on AE)
+	Beta6, // NPSE 2.0 #208
 	Gamma1, // Ares 0.1 to 0.1p1 (A1)
 	Gamma2, // Ares 0.2 to 0.2p2 (A2)
 	Gamma3, // Ares 0.3 (A3)
@@ -76,6 +79,8 @@ enum class Id : int {
 	Delta4, // Phobos 0.4 to 0.4.0.1 (P4)
 	Delta5, // Phobos 0.4.0.2 (P5)
 	Delta6, // Phobos 0.5 (P6)
+	LiveRules, // YR OS's own: rules read again during a game (live modding)
+	Performance, // YR OS's own, from Udo's Revenge: 21 speeds, paced drawing
 	Count
 };
 
@@ -98,8 +103,9 @@ void Select(Id id);
 // Alpha series chosen with it gives way).
 int Alpha_Series();
 
-// The NPatch series chosen (1 for Beta1, 2 for Beta2, 3 for Beta3), 0 for
-// none.
+// The NPatch series chosen (1 for Beta1, 2 for Beta2, 3 for Beta3, 4 for
+// Beta4, 5 for Beta5, 6 for Beta6), 0 for none. Not a line: Beta 4 (NPExt
+// on SE) and Beta 6 (NPSE 2.0) have no Beta 3 change (Beta3::In_Series).
 int Beta_Series();
 
 // The Ares series chosen (1 for Gamma1, 2 for Gamma2, 3 for Gamma3, 4 for

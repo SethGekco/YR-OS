@@ -12,11 +12,14 @@
 #include "library/beta1.h"
 #include "library/beta2.h"
 #include "library/beta3.h"
+#include "library/beta4.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
+#include "library/liverules.h"
+#include "library/performance.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -60,6 +63,9 @@ char const * const Names[] = {
 	"Beta1",
 	"Beta2",
 	"Beta3",
+	"Beta4",
+	"Beta5",
+	"Beta6",
 	"Gamma1",
 	"Gamma2",
 	"Gamma3",
@@ -79,6 +85,8 @@ char const * const Names[] = {
 	"Delta4",
 	"Delta5",
 	"Delta6",
+	"LiveRules",
+	"Performance",
 };
 
 // The family of a library (its Greek letter): one series each at a time.
@@ -97,6 +105,9 @@ int Family(Id id)
 	case Id::Beta1:
 	case Id::Beta2:
 	case Id::Beta3:
+	case Id::Beta4:
+	case Id::Beta5:
+	case Id::Beta6:
 		return 1;
 	case Id::Gamma1:
 	case Id::Gamma2:
@@ -119,6 +130,10 @@ int Family(Id id)
 	case Id::Delta5:
 	case Id::Delta6:
 		return 3;
+	case Id::LiveRules:
+		return 10;
+	case Id::Performance:
+		return 11;
 	case Id::Count:
 		break;
 	}
@@ -213,6 +228,15 @@ int Alpha_Series()
 
 int Beta_Series()
 {
+	if (Active(Id::Beta6)) {
+		return 6;
+	}
+	if (Active(Id::Beta5)) {
+		return 5;
+	}
+	if (Active(Id::Beta4)) {
+		return 4;
+	}
 	if (Active(Id::Beta3)) {
 		return 3;
 	}
@@ -312,6 +336,9 @@ void Clear()
 	Beta1::Reset();
 	Beta2::Reset();
 	Beta3::Reset();
+	Beta4::Reset();
+	LiveRules::Reset();
+	Performance::Reset();
 	Gamma1::Reset();
 	Gamma2::Reset();
 	Gamma3::Reset();
@@ -486,6 +513,9 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -505,6 +535,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
@@ -628,6 +660,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -647,10 +682,12 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
-		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
+		if (Family(Chosen[index]) == 1 && Beta2::In_Series()) {
 			Beta2::Read_Weapon_Type(weapon, ini);
 		}
 		if (Family(Chosen[index]) == 2) {
@@ -693,6 +730,9 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -712,6 +752,8 @@ void Read_Infantry_Type(InfantryTypeClass * type, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
@@ -736,6 +778,9 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -755,6 +800,8 @@ void Read_Unit_Type(UnitTypeClass * type, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
@@ -779,6 +826,9 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -798,6 +848,8 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
@@ -857,6 +909,9 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -876,6 +931,8 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
@@ -970,6 +1027,9 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -989,11 +1049,16 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
-		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
+		if (Family(Chosen[index]) == 1 && Beta2::In_Series()) {
 			Beta2::Read_Techno_Type(type, ini);
+		}
+		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
+			Beta4::Read_Techno_Type(type, ini);
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Techno_Type(type, ini);
@@ -1055,6 +1120,9 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -1074,10 +1142,12 @@ void Start_Up(int argc, char const * const * argv)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
-		if (Chosen[index] == Id::Beta3) {
+		if (Family(Chosen[index]) == 1 && Beta3::In_Series()) {
 			Beta3::Start_Up(argc, argv);
 		}
 		if (Family(Chosen[index]) == 2) {
@@ -1181,6 +1251,9 @@ void Read_General(CCINIClass * ini)
 		case Id::Beta1:
 		case Id::Beta2:
 		case Id::Beta3:
+		case Id::Beta4:
+		case Id::Beta5:
+		case Id::Beta6:
 		case Id::Gamma1:
 		case Id::Gamma2:
 		case Id::Gamma3:
@@ -1200,17 +1273,22 @@ void Read_General(CCINIClass * ini)
 		case Id::Delta4:
 		case Id::Delta5:
 		case Id::Delta6:
+		case Id::LiveRules:
+		case Id::Performance:
 		case Id::Count:
 			break;
 		}
 		if (Family(Chosen[index]) == 1) {
 			Beta1::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Beta2 || Chosen[index] == Id::Beta3) {
+		if (Family(Chosen[index]) == 1 && Beta2::In_Series()) {
 			Beta2::Read_General(ini);
 		}
-		if (Chosen[index] == Id::Beta3) {
+		if (Family(Chosen[index]) == 1 && Beta3::In_Series()) {
 			Beta3::Read_General(ini);
+		}
+		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
+			Beta4::Read_General(ini);
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_General(ini);

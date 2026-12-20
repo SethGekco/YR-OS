@@ -9,7 +9,8 @@ namespace Beta3 {
 
 bool In_Series()
 {
-	return Beta_Series() >= 3;
+	// AE, and NPExt on AE (Beta 5); not NPExt on SE (4) or NPSE 2.0 (6).
+	return Beta_Series() == 3 || Beta_Series() == 5;
 }
 
 void Reset()

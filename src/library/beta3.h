@@ -18,7 +18,7 @@ class InfantryTypeClass;
 namespace Library {
 namespace Beta3 {
 
-// True in NPatch's series 3 and on.
+// True with Beta 3 and Beta 5 (NPExt on AE).
 bool In_Series();
 
 // "NPatch Autumn Edition allow to add three new sides (Fourth, Fifth and

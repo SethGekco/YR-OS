@@ -1,5 +1,6 @@
 #include "techno/technoclass.h"
 
+#include "library/beta4.h"
 #include "library/alpha8.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
@@ -500,8 +501,9 @@ void TechnoClass::GattlingRateUp(int count)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma3 Gattling.Cycle (0.3): the last stage completed,
 		// the first again, the target kept.
+		// LIBRARY Beta4 IsCyclicGattling= (NPExt 6): the same.
 		if (stage > 0 && stage == stages - 1 && before >= threshold(stage)
-			&& Library::Gamma3::Gattling_Cycles(GetTechnoType())) {
+			&& (Library::Gamma3::Gattling_Cycles(GetTechnoType()) || Library::Beta4::Cyclic_Gattling(GetTechnoType()))) {
 			stage = 0;
 			CurrentGattlingStage = 0;
 			GattlingValue = 0;

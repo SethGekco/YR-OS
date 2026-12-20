@@ -2567,3 +2567,54 @@ missing initial spawns all wait one RegenRate, together.
 untested (sound). Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. New library file plus small engine hooks.
+
+## 2026-12-20: NPatch Extended and NPSE 2.0 series, first NPExt keys, LiveRules
+
+**Files:** `src/library/library.h`, `library.cpp` (ids `Beta4`, `Beta5`,
+`Beta6`, `LiveRules`, `Performance`; names; families 10 and 11 for the
+two YR OS plugins; every switch over the ids), `beta3.cpp`/`.h`
+(Beta 3's series is now 3 or 5), `beta2.h` (comment), new `beta4.h`/
+`.cpp`, new `liverules.h`/`.cpp`, new `performance.h`/`.cpp` (compiled,
+not hooked yet: the next entry hooks it). Hooks: `techno/technoclass.cpp`
+(Cloak, Uncloak), `techno/technofire.cpp` (GattlingRateUp),
+`building/buildingsmall.cpp` (FireLaser support delay),
+`unit/unitclass.cpp` (turret ROT), `techno/technoscore.cpp`
+(RegisterDestruction experience), `game/init.cpp` (Read_Rules_INI notes
+the file), `game/mainloop.cpp` (LiveRules::Frame at the start),
+`command/commandinit.cpp` (Reload rules command). Tests: new
+`beta4_test`, `liverules_test`, `performance_test`. Docs:
+`docs/LIBRARIES.md` (Beta 4, 5, 6 sections with every NPExt and NPSE 2.0
+change, a "YR OS's own plugins" section), `docs/PLUGINS.md`.
+
+**Series:** `Beta4` = NPExt on SE #0022 (has Beta 2's changes, not Beta
+3's), `Beta5` = NPExt on AE #0011 (Beta 3's and NPExt's), `Beta6` = NPSE
+2.0 (SE's, and only the NPExt changes its manual restates).
+`Beta4::In_Series()` is 4 or 5, `Beta4::Line()` 4 to 6, `Beta4::NPSE2()`
+6. `Beta3::In_Series()` is no longer `>= 3`.
+
+**What it changes (only when chosen):**
+- NPExt 2 `TrainPassengers=`, 5 `[General]
+  MindControllerGainExperienceRatio=`, 22 trainable spawner and aircraft
+  both earn (and a promoted carrier promotes its aircraft):
+  `Beta4::Share_Experience` / `Promote_Spawns` in RegisterDestruction.
+- NPExt 6 `IsCyclicGattling=` (as Ares's Gattling.Cycle), 7
+  `PrismSupportDelayVeteran=`/`Elite=`, 14 `CloakSound=`/`DecloakSound=`,
+  25 `TurretROT=`.
+- LiveRules: with `LiveRules` chosen, a skirmish or campaign game reads
+  its rules file and artmd.ini again when they change on disk (checked
+  once a second, reloaded 0.5 s after they settle) or on the new "Reload
+  rules" key. The reload replays the scenario's reads in order (rules
+  with [#include]s, LANGRULE.INI, game mode INI, campaign mission INI, the
+  map, TMCJ4F.INI) through `RulesClass::Read_File`. Network games refuse.
+
+**Judgement calls:** the mind-control split divides the kill's worth
+(each part measured against its earner's price); the carrier promotion
+runs whenever the carrier gains experience in RegisterDestruction;
+LiveRules notes rules files only when chosen before the rules are read.
+
+**Checked:** the 16 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes. New library files plus small hooks; the ids change
+`Library::Id`'s numbering after Beta3 (manifests use names, so INI files
+are unaffected).

@@ -17,6 +17,7 @@
 #include "game/game.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
+#include "library/liverules.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "graphics/surface.h"
@@ -85,6 +86,9 @@ CCINIClass * Read_Rules_INI(char const * name)
 		// LIBRARY Gamma1 [#include] (0.1): the files the rules file lists,
 		// merged in after it.
 		Library::Gamma1::Read_Includes(ini);
+		// LIBRARY LiveRules (YR OS's own): the file this object was read
+		// from, read again on a change.
+		Library::LiveRules::Note_Rules_File(ini, name);
 	}
 	return ini;
 } // ~CCFileClass in line (0x43AE50, 0x431B80)

@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma6.h"
@@ -302,7 +303,8 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 	if (Type != nullptr) {
 		PrimaryFacing.SetROT(Type->ROT);   // type +0x71C
 		// LIBRARY Gamma9 TurretROT= (Ares 0.D).
-		SecondaryFacing.SetROT(Library::Points ? Library::Gamma9::Turret_ROT(Type, Type->ROT) : Type->ROT);
+		// LIBRARY Beta4 TurretROT= (NPExt 25).
+		SecondaryFacing.SetROT(Library::Points ? Library::Beta4::Turret_ROT(Type, Library::Gamma9::Turret_ROT(Type, Type->ROT)) : Type->ROT);
 		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684
 		Cloakable = Type->Cloakable; // +0x3D2; type +0xCD0
 		// LIBRARY Delta3 InitialStrength= (Phobos 0.3).

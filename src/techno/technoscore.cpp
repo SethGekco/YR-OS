@@ -4,6 +4,7 @@
 
 #include "techno/technoclass.h"
 
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -227,8 +228,11 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 			// LIBRARY Gamma2 Experience.* (Ares 0.2).
 			// LIBRARY Gamma12 (Ares 3.0): a parasite eating an ally (or its
 			// own house's unit) gains nothing.
+			// LIBRARY Beta4 (NPExt 2, 5, 22): passengers, mind control,
+			// spawned aircraft.
 			shared = Library::Gamma12::Parasite_Ally_Kill(this, destroyer)
-				|| Library::Gamma2::Share_Experience(this, destroyer, cost);
+				|| Library::Gamma2::Share_Experience(this, destroyer, cost)
+				|| Library::Beta4::Share_Experience(this, destroyer, cost);
 		}
 		if (shared) {
 		} else if (destroyer->InOpenToppedTransport && transport != nullptr // +0x82
@@ -274,6 +278,10 @@ void TechnoClass::RegisterDestruction(TechnoClass * destroyer)
 				InfantryClass * const occupant = garrison->Occupants.Items[index];
 				occupant->Veterancy.Add(occupant->Type->GetActualCost(Owner), cost);
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 (NPExt 22): a promoted carrier's aircraft too.
+			Library::Beta4::Promote_Spawns(destroyer);
 		}
 		if (Has_Owner(Owner)) {
 			Owner->WhoLastHurtMe = destroyer->GetOwningHouseIndex(); // +0x548C; slot 14

@@ -523,6 +523,217 @@ built (12-12); none was checked in a game.
 | Drop-down colours: "You can't skip any color - you must define order" (Customizing_the_Dropdown_Colors.htm) | note | nothing to change: Beta 2's model already stops the colours past 9 at a gap |
 | Notes: the nuke clone "isn't recommended", the paradrop's "Dropped units will placed between cells ... known bug of NP", the Psychic Dominator clone's error text an "engine limitation" (Adding_a_new_Nuke.htm, Adding_a_new_ParaDrop.htm, Adding_a_new_Psychic_Dominator.htm) | notes | nothing to build: warnings about earlier releases' clones, no change in AE |
 
+### Beta 4 (NPatch SE Extended)
+
+Beta 4 is NPatch Extended on NPatch SE #0022 (NPExt, 2011-01 to 2011-05,
+the last SE build #173), from its manual: the English "#169" text
+(2010-12-30, translated 2011-01-02) and its Chinese original (#171), both
+read 12-20 through web archives of the release thread, the ra2diy thread
+and the newengcenter site, with the change notes of builds #170 to #173
+(re/survey/npext-npse2.md). The author built it on SE #0022 and copied the
+changed bytes into AE #0011 (Beta 5); it "does not work with Ares". So
+Beta 4 has every Beta 2 change (`Beta2::In_Series()` is true with it, not
+`Beta3::In_Series()`; `Beta4::In_Series()` is true with Beta 4 and Beta 5;
+`Beta_Series()` is 4). Sources `src/library/beta4*.cpp`. The owner's
+12-20 "If NPatch hasn't been finished, finish it now" is read as NPExt and
+NPSE 2.0 belonging to NPatch (the open decision below).
+
+The manual's rule: nearly every new key takes the slot of an obsolete one
+(listed last), and every new key's default is the original behaviour.
+Where the English and Chinese texts differ the Chinese (the author's) is
+followed and the row says so.
+
+| Change | Kind | State |
+|---|---|---|
+| 1. Vehicle-to-vehicle deploy: `IsSimpleDeployer=yes` with `TrueConversion=yes`, `UnloadingClass=` (the type it becomes; "missing it gives an IE"), `DeployingAnim=`, `DeploySound=` (played at the end), `DeployFacing=` (the Chinese text; the English `DeployingFacing=`; -1: ground units any facing, helicopters turn to [AudioVisual] DeployDir; -2: any facing for all); vehicles and ships only, not aircraft | tags | planned |
+| 2. `TrainPassengers=yes` with `OpenTopped=yes`: a passenger's kill gives him the experience; an elite or untrainable passenger's goes to the vehicle | tag | built 12-20 (beta4.cpp; TechnoClass::RegisterDestruction): with the vehicle's TrainPassengers=yes, a trainable passenger below elite earns the kill, else the vehicle when it is trainable; Beta 4 to 6. Not checked in a game |
+| 3. EMP: [AudioVisual] `ActivateSound=`, `DeactivateSound=` (EMP on, off), per type the same keys; `EMPHardened=` immunity; EMEffect= warheads: the weapon's Damage= the duration, CellSpread=, PercentAtMax= and Verses= scale it as damage, AnimList= on detonation | tags | planned |
+| 3a. The EMP rewrite: infantry with Organic=no, Cyborg=yes, JumpJet=yes or BalloonHover=yes; vehicles and aircraft without Organic=yes; buildings with Powered=yes; none EMPHardened. EMPed units drawn dark, cannot move or fire; hover units land (sink on water); flying aircraft, jumpjets and balloons in the air crash; from animation and particle warheads too | changes | planned |
+| 4. [General] `DisableAIParallelProduction=` (no AI cloning of a unit across factories), `EnableAIBuildLimitation=` (the AI keeps BuildLimit=) | tags | planned |
+| 5. [General] `MindControllerGainExperienceRatio=` (percent of a controlled unit's kill to its controller; the rest to the unit) | tag | built 12-20 (beta4.cpp; RegisterDestruction): above 0, the kill's worth split by the ratio (100% and above: all to the controller), each part measured against its earner's own price (modelled); an untrainable killer gives nobody any; Beta 4 to 6. Not checked in a game |
+| 6. `IsCyclicGattling=yes` with IsGattling=yes: after the last stage back to the first, climbing again | tag | built 12-20 (beta4.cpp; TechnoClass::GattlingRateUp): as Gamma 3's Gattling.Cycle, back to the first stage with the value 0; Beta 4 to 6 |
+| 7. [General] `PrismSupportDelayVeteran=`, `PrismSupportDelayElite=` (45: the support beam's downtime by rank) | tags | built 12-20 (beta4.cpp; BuildingClass::FireLaser's support beam): the supporting tower's rank; a rookie keeps PrismSupportDelay=; Beta 4 to 6. Not checked in a game |
+| 8. `UseROFAsBurstDelays=` (every burst delay the weapon's ROF, any techno type), `UseAlternateFLH=` (shot n from FireFLH plus AlternateFLH n mod 5, no mirroring); both need Burst above 1 | tags | planned |
+| 9. Animation `Warhead=` (artmd): the warhead of the animation's damage ([CombatDamage] FlameDamage2 by default, C4Warhead for INVISO as gamemd); EMP and shake work; no kills from it | tag | planned |
+| 10. Screen shake: [AudioVisual] `ShakeScreen=` used (a building destroyed in view with Strength above it shakes the screen locally, 3·log2(Strength) - 2·log2(ShakeScreen); 0 or less none); warhead `WeaponShakeXlo=`, `WeaponShakeXhi=`, `WeaponShakeYlo=`, `WeaponShakeYhi=` (local shake when fired), `ShakeXlo=` to `ShakeYhi=` also for Lightning Storm and Psychic Dominator warheads, `IsLocalShake=` | tags | planned |
+| 11. Projectile `ScatterRadius=` with Inaccurate=yes and FlakScatter=yes (0: [CombatDamage] BallisticScatter) | tag | planned |
+| 12. Building `AIBasePlanningCount=` (1; how many of it the AI plans; 0 is 1) | tag | planned |
+| 13. [General] `AIIonCannonSpecialOneValue=`, `...TwoValue=`, `...ThreeValue=`; building `AISWTargetingSpecialValue=` (1 to 3: the AI rates it by that list; replaces IsTemple, IsPlug and IsHoverPad targeting) | tags | planned |
+| 14. [AudioVisual] `DecloakSound=` (CloakSound by default); per type `CloakSound=`, `DecloakSound=` | tags | built 12-20 (beta4.cpp; TechnoClass::Cloak, Uncloak): the type's own first, then the general uncloak sound, then CloakSound=; Beta 4 to 6. Sound untested |
+| 15. Warhead `SuppressesInfantryDeathWeapon=` | tag | planned |
+| 16. Warhead `IsFlatExplosion=` (never hits aircraft); 3D warhead damage: every warhead can hit air units where it explodes, the height counted three times in the blast distance | tag, change | planned |
+| 17. Warhead `UseRippleEffect=` (the ion cannon's ripple at impact) | tag | planned |
+| 18. `AlternateOnWaterArt=` (UnloadingClass='s image on water) | tag | planned |
+| 19. Aircraft `Explodes=yes` blows up in the air instead of crashing | change | planned |
+| 20. Projectile `Cluster=` (1; AirburstWeapon spawned on impact, 3x3; AirburstWeapon always fires on impact, Airburst= only steers) | tag, change | planned |
+| 21. [General] `BombParachute=` used for paradropped vehicles | change | planned |
+| 22. `Trainable=` spawner and spawned aircraft: both gain a spawned aircraft's kill; a carrier promoted promotes its aircraft | change | built 12-20 (beta4.cpp; RegisterDestruction): a spawned aircraft's kill (not MissileSpawn) gives both it and its trainable spawner the kill's worth; a spawner gaining a rank (any experience in RegisterDestruction) lifts its aircraft to it, an elite one never lowered (the Chinese text). Beta 4 and 5. Not checked in a game |
+| 23. Building `BunkerProtectionLevel=`, warhead `BunkerPenetrationLevel=` (kills the last occupant per hit, all when negative and above the building's) | tags | planned |
+| 24. Warhead `DoesntAffectEnemies=` | tag | planned |
+| 25. Vehicle `TurretROT=` (-1: the unit's ROT) | tag | built 12-20 (beta4.cpp; UnitClass::UnitClass): the turret's facing rate; below 0 the unit's ROT; Beta 4 and 5. Not checked in a game |
+| Obsolete keys no longer read: [General] IceCrackingWeight, IceBreakingWeight, AIIonCannonPlugValue, AIIonCannonHelipadValue, AIIonCannonTempleValue; [AudioVisual] LeaveGrinderSound; VoicePrimaryWeaponAttack, VoicePrimaryEliteWeaponAttack, ImmuneToVeins, TiberiumHeal, DoubleOwned, NoAutoFire; LightningRod, EnterBioReactorSound, LeaveBioReactorSound; DistributedWeaponFire; Arm; Veinhole (Sparky back in #171) | withdrawal | planned |
+| RA2MD.INI [Video] `VideoBackBuffer` defaults to no (fix 97) | change | planned |
+| Build notes #170 to #173: a secondary IsMagBeam weapon's beam from its own FLH (#170); EMPulseSparkles and Sparky work, a crashing helicopter cannot be selected (#171); EMP wearing off a deactivated Robot Tank (#172) | fixes | planned |
+| Fix 1. The random map generator's buttons in place | fix | planned |
+| Fix 2. A map's own Lightning Storm superweapon no internal error as the map loads; `LStormSounds=` (a list) works | fix | planned |
+| Fix 3. Cloning Vats' `CreateUnitSound=` (a list) works | fix | planned |
+| Fix 4. The Genetic Mutator's brute blocked by a unit leaks no memory each frame (and its stuck animation removed) | fix | planned |
+| Fix 5. A map's or mode's [General] no longer multiplies PrismSupportModifier by 100 each read | fix | planned |
+| Fix 6. MCV repacking: no free infantry from selling then repacking; a Crewed=yes building that can be sold does not repack; a repacking building's crew once | fix | planned |
+| Fix 7. Temporal warheads: no experience for friendly kills, no double experience | fix | planned |
+| Fix 8. Ships in a shipyard can be hurt | fix | planned |
+| Fix 9. The AI's nukes and storms ignore cloaked units | fix | planned |
+| Fix 10. No guard order on enemy harvesters | fix | planned |
+| Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | planned |
+| Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | planned |
+| Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | planned |
+| Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
+| Fix 15. Spawned aircraft cannot be selected | fix | planned |
+| Fix 16. Alternative factory exits from every building with the same Factory= and Naval=, not only the same type | fix | planned |
+| Fix 17. Shipyards take no land rally point | fix | planned |
+| Fix 18. Prism towers being built or sold do not support | fix | planned |
+| Fix 19. Units a Magnetron lifts play no MoveSound; lifted jumpjets keep their speed and do not crash when killed; lifted helicopters make no crash sound and break up in the air | fix | planned |
+| Fix 20. No stray sounds while a map loads | fix | planned |
+| Fix 21. No orders into a hover transport a Squid holds | fix | planned |
+| Fix 22. NPatch lasers: IsBigLaser only where set, LaserSize= in every colour | fix | planned |
+| Fix 23. The war factory's roof after a helicopter | fix | planned |
+| Fix 24. Units still inside a factory cannot be selected | fix | planned |
+| Fix 25. SEALs and Tanya cannot plant C4 through the radar map | fix | planned |
+| Fix 26. A terror drone from a destroyed helicopter falls and dies | fix | planned |
+| Fix 27. The Repair IFV answers VoiceIFVRepair, not ChronoLegionAttack | fix | planned |
+| Fix 28. Ctrl+Alt on a unit still warping in gives the guard cursor | fix | planned |
+| Fix 29. Passengers escape a helicopter destroyed on the ground | fix | planned |
+| Fix 30. Tanya and Boris stop attacking a building that became friendly | fix | planned |
+| Fix 31. Dolphins and squids are not repaired by shipyards | fix | planned |
+| Fix 32. Aircraft are repaired by the Machine Shop unless MissileSpawn=yes | fix | planned |
+| Fix 33. A spy entering a friendly building is not kicked out | fix | planned |
+| Fix 34. A red-health Battle Bunker can be garrisoned | fix | planned |
+| Fix 35. The Repair IFV does not repair the building under it | fix | planned |
+| Fix 36. The Repair IFV repairs fighters in an airforce command | fix | planned |
+| Fix 37. The Repair IFV cannot repair Organic=yes vehicles (dolphins, squids) | fix | planned |
+| Fix 38. Irradiated infantry killed by InfDeath 1 or 2 not killed twice | fix | planned |
+| Fix 39. The chrono erase shows no power-off animation (EMP does) | fix | planned |
+| Fix 40. `VoiceSecondaryEliteWeaponAttack=` defaults to VoiceSecondaryWeaponAttack= | fix | planned |
+| Fix 41. Human players' units cannot target iron-curtained units | fix | planned |
+| Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | planned |
+| Fix 43. Aegis missiles symmetric | fix | planned |
+| Fix 44. Suicide=yes works on any weapon (the DeathWeapon fired) | fix | planned |
+| Fix 45. Type select on a construction yard does not pick MCVs and back | fix | planned |
+| Fix 46. Dying and crashing infantry cannot be selected | fix | planned |
+| Fix 47. The AI's prism resumes firing on a unit after its iron curtain ends | fix | planned |
+| Fix 48. Prism Tank scatter beams (ShrapnelWeapon) cannot hit paradropping infantry | fix | planned |
+| Fix 49. A primary factory not done deploying receives no units | fix | planned |
+| Fix 50. No Alt-forced fighter landing on any building | fix | planned |
+| Fix 51. SEALs and Tanya in an OpenTopped vehicle play no water sounds at shores | fix | planned |
+| Fix 52. Occupants blocked from leaving do not empty the building | fix | planned |
+| Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | planned |
+| Fix 54. No endless burst fire after a stop or a lost target | fix | planned |
+| Fix 55. Promotion cost ratio from each side's own owner (Industrial Plant) | fix | planned |
+| Fix 56. A defeated player's garrisoned civilian buildings emptied, tech buildings back to civilians, not destroyed | fix | planned |
+| Fix 57. Garrisoning the last soldier is no defeat with Short Game off | fix | planned |
+| Fix 58. A ship held by a defeated player's Squid is let go | fix | planned |
+| Fix 59. The veteran and elite ROF bonus for weapons with a sonic wave or particle system | fix | planned |
+| Fix 60. A neutral house given a construction yard (an MCV freed when its owner was defeated): no internal error | fix | planned |
+| Fix 61. A Yuri Clone controlling a unit can enter vehicles again | fix | planned |
+| Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | planned |
+| Fix 64. A cloaked mind-controlled unit has no ring | fix | planned |
+| Fix 65. A building at exactly half health plays BuildingDamageSound | fix | planned |
+| Fix 66. Garrison experience to the soldier who fired | fix | planned |
+| Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | planned |
+| Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | planned |
+| Fix 69. Tanya and SEALs on water do not go prone | fix | planned |
+| Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | planned |
+| Fix 71. The Industrial Plant does not discount Organic=yes vehicles | fix | planned |
+| Fix 72. NavalTargeting=6 units cannot attack open water | fix | planned |
+| Fix 73. A sold firing Gatling cannon stops its sound | fix | planned |
+| Fix 74/75. A Magnetron stopped (S) drops the lifted unit; no lifting without a drawn beam | fix | planned |
+| Fix 76. Skirmish "no superweapons" does not carry into a campaign | fix | planned |
+| Fix 77. LandTargeting=1 submarines and dolphins cannot attack trees | fix | planned |
+| Fix 78. Type select on buildings; every war factory of any side together; Cloning Vats count as barracks | fix | planned |
+| Fix 79. Screen shake does not carry into the next game | fix | planned |
+| Fix 80. Psychic Dominator kills by buildings counted | fix | planned |
+| Fix 81. "Base under attack" when a building gets C4 | fix | planned |
+| Fix 82. Units that start veteran show AltCameo | fix | planned |
+| Fix 83. An infiltrated war factory does not switch naval cameos | fix | planned |
+| Fix 84. Arcing SubjectToCliffs=no projectiles can hit units on high bridges | fix | planned |
+| Fix 85. The AI's Magnetron cannot lift from out of range | fix | planned |
+| Fix 86. Secret Lab boons: even odds, no empty lab while boons remain, no duplicates | fix | planned |
+| Fix 87. The AI's repair vehicles repair friendly units | fix | planned |
+| Fix 88. An infantry type redefined by a map or mode without Pip=/OccupyPip= shows the right pip | fix | planned |
+| Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | planned |
+| Fix 90. Held scroll keys stop while battlefield control is offline | fix | planned |
+| Fix 91. An elite Boomer's cruise missile stays elite | fix | planned |
+| Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | planned |
+| Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | planned |
+| Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | planned |
+| Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | planned |
+| Fix 96. A crashing Rocketeer cannot be attacked and does no damage below | fix | planned |
+| Fix 98. Anti-air missiles chasing a cruise missile that self-destructs in the air do not follow it to its target | fix | planned |
+| Fix 99. Missiles at an aircraft killed while landing do not hit its landing place | fix | planned |
+
+### Beta 5 (NPatch AE Extended)
+
+Beta 5 is NPatch Extended on NPatch AE #0011 (the last build #175): the
+author patched SE and copied the changed bytes into AE with a tool of his
+own (#172/#173 fixed the AE naval AI that copy broke). So Beta 5 is Beta 3
+with every Beta 4 change (`Beta3::In_Series()` and `Beta4::In_Series()`
+are true with it; `Beta_Series()` is 5). Nothing of its own.
+
+| Change | Kind | State |
+|---|---|---|
+| Every Beta 4 change on AE | series | planned |
+| AE #172, #173: the naval AI broken by the copy, fixed | none | nothing to build: the copy's own fault |
+
+### Beta 6 (NPSE 2.0)
+
+Beta 6 is NPSE 2.0 (NPatch Special Edition 2.0, build #208, 2023), another
+author's disassembly-made modification of NPatch SE, from three parts of
+its manual ("NPSE2.0说明书（#208）" and "NPSE2.0.chm", reposted 2023-05-30;
+read 12-20). The NPSE build it started from is not stated; SE #0022 (the
+most used) is assumed. Many of its texts are NPExt's item for item, with
+keys renamed, so Beta 6 has every Beta 2 change and those Beta 4 changes
+its parts restate (`Beta2::In_Series()` is true with it, `Beta4::In_Series()`
+is not; `Beta_Series()` is 6). The parts read do not mention NPExt's
+vehicle deploy, AI production switches, burst delays and alternate FLH,
+AI superweapon special values, bunker penetration, AlternateOnWaterArt,
+TurretROT or carrier training: other parts probably exist (the author's
+share wants a password; Tieba a captcha), so those are not in Beta 6.
+Sources `src/library/beta6*.cpp`.
+
+| Change | Kind | State |
+|---|---|---|
+| [UISettings] `UseNewMainMenu=` defaults to no (SE: yes) | change | planned |
+| As NPExt: TrainPassengers=, DecloakSound= and per-type CloakSound=/DecloakSound=, animation Warhead=, aircraft Explodes=, IsLocalShake=, UseRippleEffect=, ScatterRadius=, SuppressesInfantryDeathWeapon=, DoesntAffectEnemies=, IsCyclicGattling=, MindControllerGainExperienceRatio=, [General] PrismSupportDelayVeteran=/Elite=, EMP sounds and EMEffect= duration, VideoBackBuffer no, helicopters' DeathWeapon= on crash | tags | planned |
+| `CloakStop=` (cloaked only standing still) | tag | planned |
+| Building `CloningFacility=` (clones vehicles from war factories; not shipyards), `CreateUnitSound=` per building; techno `Cloneable=` (yes) | tags | planned |
+| Projectile `AirShrapnelWeapon=` (an air target fires the ShrapnelWeapon), `ShrapnelWeapons=` (ground and buildings too) | tags | planned |
+| [AudioVisual] `ShakeScreen=`: a building or vehicle destroyed on screen with Strength at least it shakes the screen locally by [General] `ShakeXlo=` to `ShakeYhi=` (0: none) | tags | planned |
+| Warhead `FireShakeXlo=` to `FireShakeYhi=` (global by default), `FireLocalShake=`; detonation shake for Lightning Storm, Ion Cannon, Psychic Dominator and animation warheads | tags | planned |
+| Warhead `SuppressesVehiclesDeathWeapon=` | tag | planned |
+| Projectile `Cluster=`: as NPExt, but Airburst=yes still needed | tag | planned |
+| Warhead `AirDamageSettings=`, `AirDamageThreshold=`, `AirExplosion=` | tags | planned |
+| `ActiveAttack=` (the player's units attack harmless enemy buildings; skirmish only) | tag | planned |
+| `SuppressionThreshold=` below 0: a parasite survives its host | change | planned |
+| [CombatDamage] `DestroyableBridges=` (no) restored; only a map's [CombatDamage] overrides | change | planned |
+| [General] `OccupyBuildingRange=`; weapon `OccupyWeaponRange=` (up to 255) | tags | planned |
+| Weapon `FireWhileMoving=` (yes) for every weapon | tag | planned |
+| `CanBeDetected=` (no: never on the radar map, no psychic sensor line) | tag | planned |
+| Warhead `TreeTargeting=` | tag | planned |
+| Infantry `FlyingDeath=` | tag | planned |
+| `AimLaser=` with TargetLaser=yes: the line shown into the shroud | tag | planned |
+| Vehicle and aircraft `IsCrewed=`, `CrewEscape=`; aircraft crew by chance and random health as vehicles | tags | planned |
+| `ImmuneToEMP=` (NPExt's EMPHardened); EMP_PROOF veteran and elite abilities; weapon and [General] `EMPulsePower=`, [General] `EMPulsePowerTime=` (1000): EMP on a power plant blacks out the grid | tags | planned |
+| Building `AIPlanningCount=` (0; NPExt's AIBasePlanningCount, not limited by BuildLimit) | tag | planned |
+| Building `PrismType=` with `PrismSupportModifier=`, `PrismSupportMax=`, `PrismSupportDelay=`, `PrismSupportDuration=`, `PrismGroup=`, `PrismSupportDelayVeteran=`, `PrismSupportDelayElite=` | tags | planned |
+| [General] `AIBuildWalls=` (yes; walls only for ProtectWithWall=yes buildings) | tag | planned |
+| Fixes as NPExt's: 2, 3, 4, 5, 11, 15, 18, 24, 28, 34, 42, 48, 49, 51, 52, 73, 89, 92 (its list: DoesntAffectEnemies, radiation, mind control, EMP on infantry, NPatch immunity; force-fire refused too), 93, 94, the Robot Tank deactivate sound, Tanya and Boris on a captured building | fixes | planned |
+| Chronosphere fixes: a vehicle sent onto an iron-curtained unit; waypoints keeping cells; lifted vehicles not teleported | fixes | planned |
+| Chrono Legionnaire cells left blocked; entering a vehicle on a bridge | fixes | planned |
+| A Slave Miner frozen entering its refinery; infantry walking to garrison an erased building | fixes | planned |
+| Neutral garrisonable buildings with a TechLevel: no garrisoning; Capturable=yes lets engineers take them; engineers do not repair them | fixes | planned |
+| Battle Bunker at a bridge end; a paradropped deployer told to deploy while falling; AI GIs entering a Battle Fortress silent; NPatch upgrades kept by saves; a frozen shipyard under a repaired bridge destroyed; Battle Fortress acquires at its largest range | fixes | planned |
+| EMPed units cannot be band-selected or type-selected; EMPed buildings show the low-power animation (frozen ones no longer); superweapon timers stop only with IsPowered=true; Radar=yes and negative-Power superweapon buildings are EMP targets | fixes | planned |
+
 ### Gamma 1 (Ares 0.1 to 0.1p1)
 
 Gamma 1 is Ares 0.1 (2010-05-17) and 0.1p1 (2010-06-27, a crash fix of
@@ -2542,10 +2753,29 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | ProjectileRange now has weapon range modifiers applied to it if greater than 0 and unless ProjectileRange.ApplyModifiers is set to false on the WeaponType (0.5) | Ares interaction | built 12-19 (with the ProjectileRange migration row above) |
 | Allowed customizing the default value of [Warhead] -> PreventScatter via [CombatDamage] -> Warhead.PreventScatter (0.5) | Ares interaction | built 12-19 (delta6fixes.cpp Read_Scatter_Rules, Prevent_Scatter_Default; Gamma 6's Prevent_Scatter): with Delta 6 and an Ares series from 0.7 chosen, [CombatDamage] Warhead.PreventScatter= (no) is the PreventScatter= of a warhead that does not give its own; Gamma 12A (Antares) already read it; tests/gamma12a_test.cpp) |
 
+## YR OS's own plugins
+
+Not an extension's: plugins the owner asked for (12-20), chosen like the
+libraries (their own families, so they combine with any series), off
+unless chosen.
+
+### LiveRules (live modding)
+
+The owner (12-20): "Dynamic Patching support where users can mod while
+actively playing ... This should be a plugin" (after the YR Dynamic
+Patcher, PatcherYRpp, whose code is not used). Sources
+`src/library/liverules.cpp`; `Library::Id::LiveRules`.
+
+| Change | Kind | State |
+|---|---|---|
+| The rules file the game started with (rulesmd.ini or the RULEMD*.INI picked) and artmd.ini watched by their time and size, once a second (a quarter second while one settles); 500 ms after the last change, the rules read again | change | built 12-20 (liverules.cpp; Game::MainLoop's start, Read_Rules_INI notes each file): replays the scenario's reads in order: the rules file with Gamma 1's [#include]s, LANGRULE.INI, the game mode's INI, a campaign mission's own INI, the map, TMCJ4F.INI where skirmish reads it (RulesClass::Read_File each: every listed type read again, art reloaded); artmd.ini read again into CCINIClass::INI_Art first. A message and a debug log line say so. Skirmish and campaign only: a network game is refused with a message. Not read again: aimd.ini, theaters, sounds, values objects copied when made. Not checked in a game |
+| "Reload rules" command (Keyboard options, Interface; no default key) | command | built 12-20 (liverules.cpp; Game::Init_Commands): reloads at the next frame, as above. Not checked in a game |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two
-  practical libraries; whether NPExt and NPSE 2.0 belong to NPatch.
+  practical libraries. (Whether NPExt and NPSE 2.0 belong to NPatch: the
+  owner's 12-20 "finish NPatch" read as yes, Beta 4 to Beta 6.)
 - Whether a value-range change (RockPatch's CellSpread and Sight caps)
   splits a series, and whether keys the help calls deprecated still work
   (black-box tests can tell).
