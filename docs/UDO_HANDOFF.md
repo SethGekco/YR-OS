@@ -3962,3 +3962,27 @@ checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) CanTarget.MaxHealth / MinHealth
+
+**Files:** src/library/delta6targeting.cpp, delta6.h;
+src/library/delta3weapons.cpp (Can_Target's start, Pick_Weapon's early
+return); tests/delta6targeting_test.cpp.
+
+**What:** a weapon's `CanTarget.MaxHealth=` (1.0) and
+`CanTarget.MinHealth=` (0.0), read only when Delta 6 is chosen. The
+value is a share of Strength: `0.5` and `50%` are the same. A techno
+target passes only when Health/Strength is at or below Max and above
+Min; Health 0 passes. Non-techno targets pass. Through Delta 3's
+Can_Target it holds GetFireError (ILLEGAL) and everything else that asks
+Can_Target; Pick_Weapon takes the other weapon when only one passes.
+
+**Judgement calls:** "percents or absolute" read as the two ways to
+write one share (the spec does not say how they differ).
+
+**Checked:** delta6targeting_test and the Delta 3 weapons, Delta 4, fire
+and Gamma 8 weapons tests pass on native and win32. Nothing was checked
+in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 3
+and Delta 6 plugin files.

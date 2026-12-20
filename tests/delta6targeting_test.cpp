@@ -12,6 +12,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta3.h"
 #include "library/delta6.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
@@ -222,6 +223,44 @@ void TestFullScan()
 	Check("cleared: the shortcut", !Library::Delta6::Full_Scan());
 }
 
+// CanTarget.MaxHealth=, CanTarget.MinHealth= through Delta 3's
+// Can_Target and Pick_Weapon.
+void TestHealthFilter()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D6THTANK"); // kept
+	tank.Strength = 200;
+	WeaponTypeClass & finisher = *new WeaponTypeClass("D6THFINISH"); // kept
+	WeaponTypeClass & opener = *new WeaponTypeClass("D6THOPEN");     // kept
+	WeaponTypeClass & plain = *new WeaponTypeClass("D6THPLAIN");     // kept
+	CCINIClass ini;
+	ini.WriteString("D6THFINISH", "CanTarget.MaxHealth", "50%");
+	ini.WriteString("D6THOPEN", "CanTarget.MinHealth", "0.75");
+	FakeUnit firer;
+	firer.Type = &tank;
+	FakeUnit target;
+	target.Type = &tank;
+	auto const weapons = {&finisher, &opener, &plain};
+	auto can = [&](WeaponTypeClass & weapon, int health) {
+		target.Health = health;
+		return Library::Delta3::Can_Target(&firer, &weapon, &target);
+	};
+	Read(Library::Id::Delta5, ini, {&tank}, weapons);
+	Check("Delta5: not read", can(finisher, 200));
+	Read(Library::Id::Delta6, ini, {&tank}, weapons);
+	Check("MaxHealth 50%: not at full", !can(finisher, 200));
+	Check("MaxHealth 50%: at half", can(finisher, 100));
+	Check("MaxHealth 50%: below", can(finisher, 40));
+	Check("MinHealth 0.75: above", can(opener, 160));
+	Check("MinHealth 0.75: not at it", !can(opener, 150));
+	Check("no health left: not asked", can(opener, 0));
+	Check("not given: any", can(plain, 10));
+	target.Health = 200;
+	CheckIs("the primary refused: the secondary", Library::Delta3::Pick_Weapon(&firer, &target, &finisher, &plain), 1);
+	target.Health = 60;
+	CheckIs("both allowed: gamemd's choice", Library::Delta3::Pick_Weapon(&firer, &target, &finisher, &plain), -1);
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -233,6 +272,7 @@ int main()
 	TestParasites();
 	TestFullScan();
 	TestGuardRange();
+	TestHealthFilter();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -253,6 +253,11 @@ void Read_Targeting_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 bool Curtain_Blocks(TechnoClass const * techno, int weaponIndex, bool gamemd);
 bool Curtain_Skipped(TechnoClass const * techno, int weaponIndex, TechnoClass const * target);
 bool Full_Scan();
+// CanTarget.MaxHealth=, CanTarget.MinHealth= (a weapon's): whether
+// `weapon` may take `target` by its health (Delta 3's Can_Target and
+// Pick_Weapon); Health_Filters_Any: any weapon gives them.
+bool Health_Allows(WeaponTypeClass const * weapon, AbstractClass const * target);
+bool Health_Filters_Any();
 int Precise_Step_Cost(int cost, int strength, int step, double percent);
 int Mirage_Count(TechnoTypeClass const * type, int count);
 TerrainTypeClass * Mirage_Disguise(TechnoTypeClass const * type, int index, TerrainTypeClass * const * stock);

@@ -12,6 +12,7 @@
 #include "library/alpha8.h"
 #include "library/delta4.h"
 #include "library/delta2.h"
+#include "library/delta6.h"
 #include "map/mapclass.h"
 #include "platform/stricmp.h"
 #include "scenario/scenarioclass.h"
@@ -209,6 +210,10 @@ void Read_Weapon(WeaponTypeClass const * weapon, INIClass * ini)
 
 bool Can_Target(TechnoClass const * firer, WeaponTypeClass const * weapon, AbstractClass * target)
 {
+	// Delta 6 CanTarget.MaxHealth=, .MinHealth= (Phobos 0.5).
+	if (!Delta6::Health_Allows(weapon, target)) {
+		return false;
+	}
 	Keys const * const keys = Keys_Of(weapon);
 	if (keys == nullptr || firer == nullptr || target == nullptr) {
 		return true;
@@ -219,7 +224,8 @@ bool Can_Target(TechnoClass const * firer, WeaponTypeClass const * weapon, Abstr
 int Pick_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponTypeClass const * primary,
 	WeaponTypeClass const * secondary)
 {
-	if (!In_Series() || (weapons.empty() && !Delta4::Attached_Filters_Any()) || techno == nullptr || target == nullptr) {
+	if (!In_Series() || (weapons.empty() && !Delta4::Attached_Filters_Any() && !Delta6::Health_Filters_Any())
+		|| techno == nullptr || target == nullptr) {
 		return -1;
 	}
 	// Delta 4 (Phobos 0.4): the attached effects a weapon asks for too.

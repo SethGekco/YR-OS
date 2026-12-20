@@ -6,6 +6,11 @@
 //   CanTarget.IronCurtained= (the [CombatDamage] one for its owner by
 //   default): whether the weapon may fire at an iron-curtained techno
 //   (TechnoClass::GetFireError; gamemd refuses the computer's only).
+// - [Weapon] CanTarget.MaxHealth= (1.0) and CanTarget.MinHealth= (0.0),
+//   a share of Strength ("50%" or 0.5): the weapon takes a techno target
+//   only at or below the first and above the second; a target with no
+//   health left is not asked (Health_Allows, from Delta 3's Can_Target
+//   and Pick_Weapon: the fire error and the weapon choice).
 // - [CombatDamage] AutoTarget.IronCurtained= (yes) and a weapon's own: no,
 //   a human player's techno does not pick an iron-curtained techno by
 //   itself (TechnoClass::CanAutoTargetObject); the computer is not asked.
@@ -47,6 +52,7 @@
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -57,6 +63,13 @@ namespace Delta6 {
 
 namespace {
 
+// CanTarget.MaxHealth=, CanTarget.MinHealth=.
+struct HealthRange
+{
+	double Max = 1.0;
+	double Min = 0.0;
+};
+std::unordered_map<WeaponTypeClass const *, HealthRange> healthRanges;
 bool canTargetHuman = true;  // [CombatDamage] CanTarget.IronCurtained=
 bool canTargetAI = false;    // [CombatDamage] CanTargetAI.IronCurtained=
 bool autoTarget = true;      // [CombatDamage] AutoTarget.IronCurtained=
@@ -154,12 +167,35 @@ void Read_Targeting_Rules(CCINIClass * ini)
 	preciseRepair = ini->ReadBool("General", "FixRepairStepCost", preciseRepair);
 }
 
+// A share: "50%" or 0.5; `value` when not given or not a number.
+double Read_Share(INIClass * ini, char const * section, char const * key, double value)
+{
+	char text[64];
+	if (ini->ReadString(section, key, "", text, sizeof(text)) <= 0) {
+		return value;
+	}
+	char * end = nullptr;
+	double const read = std::strtod(text, &end);
+	if (end == text) {
+		return value;
+	}
+	while (*end == ' ' || *end == '\t') {
+		++end;
+	}
+	return *end == '%' ? read / 100.0 : read;
+}
+
 void Read_Targeting_Weapon(WeaponTypeClass * weapon, INIClass * ini)
 {
 	if (!In_Series() || weapon == nullptr || ini == nullptr) {
 		return;
 	}
 	char const * const section = weapon->ID;
+	if (ini->Exists(section, "CanTarget.MaxHealth") || ini->Exists(section, "CanTarget.MinHealth")) {
+		HealthRange & range = healthRanges[weapon];
+		range.Max = Read_Share(ini, section, "CanTarget.MaxHealth", range.Max);
+		range.Min = Read_Share(ini, section, "CanTarget.MinHealth", range.Min);
+	}
 	bool const target = ini->Exists(section, "CanTarget.IronCurtained");
 	bool const automatic = ini->Exists(section, "AutoTarget.IronCurtained");
 	if (!target && !automatic) {
@@ -253,6 +289,26 @@ bool Curtain_Skipped(TechnoClass const * techno, int weaponIndex, TechnoClass co
 	return !automatic;
 }
 
+bool Health_Filters_Any()
+{
+	return In_Series() && !healthRanges.empty();
+}
+
+bool Health_Allows(WeaponTypeClass const * weapon, AbstractClass const * target)
+{
+	if (healthRanges.empty() || !In_Series() || weapon == nullptr || target == nullptr
+		|| (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return true;
+	}
+	auto const found = healthRanges.find(weapon);
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(target);
+	if (found == healthRanges.end() || techno->Health <= 0) {
+		return true;
+	}
+	double const share = techno->GetHealthPercentage();
+	return share <= found->second.Max && share > found->second.Min;
+}
+
 bool Full_Scan()
 {
 	return In_Series() && fullScan;
@@ -338,6 +394,7 @@ void Reset_Targeting()
 	fullScan = false;
 	preciseRepair = false;
 	weapons.clear();
+	healthRanges.clear();
 	mirages.clear();
 	parasites.clear();
 	ranges.clear();
