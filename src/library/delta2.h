@@ -22,6 +22,7 @@ class INIClass;
 struct Matrix3D;
 class InfantryClass;
 class ObjectClass;
+class ParticleTypeClass;
 class RadSiteClass;
 class SuperWeaponTypeClass;
 class TActionClass;
@@ -425,9 +426,13 @@ void Reset_Controls();
 // key, so many cells drawn at random (the scenario's generator) from
 // those of the spread around it, not its own, where the ore can grow,
 // each given the ore at a stage drawn from the range; true then. False:
-// gamemd's spread to one of the eight neighbours.
+// gamemd's spread to one of the eight neighbours. Delta 6 adds
+// SpawnsTiberium.Particle= (a particle type, found or made by name): one
+// at the centre of each cell given ore, through Ore_Particle (a seam for
+// the tests; the scenario's particle system, 0xA8ED78, SpawnParticle).
 void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini);
 bool Spawn_Tiberium(TerrainClass * terrain);
+extern void (*Ore_Particle)(ParticleTypeClass * type, CoordStruct const & where);
 // The draw behind Spawn_Tiberium: the ore (`type`), up to `most` cells and
 // their stages; -1 for a tree of no such type (gamemd's spread).
 int Plan_Tiberium(TerrainClass const * terrain, int * type, CellStruct * cells, int * stages, int most);

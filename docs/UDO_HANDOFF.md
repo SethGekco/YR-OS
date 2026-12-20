@@ -5003,3 +5003,27 @@ game; the library change not in a game at all.
 **Port:** the same switch at the end of Udo's Revenge's Delta 3
 projectile reader, and GetCenterCoords in its Intended.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) SpawnsTiberium.Particle
+
+**Files:** src/library/delta2ore.cpp (Spawner.Particle read by
+Read_Terrain_Keys from Delta 6; Spawn_Tiberium spawns it; the
+Ore_Particle seam), src/library/delta2.h; tests/delta2ore_test.cpp
+(TestSpawnerParticle). Library code only, under Library::Points.
+
+**What:** [TerrainType] SpawnsTiberium.Particle= (ParticleTypeClass
+FindOrAllocate by name, as an animation's SpawnsParticle=): when the tree
+spawns ore by Phobos's keys, each cell whose IncreaseTiberium answers yes
+gets one particle at its centre (CellClass::GetCoords) from the scenario's
+particle system (0xA8ED78, SpawnParticle). The key alone counts as one of
+the SpawnsTiberium keys (Phobos's spawn, not gamemd's spread). The 0.5
+page lists the key with no description: the cell (not the tree) is our
+reading.
+
+**Checked:** delta2ore_test with real ore growth (the ore's twelve
+overlay types and frames): ore refused, no particle; two cells given ore,
+a particle at each centre; Delta 5 spawns by its keys with no particle.
+Native and win32. Not in a game.
+
+**Port:** the particle read and the spawn after IncreaseTiberium in Udo's
+Revenge's Delta 2 ore spawner.
+

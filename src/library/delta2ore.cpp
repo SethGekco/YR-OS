@@ -1,7 +1,11 @@
 // Library Delta 2 (Phobos 0.2 to 0.2.2.2): [TerrainType]
 // SpawnsTiberium.Type=, .Range=, .GrowthStage=, .CellsPerAnim= (0.2) and
 // [TechnoType] OreGathering.Anims=, .FramesPerDir=, .Tiberiums= (0.2.2);
-// delta2.h.
+// delta2.h. Delta 6 (Phobos 0.5, by Delta_Series()): SpawnsTiberium.Particle=,
+// a particle at each cell the tree puts ore on. The 0.5 page gives the key
+// and no more: where it spawns is the reading (the cell's centre, through
+// the scenario's particle system, as an animation's SpawnsParticle=). The
+// key alone, like the others, has the tree spawn by Phobos's keys.
 
 #include "library/delta2.h"
 
@@ -11,7 +15,10 @@
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
+#include "game/globals.h"
 #include "overlay/overlayclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particletypeclass.h"
 #include "scenario/scenarioclass.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
@@ -37,6 +44,7 @@ struct Spawner
 	int StageHigh = 3;
 	int CellsLow = 1;
 	int CellsHigh = 1;
+	int Particle = -1; // Delta 6 SpawnsTiberium.Particle=: a ParticleTypeClass index
 };
 
 struct Gathering
@@ -145,7 +153,8 @@ void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	static char const * const names[] = {"SpawnsTiberium.Type", "SpawnsTiberium.Range", "SpawnsTiberium.GrowthStage",
 		"SpawnsTiberium.CellsPerAnim"};
-	bool any = false;
+	bool const particle = Delta_Series() >= 6 && ini->Exists(section, "SpawnsTiberium.Particle");
+	bool any = particle;
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -157,6 +166,13 @@ void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini)
 	spawner.Range = ini->ReadInteger(section, "SpawnsTiberium.Range", spawner.Range);
 	Read_Range(ini, section, "SpawnsTiberium.GrowthStage", spawner.StageLow, spawner.StageHigh);
 	Read_Range(ini, section, "SpawnsTiberium.CellsPerAnim", spawner.CellsLow, spawner.CellsHigh);
+	if (particle) {
+		// gamemd's particle keys' way (an animation's SpawnsParticle=):
+		// found or made by name; empty is none.
+		char name[0x80] = {};
+		ini->ReadString(section, "SpawnsTiberium.Particle", "", name, sizeof(name));
+		spawner.Particle = name[0] != '\0' ? ParticleTypeClass::FindOrAllocate(name) : -1;
+	}
 }
 
 void Read_Gathering_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -234,11 +250,33 @@ bool Spawn_Tiberium(TerrainClass * terrain)
 	if (count < 0) {
 		return false;
 	}
+	int const particle = Spawners.find(terrain->Type)->second.Particle;
 	for (int index = 0; index < count; ++index) {
-		MapClass::Instance.GetCellAt(cells[index])->IncreaseTiberium(type, stages[index]);
+		CellClass * const cell = MapClass::Instance.GetCellAt(cells[index]);
+		bool const grown = cell->IncreaseTiberium(type, stages[index]);
+		// Delta 6 SpawnsTiberium.Particle=: where ore was given.
+		if (grown && particle >= 0 && particle < ParticleTypeClass::Array.Count && ParticleTypeClass::Array.Items[particle] != nullptr) {
+			CoordStruct where{};
+			cell->GetCoords(&where);
+			Ore_Particle(ParticleTypeClass::Array.Items[particle], where);
+		}
 	}
 	return true;
 }
+
+namespace {
+
+void Spawn_Ore_Particle(ParticleTypeClass * type, CoordStruct const & where)
+{
+	auto * const system = static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem); // 0xA8ED78
+	if (system != nullptr) {
+		system->SpawnParticle(type, &where);
+	}
+}
+
+} // namespace
+
+void (*Ore_Particle)(ParticleTypeClass * type, CoordStruct const & where) = Spawn_Ore_Particle;
 
 SHPStruct * Ore_Gather_Shape(UnitClass const * unit, SHPStruct * fallback)
 {

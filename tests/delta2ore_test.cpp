@@ -16,7 +16,9 @@
 #include "ini/cciniclass.h"
 #include "library/delta2.h"
 #include "library/library.h"
+#include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "particle/particletypeclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "types/tiberiumclass.h"
 #include "types/weapontypeclass.h"
@@ -25,6 +27,7 @@
 
 #include <cstdio>
 #include <memory>
+#include <vector>
 
 using namespace W10a;
 
@@ -149,6 +152,108 @@ void TestSpawner(World & world)
 	Library::Clear();
 }
 
+// Delta 6 (Phobos 0.5) SpawnsTiberium.Particle=: a particle at the centre
+// of each cell the tree gives ore (IncreaseTiberium yes); none where the
+// ore is refused; Delta 5 reads no such key. The ore grows for real: the
+// ore's twelve overlay types (1 to 12), its frames, and each cell's
+// OverlayData 11 beforehand so that RegisterForGrowth leaves the queues
+// alone (it reads the old amount).
+struct Puff
+{
+	ParticleTypeClass * Type;
+	CoordStruct Where;
+};
+std::vector<Puff> puffs;
+
+void Record_Puff(ParticleTypeClass * type, CoordStruct const & where)
+{
+	puffs.push_back(Puff{type, where});
+}
+
+void TestSpawnerParticle(World & world)
+{
+	world.Reset();
+	Ores ores;
+	OverlayTypeClass more[9];
+	for (int i = 0; i < 9; ++i) {
+		more[i].ArrayIndex = 4 + i;
+		more[i].Tiberium = true;
+		OverlayTypeClass::Array.AddItem(&more[i]);
+	}
+	TerrainTypeClass & tree = *new TerrainTypeClass("D6GTREE"); // kept
+	ParticleTypeClass sparkle("D6GSPARK"); // in the type array till it goes
+	CCINIClass ini;
+	ini.WriteString("D6GTREE", "SpawnsTiberium.Particle", "D6GSPARK");
+	CCINIClass also;
+	also.WriteString("D6GTREE", "SpawnsTiberium.Particle", "D6GSPARK");
+	also.WriteString("D6GTREE", "SpawnsTiberium.CellsPerAnim", "2");
+	FakeTerrain terrain;
+	terrain.Type = &tree;
+	terrain.Location = CoordStruct{8 * 256 + 128, 8 * 256 + 128, 0};
+	bool const savedBuildable = GroundType::Array[static_cast<int>(LandType::Clear)].Buildable;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = true;
+	auto * const seam = Library::Delta2::Ore_Particle;
+	Library::Delta2::Ore_Particle = Record_Puff;
+	int const overlaysBefore = OverlayClass::Array.Count;
+	auto ring = [&](int data) {
+		for (int y = 7; y <= 9; ++y) {
+			for (int x = 7; x <= 9; ++x) {
+				world.At(x, y).OverlayTypeIndex = -1;
+				world.At(x, y).OverlayData = static_cast<unsigned char>(data);
+			}
+		}
+	};
+	auto given = [&] {
+		int count = 0;
+		for (int y = 7; y <= 9; ++y) {
+			for (int x = 7; x <= 9; ++x) {
+				count += world.At(x, y).OverlayData == 3 ? 1 : 0;
+			}
+		}
+		return count;
+	};
+	auto read = [&](Library::Id id, CCINIClass & from) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Terrain_Type(&tree, &from);
+	};
+
+	// The ore refused (no frames): Phobos's spawn (the key alone), no
+	// particle.
+	ring(11);
+	read(Library::Id::Delta6, ini);
+	puffs.clear();
+	Check("delta6 Particle=, the key alone: Phobos's spawn", Library::Delta2::Spawn_Tiberium(&terrain));
+	Check("delta6 Particle=: none where no ore was given", puffs.empty() && given() == 0);
+	// Two cells given ore at stage 3: a particle at each one's centre.
+	ores.Ore.NumFrames = 12;
+	read(Library::Id::Delta6, also);
+	puffs.clear();
+	Check("delta6 Particle=: spawned", Library::Delta2::Spawn_Tiberium(&terrain));
+	bool centred = puffs.size() == 2 && given() == 2
+		&& !(puffs[0].Where.X == puffs[1].Where.X && puffs[0].Where.Y == puffs[1].Where.Y);
+	for (Puff const & puff : puffs) {
+		CellClass & cell = world.At(puff.Where.X / 256, puff.Where.Y / 256);
+		centred = centred && puff.Type == &sparkle && puff.Where.X % 256 == 128 && puff.Where.Y % 256 == 128
+			&& cell.OverlayData == 3;
+	}
+	Check("delta6 Particle=: one at the centre of each cell given ore", centred);
+	// Delta 5 reads the cells key, not the particle.
+	ring(11);
+	read(Library::Id::Delta5, also);
+	puffs.clear();
+	Check("delta5: Phobos's spawn, no Particle=", Library::Delta2::Spawn_Tiberium(&terrain) && puffs.empty()
+		&& given() == 2);
+
+	ring(0);
+	while (OverlayClass::Array.Count > overlaysBefore) {
+		delete OverlayClass::Array.Items[OverlayClass::Array.Count - 1];
+	}
+	Library::Delta2::Ore_Particle = seam;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = savedBuildable;
+	Library::Clear();
+}
+
 void TestInterception(World & world)
 {
 	world.Reset();
@@ -238,6 +343,7 @@ int main()
 	static World world;
 	TestGathering(world);
 	TestSpawner(world);
+	TestSpawnerParticle(world);
 	TestInterception(world);
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
