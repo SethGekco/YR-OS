@@ -4146,6 +4146,13 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 		// with it.
 		Library::Gamma2::Slaves_Follow(this, house);
 	}
+	// LIBRARY Delta4 (Phobos 0.4, listed again in 0.5): a building in its
+	// buildup keeps its Construction mission (no Guard, no idle mode), so
+	// BuildingClass::SetOwningHouse finds it mid-buildup and the buildup
+	// places it; gamemd's Guard, started at once (a building is always
+	// ready for its next mission), ends the buildup here.
+	bool const buildup = Library::Points && WhatAmI() == AbstractType::Building // slot 11
+		&& Library::Delta4::Mid_Buildup(static_cast<BuildingClass *>(this));
 	if (Owner == HouseClass::CurrentPlayer && IsSelected) { // 0xA83D4C; +0x83
 		Deselect(); // slot 84
 	}
@@ -4154,7 +4161,7 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 	if (WhatAmI() != AbstractType::Unit || !static_cast<UnitClass const *>(this)->IsDeployingOrUndeploying()) { // slot 11, asked twice
 		ArchiveTarget = nullptr; // +0x218
 	}
-	if (CurrentMission != Mission::Selling // +0xAC, 0x13
+	if (CurrentMission != Mission::Selling && !buildup // +0xAC, 0x13
 		&& !(WhatAmI() == AbstractType::Unit && static_cast<UnitClass const *>(this)->Type->IsSimpleDeployer // +0x6C4; +0xE13
 			&& CurrentMission == Mission::Unload)) { // 0x10
 		QueueMission(Mission::Guard, true); // slot 122 with 5, 1
@@ -4257,7 +4264,9 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 	if (!keepOrders) {
 		SetDestination(nullptr, true);
 		SetTarget(nullptr);
-		EnterIdleMode(false, true); // slot 289
+		if (!buildup) {
+			EnterIdleMode(false, true); // slot 289
+		}
 	}
 	if (IsRadarTracked) { // +0x423
 		RadarTrackingStop();  // slot 294

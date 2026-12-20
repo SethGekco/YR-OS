@@ -48,7 +48,11 @@ struct Captive : FakeBuilding
 	void QueueMission(Mission mission, bool start) override
 	{
 		events += "queue" + std::to_string(static_cast<int>(mission)) + (start ? "+ " : " ");
+		if (RealMissions) {
+			MissionClass::QueueMission(mission, start); // 0x5B35E0: a building is always ready (slot 128)
+		}
 	}
+	bool RealMissions = false;
 	void RegisterDestruction(TechnoClass * destroyer) override { events += destroyer == nullptr ? "destroyed0 " : "destroyed "; }
 	void vt_entry_48C(bool outerRingsOnly, bool unused, bool forHouse, HouseClass * house) override
 	{
@@ -327,15 +331,22 @@ void TestBuildup()
 		fx.To.InfantrySelfHeal = 1;
 		fx.To.UnitsSelfHeal = 0;
 		fx.To.AirportDocks = 2;
+		building.RealMissions = true;
 		building.BuildingClass::SetOwningHouse(&fx.To, false);
+		building.RealMissions = false;
 		bool const placed = events.find("place+") != std::string::npos;
 		if (delta4) {
+			// The real QueueMission: Guard would start at once and end the
+			// buildup before BuildingClass asks; it is not queued.
+			Check("delta4 buildup: the buildup goes on", building.CurrentMission == Mission::Construction
+				&& building.QueuedMission != Mission::Guard && events.find("queue5") == std::string::npos);
 			Check("delta4 buildup: the new owner's, not placed as captured", building.Owner == &fx.To && !placed);
 			Check("delta4 buildup: the counts stay", fx.From.NumOrePurifiers == 3 && fx.From.AirportDocks == 10
 				&& fx.To.NumOrePurifiers == 0 && fx.To.InfantrySelfHeal == 1 && fx.To.UnitsSelfHeal == 0
 				&& fx.To.AirportDocks == 2);
 		} else {
-			Check("buildup: placed as captured", building.Owner == &fx.To && placed);
+			Check("buildup: Guard at once, placed as captured", building.Owner == &fx.To && placed
+				&& building.CurrentMission == Mission::Guard);
 			Check("buildup: the counts move", fx.From.NumOrePurifiers == 2 && fx.From.AirportDocks == 6
 				&& fx.To.NumOrePurifiers == 1 && fx.To.InfantrySelfHeal == 3 && fx.To.UnitsSelfHeal == 3
 				&& fx.To.AirportDocks == 6);

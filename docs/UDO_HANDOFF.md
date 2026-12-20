@@ -2016,3 +2016,42 @@ checked in a game.
 
 **Port:** yes, with Delta 6. The separate-pointer row ("Separated the
 AirstrikeClass pointer...") is still planned.
+
+### Delta 4 correction, Delta 6 row: a building captured mid-buildup finishes it (2026-12-19)
+
+**Files:**
+- `src/techno/technoclass.cpp` (`TechnoClass::SetOwningHouse`, 0x7014A0).
+- `tests/w12a_buildingowner_test.cpp`.
+- `docs/LIBRARIES.md`: the Delta 4 row is corrected and the Delta 6 row
+  is built.
+- `docs/HUMAN_TESTS.md`.
+
+**Bug in our Delta 4 build.** Delta 4's `Mid_Buildup` (Phobos 0.4:
+"owner changed during buildup") was meant to stop
+`BuildingClass::SetOwningHouse` from placing a building mid-buildup. In
+a game it never took effect:
+- `TechnoClass::SetOwningHouse`, which runs first, calls
+  `QueueMission(Guard, true)`.
+- A building is always ready for its next mission, so Guard starts at
+  once and the Construction mission is gone.
+- By the time `Mid_Buildup` asks, the building is in Guard, so it was
+  still placed as captured.
+- The old test stood in for `QueueMission` and missed this. It now runs
+  the real one, and fails without this change.
+
+**What changes in the game (Delta 4 and later):** for a building
+mid-buildup, `TechnoClass::SetOwningHouse` neither queues Guard nor
+calls `EnterIdleMode`. The buildup plays on. At its end,
+`Mission_Construction` sends the factory link `RequestEndProduction`,
+unlinks, and calls `Place(false)` for the new owner, which gives the
+purifier, dock and self-heal counts once.
+
+**Delta 6 row.** Phobos 0.5's changelog repeats 0.4's text word for
+word, so the same code marks it built. 0.5 names nothing more, so
+nothing more was modelled.
+
+**Checked:** `w12a_buildingowner_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes. Udo's Revenge has Delta 4, so it needs this even without
+Delta 6.
