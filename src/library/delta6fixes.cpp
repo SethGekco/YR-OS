@@ -14,6 +14,10 @@
 // Delta 6 works it out in whole numbers, health times the new Strength
 // over the old, truncated (the same Strength keeps the same health); at
 // least 1, as gamemd.
+//
+// Charges_Ally (FootClass::Mission_Guard and Mission_AreaGuard): an
+// ElectricAssault= foot with nothing to do charges an Overpowerable=
+// building of an ally beside it too, not only one of its own house.
 
 #include "library/delta6.h"
 
@@ -33,6 +37,12 @@ bool No_Threat(TechnoClass const * techno)
 	BuildingClass const * const building = static_cast<BuildingClass const *>(techno);
 	return building->Type != nullptr && building->Type->NeedsEngineer && techno->Owner != nullptr
 		&& techno->Owner->Type != nullptr && techno->Owner->Type->MultiplayPassive;
+}
+
+bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building)
+{
+	return In_Series() && foot != nullptr && building != nullptr && foot->Owner != nullptr
+		&& building->Owner != nullptr && foot->Owner->IsAlliedWith(building->Owner);
 }
 
 int Share_Health(int health, int from, int to, int gamemd)

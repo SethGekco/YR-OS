@@ -36,6 +36,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "platform/keyboard.h"
 #include "platform/time.h"
 #include "rules/rulesclass.h"
@@ -285,6 +286,15 @@ void TestFireError()
 	CheckIs("turret: 0x801 off: FACING", building.BuildingClass::GetFireError(target, 0, false), 2);
 	building.Angle = DirStruct{0xC000, 0}; // half a turn: -0x8000 as a short
 	CheckIs("turret: half a turn: FACING", building.BuildingClass::GetFireError(target, 0, false), 2);
+	// LIBRARY Delta6 (Phobos 0.5's fix): an OmniFire= weapon need not wait
+	// for the turret (gamemd: it does).
+	building.Weapons[0].WeaponType->OmniFire = true;
+	CheckIs("turret: OmniFire, half a turn: FACING (gamemd's)", building.BuildingClass::GetFireError(target, 0, false), 2);
+	Library::Select(Library::Id::Delta6);
+	CheckIs("turret, delta6: OmniFire, half a turn: OK", building.BuildingClass::GetFireError(target, 0, false), 0);
+	building.Weapons[0].WeaponType->OmniFire = false;
+	CheckIs("turret, delta6: not OmniFire: FACING", building.BuildingClass::GetFireError(target, 0, false), 2);
+	Library::Clear();
 	type.TurretAnimIsVoxel = true;
 	building.Angle = DirStruct{0x4001, 0};
 	CheckIs("voxel turret: one off: FACING", building.BuildingClass::GetFireError(target, 0, false), 2);

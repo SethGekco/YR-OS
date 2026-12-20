@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -123,6 +124,16 @@ int BuildingClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 	int const error = TechnoClass::GetFireError(target, weaponIndex, checkRange); // 0x6FC0B0
 	if (error != 0 || !HasTurret()) { // slot 255
 		return error;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): an OmniFire= weapon need not
+		// wait for the turret.
+		if (Library::Delta6::In_Series()) {
+			WeaponStruct const * const weapon = GetWeapon(weaponIndex);
+			if (weapon != nullptr && weapon->WeaponType != nullptr && weapon->WeaponType->OmniFire) {
+				return error;
+			}
+		}
 	}
 	// A turret must point at the target within an eighth of a turn
 	// (0x800), exactly for a voxel turret.

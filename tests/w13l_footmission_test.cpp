@@ -407,6 +407,17 @@ void TestGuard(Houses & h)
 	world->At(5, 4).FirstObject = &enemyCoil;
 	tank.FootClass::Mission_Guard();
 	Check("guard, electric, no coil: an idle action", tank.TargetsSet == 0 && tank.IdleActionUpdates == 1);
+	// LIBRARY Delta6 (Phobos 0.5's fix): an ally's coil is charged too.
+	h.House.Allies |= 1u << (h.Enemy.ArrayIndex & 0x1F);
+	ready();
+	type.Weapon[1].WeaponType = &zap;
+	world->At(5, 4).FirstObject = &enemyCoil;
+	Library::Select(Library::Id::Delta6);
+	tank.FootClass::Mission_Guard();
+	Library::Clear();
+	Check("guard, electric, delta6: an ally's coil charged", tank.TargetsSet == 1 && tank.Target == &enemyCoil
+		&& tank.QueuedMission == Mission::Attack && tank.IdleActionUpdates == 0);
+	h.House.Allies &= ~(1u << (h.Enemy.ArrayIndex & 0x1F));
 	world->Reset();
 	for (FakeBuilding * building : {&enemyCoil, &plain, &coil}) {
 		::Retire(*building);

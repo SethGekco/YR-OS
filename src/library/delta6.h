@@ -89,6 +89,10 @@ bool No_Threat(TechnoClass const * techno);
 // share truncated) before Delta 6.
 int Share_Health(int health, int from, int to, int gamemd);
 
+// An ElectricAssault= foot's idle charge of an Overpowerable= building
+// beside it: an ally's too (delta6fixes.cpp); false before Delta 6.
+bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

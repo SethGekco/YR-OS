@@ -11,6 +11,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -153,7 +154,10 @@ int FootClass::Mission_AreaGuard()
 				continue;
 			}
 			BuildingClass * const building = static_cast<BuildingClass *>(object);
-			if (building->Type->Overpowerable && building->GetOwningHouse() == GetOwningHouse()) { // +0x520, +0x1575; slot 15
+			// LIBRARY Delta6 (Phobos 0.5's fix): an ally's too.
+			if (building->Type->Overpowerable // +0x520, +0x1575
+				&& (building->GetOwningHouse() == GetOwningHouse() // slot 15
+					|| (Library::Points && Library::Delta6::Charges_Ally(this, building)))) {
 				SetTarget(building); // slot 242
 				unknown_bool_68E = true; // +0x68E
 				QueueMission(Mission::Attack, false); // slot 122

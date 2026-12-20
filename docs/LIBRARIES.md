@@ -2459,7 +2459,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed BalloonHover incorrectly considering ground factors when pathfinding (0.5) | vanilla fix | planned |
 | Fixed the issue where the sidebar would not refresh when an unit dies in limbo (0.5) | vanilla fix | planned |
 | Enabled playing ingame movie in non-campaign modes (i.e. trigger action 100 Play Sidebar Movie... and 117 Play Sidebar Movie and pause...) (0.5) | vanilla fix | built 12-19 (Game::PlayMovieInSidebar by index, the movie of trigger actions 100 and 117: in Delta 6 in any game mode, gamemd only in a campaign; modelled: the by-name copy, which nothing in the game calls, keeps gamemd's campaign test; tests/w27b25_movieplay_test.cpp) |
-| ElectricAssault weapons can now auto acquire allies’ overpowerable defenses (0.5) | vanilla fix | planned |
+| ElectricAssault weapons can now auto acquire allies’ overpowerable defenses (0.5) | vanilla fix | built 12-19 (delta6fixes.cpp Charges_Ally, FootClass::Mission_Guard and Mission_AreaGuard, Delta 6: an ElectricAssault= foot with nothing to do charges an Overpowerable= building of an ally beside it too, not only its own house's; tests/w13l_footmission_test.cpp, tests/w13l_footguard_test.cpp) |
 | Fixed the issue that the time for units in the area guard mission to reacquire targets after eliminating the target is significantly longer than that in other missions (0.5) | vanilla fix | planned |
 | Purely visual animations and particles excluded from sync checks (0.5) | vanilla fix | planned |
 | Fixed AI team recruitment inconsistency causing underfilled teams (0.5) | vanilla fix | planned |
@@ -2470,7 +2470,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed incorrect shadow rendering positions for non-Aircraft units with Locomotor=Fly, and for Aircraft units being dragged by warheads with IsLocomotor=yes (0.5) | vanilla fix | planned |
 | Fixed the issue that spawnee or slave would execute some player commands (0.5) | vanilla fix | planned |
 | Fixed the bug that technos do not reset their link with the linked building when deactivated (0.5) | vanilla fix | planned |
-| Fixed an issue where OmniFire was ineffective on buildings with Turret=yes (0.5) | vanilla fix | planned |
+| Fixed an issue where OmniFire was ineffective on buildings with Turret=yes (0.5) | vanilla fix | built 12-19 (BuildingClass::GetFireError, Delta 6: an OmniFire= weapon of a turreted building need not wait for the turret to face the target; tests/w14l_buildingslots_test.cpp) |
 | Fixed an issue where setting a production building as Primary could cause it to enter an unload state (0.5) | vanilla fix | planned |
 | Fixed the issue of significant lagging caused by frequent lighting updates due to the accumulation of a large amount of radsite in a short time (0.5) | vanilla fix | planned |
 | Fixed the bug that AllowAirstrike=no cannot completely prevent air strikes from being launched against it (0.5) | Phobos fix | built 12-19 (Delta 6: the detonation asks AllowAirstrike= and AirstrikeTargets= before the strike is called; Delta 4 and 5 keep 0.4's bug, the weapon choice and cursor only; tests/w14v_detonate_test.cpp) |

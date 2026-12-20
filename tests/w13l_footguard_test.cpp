@@ -439,6 +439,27 @@ void TestAreaGuard(Things & t)
 	CheckIs("electric: the delay", unit.FootClass::Mission_AreaGuard(), expected);
 	Check("electric: the coil east, Attack queued", unit.TargetsSet == 1 && unit.LastTargetSet == &coil
 		&& unit.unknown_bool_68E && unit.QueuedMission == Mission::Attack);
+	// LIBRARY Delta6 (Phobos 0.5's fix): an ally's coil too (the north one
+	// here, the house allied with its owner); gamemd passes it by.
+	t.House.Allies |= 1u << (t.Enemy.ArrayIndex & 0x1F);
+	Ready(t);
+	t.Type.Weapon[1].WeaponType = &zap;
+	world->At(5, 4).FirstObject = &enemyCoil;
+	world->At(6, 4).FirstObject = &plain;
+	world->At(6, 5).FirstObject = &coil;
+	unit.FootClass::Mission_AreaGuard();
+	Check("electric: an ally's coil passed by (gamemd's)", unit.LastTargetSet == &coil);
+	Ready(t);
+	t.Type.Weapon[1].WeaponType = &zap;
+	world->At(5, 4).FirstObject = &enemyCoil;
+	world->At(6, 4).FirstObject = &plain;
+	world->At(6, 5).FirstObject = &coil;
+	Library::Select(Library::Id::Delta6);
+	unit.FootClass::Mission_AreaGuard();
+	Library::Clear();
+	Check("electric, delta6: the ally's coil north", unit.TargetsSet == 1 && unit.LastTargetSet == &enemyCoil
+		&& unit.QueuedMission == Mission::Attack);
+	t.House.Allies &= ~(1u << (t.Enemy.ArrayIndex & 0x1F));
 	// Not ElectricAssault: nothing.
 	Ready(t);
 	shock.ElectricAssault = false;

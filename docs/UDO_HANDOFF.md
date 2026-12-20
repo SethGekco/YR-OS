@@ -1580,3 +1580,28 @@ campaign.
 including whether a pausing movie behaves in a networked game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: OmniFire turrets, charging allies' tesla coils (2026-12-19)
+
+**Files:**
+- `src/building/buildingslots14.cpp` (`BuildingClass::GetFireError`).
+- `src/library/delta6fixes.cpp` (`Charges_Ally`) and `src/library/delta6.h`.
+- `src/foot/footmissions.cpp` (`Mission_Guard`) and `src/foot/footguard.cpp`
+  (`Mission_AreaGuard`).
+- Tests: `tests/w14l_buildingslots_test.cpp`,
+  `tests/w13l_footmission_test.cpp` and `tests/w13l_footguard_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** These are vanilla fixes from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):**
+- **OmniFire on buildings:** a turreted building (`Turret=yes`) firing an
+  `OmniFire=` weapon no longer waits for its turret to face the target.
+- **Tesla coils:** an `ElectricAssault=` unit with nothing to do (guard or
+  area guard) now charges an `Overpowerable=` building of an ally beside
+  it. gamemd charges only its own house's.
+
+**Checked:** the three tests pass on native and win32. Nothing was checked
+in a game.
+
+**Port:** yes, with Delta 6. It touches three engine files.
