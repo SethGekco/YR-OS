@@ -8,6 +8,8 @@
 // declarations only (VC6).
 
 class AbstractClass;
+class BuildingClass;
+class AnimTypeClass;
 class BulletTypeClass;
 class CCINIClass;
 class FootClass;
@@ -20,6 +22,7 @@ class InfantryTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
+class VoxelAnimTypeClass;
 class WarheadTypeClass;
 template <typename T> struct Vector3D;
 
@@ -160,6 +163,32 @@ void Read_Speed_Techno(TechnoTypeClass * type, INIClass * ini);
 int Prone_Speed(InfantryTypeClass const * type, int speed);
 double Damaged_Speed(TechnoTypeClass const * type, double gamemd);
 
+// Small keys (delta6keys.cpp): [BuildingType] DisableDamageSound= and
+// PowerPlant.DamageFactor=, [General] AnimCraterDestroyTiberium= with an
+// AnimType's Crater.DestroyTiberium=, [Warhead] CanKill=.
+// - Quiet_Damage: the techno's damage sounds are not played.
+// - Plant_Output: a building's power output for `output` at full health,
+//   `gamemd` being gamemd's share by health.
+// - Crater_Destroys: whether a Crater= animation takes the cell's ore
+//   (true before Delta 6).
+// - Spared_Damage: the damage a warhead deals to `health`, at most
+//   health - 1 for CanKill=no; `damage` before Delta 6.
+void Read_Keys_Rules(CCINIClass * ini);
+void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini);
+void Read_Keys_Anim(AnimTypeClass * type, INIClass * ini);
+void Read_Keys_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+// [VoxelAnim] Trailer.SpawnDelay= (2): Trailer_Delay, the frames between
+// a debris piece's trailers (2 before Delta 6, at least 1).
+void Read_Voxel_Keys(VoxelAnimTypeClass * type, char const * section, INIClass * ini);
+int Trailer_Delay(VoxelAnimTypeClass const * type);
+// [TechnoType] InitialSpawnsNumber=: the spawns a carrier of `count`
+// starts with (`count` before Delta 6, when not given, or when above it).
+int Initial_Spawns(TechnoClass const * owner, int count);
+bool Quiet_Damage(TechnoClass const * techno);
+int Plant_Output(BuildingClass const * building, int output, int gamemd);
+bool Crater_Destroys(AnimTypeClass const * type);
+int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage);
+
 // A techno the current player sees as its disguise, and that disguise an
 // overlay or a terrain object (a tree): drawn with no Iron Curtain or air
 // strike light and no tint of its own (delta6fixes.cpp); false before
@@ -181,6 +210,7 @@ void Reset_Paradrop();
 void Reset_Projectiles();
 void Reset_Scatter();
 void Reset_Speed();
+void Reset_Keys();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

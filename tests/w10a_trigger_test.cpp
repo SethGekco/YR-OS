@@ -28,6 +28,9 @@
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "runtime/fpu.h"
 #include "session/sessionclass.h"
 #include "team/teamtypeclass.h"
@@ -535,6 +538,25 @@ void TestReceiveDamage()
 		damage = 40;
 		Check("with defenses: no damage left is unaffected", target.Hit(damage, nullptr, false, nullptr, &warhead)
 			== DamageState::Unaffected && damage == 0 && target.Health == 60);
+	}
+
+	// LIBRARY Delta6 CanKill=no (Phobos 0.5): health no lower than 1.
+	{
+		Target target;
+		target.TypePtr = &type;
+		target.Health = 30;
+		WarheadTypeClass & spare = *new WarheadTypeClass("W10ANOKILL"); // kept
+		CCINIClass rules;
+		rules.WriteString("W10ANOKILL", "CanKill", "no");
+		Library::Select(Library::Id::Delta6);
+		Library::Delta6::Read_Keys_Warhead(&spare, &rules);
+		int damage = 50;
+		target.Hit(damage, nullptr, true, nullptr, &spare);
+		Check("CanKill=no, delta6: 1 left", target.Health == 1 && damage == 29 && target.Destructions == 0);
+		damage = 10;
+		target.Hit(damage, nullptr, true, nullptr, &spare);
+		Check("CanKill=no, delta6: at 1, nothing taken", target.Health == 1 && damage == 0);
+		Library::Clear();
 	}
 
 	// Healing.

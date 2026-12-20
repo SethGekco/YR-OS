@@ -2149,7 +2149,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Shield armor inheritance customization (0.5) | tags | planned |
 | Damaged unit image changes (0.5) | tags | planned |
 | Customizable spawns queue (0.5) | tags | planned |
-| Initial spawns number (0.5) | tags | planned |
+| Initial spawns number (0.5) | tags | built 12-19 (`[TechnoType] InitialSpawnsNumber=` (empty: full); delta6keys.cpp Initial_Spawns in SpawnManagerClass's constructor: the carrier starts with that many of its SpawnsNumber= spawns, the other nodes empty and dead, rebuilt after RegenRate= as a lost spawn's (modelled: all of them on the same timer); above SpawnsNumber=, below 0 or empty, full as gamemd; tests/w9a_managers_test.cpp) |
 | Override target under EMP attack behavior (0.5) | tags | planned |
 | Aircraft spawner recycling improvements (custom offset, animation etc.) (0.5) | tags | planned |
 | Technos can maintain a suitable distance after firing (0.5) | tags | planned |
@@ -2171,7 +2171,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Jumpjet Tilts While Moving (0.5) | tags | planned |
 | Spawned aircraft facing to match turret toggle (0.5) | tags | planned |
 | Removed dependency on blowfish.dll (0.5) | tags | planned |
-| Warhead that can not kill (0.5) | tags | planned |
+| Warhead that can not kill (0.5) | tags | built 12-19 (`[Warhead] CanKill=` (yes); delta6keys.cpp Spared_Damage in ObjectClass::ReceiveDamage, after the armor: no, the damage leaves at least 1 health, and a target at 1 takes nothing (modelled); tests/w10a_trigger_test.cpp) |
 | Customize parasite culling targets (0.5) | tags | planned |
 | Overload characteristic dehardcoded (0.5) | tags | planned |
 | RadarInvisible for non-enemy house (0.5) | tags | planned |
@@ -2193,9 +2193,9 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Exclusive SuperWeapon Sidebar (0.5) | tags | planned |
 | Customize the scatter caused by aircraft attack mission (0.5) | tags | planned |
 | Customizable garrison and bunker properties (0.5) | tags | planned |
-| Disable DamageSound for buildings (0.5) | tags | planned |
-| Power plant damage factor (0.5) | tags | planned |
-| Customize whether Crater=yes animation would destroy tiberium (0.5) | tags | planned |
+| Disable DamageSound for buildings (0.5) | tags | built 12-19 (`[BuildingType] DisableDamageSound=` (no); delta6keys.cpp Quiet_Damage: neither the type's DamageSound= (TechnoClass::ReceiveDamage, a hit that changes no state, played twice by gamemd) nor [AudioVisual] BuildingDamageSound= (BuildingClass::ReceiveDamage, turning yellow or red) for that building; no test plays the sound: judged by ear) |
+| Power plant damage factor (0.5) | tags | built 12-19 (`[BuildingType] PowerPlant.DamageFactor=`; delta6keys.cpp Plant_Output in BuildingClass::GetPowerOutput: the output less the part lost to damage times the factor, cut to a whole number, at least 0; not given, gamemd's share by health; tests/buildingwave4b_test.cpp) |
+| Customize whether Crater=yes animation would destroy tiberium (0.5) | tags | built 12-19 (`[General] AnimCraterDestroyTiberium=` (yes), artmd.ini `[AnimType] Crater.DestroyTiberium=` (the [General] one); delta6keys.cpp Crater_Destroys in AnimClass::Middle: no, a Crater=yes animation leaves its cell's ore, where gamemd takes 6 off it; tests/w10a_anim_test.cpp) |
 | Weapon target filtering by health percentage (0.5) | tags | planned |
 | Turretless vehicles with Voxel=no support use FireUp like infantry (0.5) | tags | planned |
 | Infantry support IsGattling=yes (0.5) | tags | planned |
@@ -2204,7 +2204,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allowed faking digital display for InfoType=Health at disguise (0.5) | tags | planned |
 | Warhead activation target health thresholds (0.5) | tags | planned |
 | Customize limit and sound when engineer repair a building (0.5) | tags | planned |
-| Customizable debris trailer anim spawn delay (0.5) | tags | planned |
+| Customizable debris trailer anim spawn delay (0.5) | tags | built 12-19 (`[VoxelAnim] Trailer.SpawnDelay=` (2); delta6keys.cpp Trailer_Delay in VoxelAnimClass::Update: a trailer on the frames that are a multiple of it, gamemd's every other frame; below 1 counts as 1 (modelled); tests/w11u_voxelanim_test.cpp) |
 | Display banner (0.5) | tags | planned |
 | Allows refineries to use multiple ActiveAnim simultaneously (0.5) | tags | planned |
 | Electric/RadBeam trail for laser tails (0.5) | tags | planned |

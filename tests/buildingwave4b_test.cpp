@@ -12,6 +12,9 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "game/globals.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -142,6 +145,29 @@ int main()
 		Check("full health", building.GetPowerOutput() == 100);
 		building.Health = 50;
 		Check("scaled by the health fraction", building.GetPowerOutput() == 50);
+		// LIBRARY Delta6 PowerPlant.DamageFactor= (Phobos 0.5): the lost
+		// half (50) times the factor taken off.
+		{
+			BuildingTypeClass & plant = *new BuildingTypeClass("B4BPLANT"); // kept
+			CCINIClass rules;
+			rules.WriteString("B4BPLANT", "PowerPlant.DamageFactor", "0.5");
+			Library::Select(Library::Id::Delta6);
+			Check("delta6: no factor, gamemd's", building.GetPowerOutput() == 50);
+			Library::Delta6::Read_Keys_Techno(&plant, &rules);
+			building.Type = &plant;
+			plant.Power = 100;
+			plant.Strength = 100;
+			Check("delta6: 0.5 of the lost half", building.GetPowerOutput() == 75);
+			rules.WriteString("B4BPLANT", "PowerPlant.DamageFactor", "3");
+			Library::Delta6::Read_Keys_Techno(&plant, &rules);
+			Check("delta6: never below 0", building.GetPowerOutput() == 0);
+			rules.WriteString("B4BPLANT", "PowerPlant.DamageFactor", "0");
+			Library::Delta6::Read_Keys_Techno(&plant, &rules);
+			Check("delta6: 0 keeps the full output", building.GetPowerOutput() == 100);
+			Library::Clear();
+			Check("cleared: gamemd's", building.GetPowerOutput() == 50);
+			building.Type = &type;
+		}
 		building.HasExtraPowerBonus = true;
 		Check("the extra bonus", building.GetPowerOutput() == 75);
 		building.HasExtraPowerBonus = false;

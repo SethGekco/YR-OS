@@ -17,6 +17,9 @@
 #include "display/displayclass.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/shpstruct.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/priorityqueue.h"
@@ -558,6 +561,22 @@ void TestMiddle()
 	Check("middle: Crater takes 6 units of ore", under.OverlayData == 3);
 	// (The ore keeps smudges off the cell.)
 	Check("middle: no crater on a cell with an overlay", made() == nullptr);
+	// LIBRARY Delta6 (Phobos 0.5): [General] AnimCraterDestroyTiberium=no
+	// keeps the ore.
+	{
+		Library::Select(Library::Id::Delta6);
+		under.OverlayData = 9;
+		anim->Middle();
+		Check("middle: delta6, the ore taken by default", under.OverlayData == 3);
+		CCINIClass rules;
+		rules.WriteString("General", "AnimCraterDestroyTiberium", "no");
+		Library::Delta6::Read_Keys_Rules(&rules);
+		under.OverlayData = 9;
+		anim->Middle();
+		Check("middle: delta6, AnimCraterDestroyTiberium=no keeps the ore", under.OverlayData == 9);
+		made();
+		Library::Clear();
+	}
 	under.OverlayTypeIndex = -1;
 	under.OverlayData = 0;
 	anim->Middle();

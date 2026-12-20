@@ -1,0 +1,198 @@
+// Library Delta 6 (Phobos 0.5): small keys of the 0.5 page; delta6.h.
+//
+// - [BuildingType] DisableDamageSound= (no): the building's damage sounds
+//   are not played: its own DamageSound= (TechnoClass::ReceiveDamage, on
+//   a hit that changes no state) and [AudioVisual] BuildingDamageSound=
+//   (BuildingClass::ReceiveDamage, turning yellow or red).
+// - [BuildingType] PowerPlant.DamageFactor= (1.0): a damaged plant gives
+//   its output less the part its health lost, times the factor, at least
+//   0 (BuildingClass::GetPowerOutput); not given, gamemd's output by the
+//   health share.
+// - [General] AnimCraterDestroyTiberium= (yes) and an AnimType's own
+//   Crater.DestroyTiberium= (artmd.ini): no, a Crater=yes animation leaves
+//   the ore of its cell (AnimClass's crater; gamemd takes 6 off it).
+// - [Warhead] CanKill= (yes): no, its damage leaves at least 1 health
+//   (ObjectClass::ReceiveDamage; a target already at 1 takes nothing).
+// - [TechnoType] InitialSpawnsNumber= (empty: full): a carrier starts
+//   with that many spawns of its SpawnsNumber=, the other nodes empty and
+//   rebuilt after RegenRate= as a lost spawn's are (modelled); above
+//   SpawnsNumber= (or below 0) it starts full (SpawnManagerClass's
+//   constructor).
+// - [VoxelAnim] Trailer.SpawnDelay= (2): a debris piece's trailer on the
+//   frames that are a multiple of it (VoxelAnimClass::Update; gamemd's
+//   every other frame); below 1 counts as 1 (modelled).
+// The output and the damage are whole numbers, the plant's cut (modelled).
+
+#include "library/delta6.h"
+
+#include "animtype/animtypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "ini/cciniclass.h"
+#include "ini/iniclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "voxelanim/voxelanimtypeclass.h"
+
+#include <unordered_map>
+#include <unordered_set>
+
+namespace Library {
+namespace Delta6 {
+
+namespace {
+
+bool CraterTiberium = true; // [General] AnimCraterDestroyTiberium=
+std::unordered_set<TechnoTypeClass const *> quiet;
+std::unordered_map<TechnoTypeClass const *, double> plantFactor;
+std::unordered_map<AnimTypeClass const *, bool> craters;
+std::unordered_set<WarheadTypeClass const *> spare;
+std::unordered_map<VoxelAnimTypeClass const *, int> trailerDelay;
+std::unordered_map<TechnoTypeClass const *, int> initialSpawns;
+
+// InitialSpawnsNumber= given and not empty.
+bool Given_Spawns(INIClass * ini, char const * section)
+{
+	char value[32];
+	return ini->ReadString(section, "InitialSpawnsNumber", "", value, sizeof(value)) > 0;
+}
+
+} // namespace
+
+void Read_Keys_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	CraterTiberium = ini->ReadBool("General", "AnimCraterDestroyTiberium", CraterTiberium);
+}
+
+void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	if (Given_Spawns(ini, type->ID)) {
+		initialSpawns[type] = ini->ReadInteger(type->ID, "InitialSpawnsNumber", -1);
+	} else if (ini->Exists(type->ID, "InitialSpawnsNumber")) {
+		initialSpawns.erase(type); // given empty: full
+	}
+	if (type->WhatAmI() != AbstractType::BuildingType) {
+		return;
+	}
+	if (ini->Exists(type->ID, "DisableDamageSound")) {
+		if (ini->ReadBool(type->ID, "DisableDamageSound", false)) {
+			quiet.insert(type);
+		} else {
+			quiet.erase(type);
+		}
+	}
+	if (ini->Exists(type->ID, "PowerPlant.DamageFactor")) {
+		auto const found = plantFactor.find(type);
+		plantFactor[type] = ini->ReadDouble(type->ID, "PowerPlant.DamageFactor",
+			found != plantFactor.end() ? found->second : 1.0);
+	}
+}
+
+void Read_Keys_Anim(AnimTypeClass * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "Crater.DestroyTiberium")) {
+		return;
+	}
+	auto const found = craters.find(type);
+	craters[type] = ini->ReadBool(type->ID, "Crater.DestroyTiberium", found != craters.end() ? found->second : CraterTiberium);
+}
+
+void Read_Keys_Warhead(WarheadTypeClass * warhead, INIClass * ini)
+{
+	if (!In_Series() || warhead == nullptr || ini == nullptr || !ini->Exists(warhead->ID, "CanKill")) {
+		return;
+	}
+	if (ini->ReadBool(warhead->ID, "CanKill", true)) {
+		spare.erase(warhead);
+	} else {
+		spare.insert(warhead);
+	}
+}
+
+void Read_Voxel_Keys(VoxelAnimTypeClass * type, char const * section, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(section, "Trailer.SpawnDelay")) {
+		return;
+	}
+	auto const found = trailerDelay.find(type);
+	trailerDelay[type] = ini->ReadInteger(section, "Trailer.SpawnDelay", found != trailerDelay.end() ? found->second : 2);
+}
+
+int Trailer_Delay(VoxelAnimTypeClass const * type)
+{
+	if (!In_Series()) {
+		return 2;
+	}
+	auto const found = trailerDelay.find(type);
+	int const delay = found != trailerDelay.end() ? found->second : 2;
+	return delay < 1 ? 1 : delay;
+}
+
+int Initial_Spawns(TechnoClass const * owner, int count)
+{
+	if (!In_Series() || owner == nullptr) {
+		return count;
+	}
+	auto const found = initialSpawns.find(owner->GetTechnoType());
+	if (found == initialSpawns.end() || found->second < 0 || found->second > count) {
+		return count;
+	}
+	return found->second;
+}
+
+bool Quiet_Damage(TechnoClass const * techno)
+{
+	return In_Series() && techno != nullptr && quiet.count(techno->GetTechnoType()) != 0;
+}
+
+int Plant_Output(BuildingClass const * building, int output, int gamemd)
+{
+	if (!In_Series() || building == nullptr) {
+		return gamemd;
+	}
+	auto const found = plantFactor.find(building->Type);
+	if (found == plantFactor.end()) {
+		return gamemd;
+	}
+	double const lost = output - output * building->GetHealthPercentage();
+	int const left = static_cast<int>(output - lost * found->second);
+	return left < 0 ? 0 : left;
+}
+
+bool Crater_Destroys(AnimTypeClass const * type)
+{
+	if (!In_Series()) {
+		return true;
+	}
+	auto const found = craters.find(type);
+	return found != craters.end() ? found->second : CraterTiberium;
+}
+
+int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage)
+{
+	if (!In_Series() || warhead == nullptr || damage < health || spare.count(warhead) == 0) {
+		return damage;
+	}
+	return health - 1;
+}
+
+void Reset_Keys()
+{
+	CraterTiberium = true;
+	quiet.clear();
+	plantFactor.clear();
+	craters.clear();
+	spare.clear();
+	trailerDelay.clear();
+	initialSpawns.clear();
+}
+
+} // namespace Delta6
+} // namespace Library

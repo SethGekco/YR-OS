@@ -9,6 +9,7 @@
 #include "ini/iniclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "particle/particlesystemtypeclass.h"
 #include "platform/stricmp.h"
@@ -100,6 +101,8 @@ bool VoxelAnimTypeClass::LoadFromINI(INIClass * ini)
 		// LIBRARY Delta4 ExplodeOnWater=, Warhead.Detonate=, WakeAnim=,
 		// SplashAnims= (Phobos 0.4).
 		Library::Delta4::Read_Impact_Keys(this, ID, ini);
+		// LIBRARY Delta6 Trailer.SpawnDelay= (Phobos 0.5).
+		Library::Delta6::Read_Voxel_Keys(this, ID, ini);
 	}
 	char const * const section = ID; // +0x24
 	Normalized = ini->ReadBool(section, "Normalized", Normalized);    // +0x294; 0x5295F0

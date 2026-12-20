@@ -819,6 +819,7 @@ void Read_Anim_Type(AnimTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 3) {
 			Delta3::Read_Anim_Type(type, ini);
 			Delta4::Read_Anim_Type(type, ini);
+			Delta6::Read_Keys_Anim(type, ini);
 		}
 	}
 }
@@ -833,6 +834,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta3::Read_Warhead(warhead, ini);
 			Delta4::Read_Warhead(warhead, ini);
 			Delta6::Read_Airstrike_Warhead(warhead, ini);
+			Delta6::Read_Keys_Warhead(warhead, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
@@ -919,6 +921,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Airstrike_Techno(type, ini);
 			Delta6::Read_Paradrop_Techno(type, ini);
 			Delta6::Read_Speed_Techno(type, ini);
+			Delta6::Read_Keys_Techno(type, ini);
 			Delta6::Read_Deploy_Techno(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
@@ -1109,6 +1112,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Paradrop_Rules(ini);
 			Delta6::Read_Scatter_Rules(ini);
 			Delta6::Read_Speed_Rules(ini);
+			Delta6::Read_Keys_Rules(ini);
 			Delta4::Read_Weed_Rules(ini);
 			Delta4::Read_Effect_Types(ini);
 			Delta4::Read_Variable_Rules(ini);

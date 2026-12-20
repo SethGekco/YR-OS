@@ -25,6 +25,9 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "parasite/parasiteclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/com.h"
@@ -254,6 +257,41 @@ void TestManagers()
 		delete empty;
 		Game::IsActive = false;
 		Check("spawns: gone again", SpawnManagerClass::Array.Count == listed);
+	}
+
+	// LIBRARY Delta6 InitialSpawnsNumber= (Phobos 0.5): 1 of 3 made, the
+	// other nodes empty and dead, rebuilt after RegenRate.
+	{
+		UnitTypeClass & carrierType = *new UnitTypeClass("W9ACARRIER"); // kept
+		FakeUnit carrier;
+		carrier.Type = &carrierType;
+		carrier.Owner = &house;
+		CCINIClass keys;
+		keys.WriteString("W9ACARRIER", "InitialSpawnsNumber", "1");
+		Library::Select(Library::Id::Delta6);
+		Library::Delta6::Read_Keys_Techno(&carrierType, &keys);
+		SpawnManagerClass * const few = new SpawnManagerClass(&carrier, &spawnType, 3, 60, 70);
+		Check("initial spawns: three nodes, one made", few->SpawnedNodes.Count == 3 && spawnType.Made.size() == 1);
+		if (few->SpawnedNodes.Count == 3) {
+			SpawnControl * const second = few->SpawnedNodes.Items[1];
+			Check("initial spawns: the others empty and dead for RegenRate", second->Unit == nullptr
+				&& second->Status == SpawnControl::Dead && second->SpawnTimer.TimeLeft == 60
+				&& few->SpawnedNodes.Items[0]->Unit != nullptr);
+		}
+		delete few;
+		spawnType.Drop();
+		keys.WriteString("W9ACARRIER", "InitialSpawnsNumber", "5");
+		Library::Delta6::Read_Keys_Techno(&carrierType, &keys);
+		SpawnManagerClass * const full = new SpawnManagerClass(&carrier, &spawnType, 3, 60, 70);
+		Check("initial spawns: above SpawnsNumber, full", full->SpawnedNodes.Count == 3 && spawnType.Made.size() == 3);
+		delete full;
+		spawnType.Drop();
+		Library::Clear();
+		keys.WriteString("W9ACARRIER", "InitialSpawnsNumber", "1");
+		SpawnManagerClass * const before = new SpawnManagerClass(&carrier, &spawnType, 3, 60, 70);
+		Check("initial spawns: gamemd, full", before->SpawnedNodes.Count == 3 && spawnType.Made.size() == 3);
+		delete before;
+		spawnType.Drop();
 	}
 
 	// SlaveManagerClass::Killed (0x6B0AE0, pinned in

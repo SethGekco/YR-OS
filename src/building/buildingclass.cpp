@@ -13,6 +13,7 @@
 #include "library/delta1.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -299,7 +300,10 @@ int BuildingClass::GetPowerOutput() const
 	}
 	if (output > 0 && HasPower) {
 		// Scaled by the health fraction, truncated (the product is the x87's).
-		return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(output), GetHealthPercentage()));
+		// LIBRARY Delta6 PowerPlant.DamageFactor= (Phobos 0.5).
+		return Library::Points ? Library::Delta6::Plant_Output(this, output,
+			FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(output), GetHealthPercentage())))
+			: FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(output), GetHealthPercentage()));
 	}
 	return 0;
 }

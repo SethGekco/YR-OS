@@ -160,7 +160,8 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 			}
 			[[fallthrough]];
 		case DamageState::NowRed:
-			if (GetTechnoType()->DamageSound == -1) { // slot 33; +0x538
+			// LIBRARY Delta6 DisableDamageSound= (Phobos 0.5): not this either.
+			if (GetTechnoType()->DamageSound == -1 && !(Library::Points && Library::Delta6::Quiet_Damage(this))) { // slot 33; +0x538
 				CoordStruct const where = Location; // +0x9C, copied
 				VocClass::PlayAtPos(RulesClass::Instance->BuildingDamageSound, where, 0); // +0x714; 0x750E20
 			}

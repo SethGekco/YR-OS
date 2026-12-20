@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma4.h"
@@ -850,7 +851,10 @@ void AnimClass::Middle()
 		return;
 	}
 	if (Type->Crater) {
-		cell->ReduceTiberium(6);
+		// LIBRARY Delta6 Crater.DestroyTiberium= (Phobos 0.5).
+		if (!(Library::Points && !Library::Delta6::Crater_Destroys(Type))) {
+			cell->ReduceTiberium(6);
+		}
 		CoordStruct where;
 		GetCoords(&where);
 		if (Type->ForceBigCraters) { // +0x36E

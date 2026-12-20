@@ -40,6 +40,7 @@ void Reset()
 	Reset_Projectiles();
 	Reset_Scatter();
 	Reset_Speed();
+	Reset_Keys();
 }
 
 } // namespace Delta6

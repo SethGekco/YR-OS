@@ -333,6 +333,9 @@ SpawnManagerClass::SpawnManagerClass(TechnoClass * owner, AircraftTypeClass * sp
 	SpawnCount = spawnCount; // +0x2C
 	RegenRate = regenRate;   // +0x30
 	ReloadRate = reloadRate; // +0x34
+	// LIBRARY Delta6 InitialSpawnsNumber= (Phobos 0.5): the nodes past it
+	// start empty, rebuilt after RegenRate.
+	int const initial = Library::Points ? Library::Delta6::Initial_Spawns(owner, SpawnCount) : SpawnCount;
 	for (int i = 0; i < SpawnCount; ++i) {
 		// A failed allocation ends the loop.
 		SpawnControl * const node = new (std::nothrow) SpawnControl;
@@ -341,6 +344,13 @@ SpawnManagerClass::SpawnManagerClass(TechnoClass * owner, AircraftTypeClass * sp
 		}
 		node->SpawnTimer.TimeLeft = 0;                       // +0x10
 		node->SpawnTimer.StartTime = Unsorted::CurrentFrame; // +0x08
+		if (Library::Points && i >= initial) {
+			node->Unit = nullptr;
+			node->Status = SpawnControl::Dead;
+			StartNodeTimer(node->SpawnTimer, RegenRate);
+			SpawnedNodes.AddItem(node);
+			continue;
+		}
 		// Neither the type nor the owner is checked.
 		node->Unit = static_cast<AircraftClass *>(SpawnType->CreateObject(Owner->GetOwningHouse())); // type slot 35; slot 15
 		if (node->Unit == nullptr) {

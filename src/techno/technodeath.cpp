@@ -17,6 +17,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -559,10 +560,11 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	} else if (result != DamageState::Unaffected && result != DamageState::NowRed) {
 		// Unchanged: the damage sound (played twice, quirk kept), and an AI
 		// base's defenders are called.
-		if (GetTechnoType()->DamageSound != -1) { // +0x538
+		// LIBRARY Delta6 DisableDamageSound= (Phobos 0.5): neither.
+		if (GetTechnoType()->DamageSound != -1 && !(Library::Points && Library::Delta6::Quiet_Damage(this))) { // +0x538
 			VocClass::PlayAtPos(GetTechnoType()->DamageSound, Location, 0); // 0x750E20
 		}
-		if (GetTechnoType()->DamageSound != -1) {
+		if (GetTechnoType()->DamageSound != -1 && !(Library::Points && Library::Delta6::Quiet_Damage(this))) {
 			VocClass::PlayAtPos(GetTechnoType()->DamageSound, Location, 0);
 		}
 		// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): no defence called.

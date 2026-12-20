@@ -20,6 +20,7 @@
 #include "graphics/matrix3d.h"
 #include "ini/cciniclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -213,6 +214,27 @@ void Test()
 			Check("delta4 trailer: at the piece's height", at.X == 1000 && at.Y == 2000 && at.Z == 300);
 		}
 		Library::Clear();
+		// LIBRARY Delta6 Trailer.SpawnDelay= (Phobos 0.5): every third
+		// frame.
+		Library::Select(Library::Id::Delta6);
+		CCINIClass art;
+		art.WriteString("W11UPIECE", "Trailer.SpawnDelay", "3");
+		Library::Delta6::Read_Voxel_Keys(&type, "W11UPIECE", &art);
+		// A fresh piece each frame (each makes its trailer, if any, first).
+		int const count = AnimClass::Array.Count;
+		Unsorted::CurrentFrame = 8;
+		TestPiece * const early = MakePiece(type, here, 5);
+		early->Update();
+		Check("delta6 trailer: none on frame 8 of every third", AnimClass::Array.Count == count);
+		Unsorted::CurrentFrame = 9;
+		TestPiece * const slow = MakePiece(type, here, 5);
+		slow->Update();
+		Check("delta6 trailer: one on frame 9", AnimClass::Array.Count == count + 1);
+		Library::Clear();
+		early->TimeToDie = true;
+		early->Update();
+		slow->TimeToDie = true;
+		slow->Update();
 		trailed->TimeToDie = true;
 		trailed->Update();
 		fixed->TimeToDie = true;

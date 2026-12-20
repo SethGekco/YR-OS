@@ -10,6 +10,7 @@
 #include "graphics/surface.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -108,7 +109,9 @@ void VoxelAnimClass::Update()
 		// Every other frame a trailer, at the position truncated, the
 		// height scaled by sqrt(131072) (0xB1D170) and 0.019245008972988385
 		// (0x7F6500) and rounded (a quirk of the executable kept).
-		if (Type->TrailerAnim != nullptr && Unsorted::CurrentFrame % 2 == 0) { // +0x2EC
+		// LIBRARY Delta6 Trailer.SpawnDelay= (Phobos 0.5): its frames.
+		if (Type->TrailerAnim != nullptr
+			&& Unsorted::CurrentFrame % (Library::Points ? Library::Delta6::Trailer_Delay(Type) : 2) == 0) { // +0x2EC
 			// LIBRARY Delta4 (Phobos 0.4): at the piece's own height.
 			CoordStruct const at{FPU::Ftol(Bounce.Coords.X), FPU::Ftol(Bounce.Coords.Y), // +0xC8
 				Library::Points

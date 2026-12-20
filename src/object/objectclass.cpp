@@ -11,6 +11,7 @@
 #include "layer/logicclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -1510,6 +1511,10 @@ DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		return DamageState::Unaffected;
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 CanKill= (Phobos 0.5): no lower than 1.
+		*damage = Library::Delta6::Spared_Damage(warhead, health, *damage);
+	}
 	DamageState result = DamageState::Unchanged;
 	if (health <= *damage) {
 		*damage = health;

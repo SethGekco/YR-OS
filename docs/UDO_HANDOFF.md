@@ -2523,3 +2523,47 @@ multipliers).
 game.
 
 **Port:** yes, with Delta 6. New library file plus two engine call sites.
+
+### Delta 6: six small 0.5 keys (2026-12-19)
+
+**Files:**
+- `src/library/delta6keys.cpp` (new), `src/library/delta6.h`,
+  `src/library/delta6.cpp`, `src/library/library.cpp` (reads and reset).
+- `src/techno/technodeath.cpp`, `src/building/buildingdamage.cpp`
+  (damage sounds).
+- `src/building/buildingclass.cpp` (`GetPowerOutput`, 0x44E7B0).
+- `src/anim/animclass.cpp` (`AnimClass::Middle`, 0x424F00).
+- `src/object/objectclass.cpp` (`ObjectClass::ReceiveDamage`, 0x5F5390).
+- `src/spawn/spawnmanagerclass.cpp` (the constructor, 0x6B6C90).
+- `src/voxelanim/voxelanimtypeini.cpp`, `src/voxelanim/voxelanimupdate.cpp`
+  (`VoxelAnimClass::Update`, 0x749F30).
+- Tests: `buildingwave4b_test`, `w10a_anim_test`, `w10a_trigger_test`,
+  `w11u_voxelanim_test`, `w9a_managers_test`.
+- `docs/LIBRARIES.md`.
+
+**What it changes in the game (Delta 6 only):**
+- `[BuildingType] DisableDamageSound=` (no): the building plays neither
+  its own `DamageSound=` nor `[AudioVisual] BuildingDamageSound=`.
+- `[BuildingType] PowerPlant.DamageFactor=`: a damaged plant's output is
+  its full output less (the part lost to damage x factor), truncated,
+  never below 0. 0 keeps the full output. Not given: gamemd's output.
+- `[General] AnimCraterDestroyTiberium=` (yes) and artmd.ini
+  `[AnimType] Crater.DestroyTiberium=`: no, a `Crater=yes` animation leaves
+  the ore in its cell.
+- `[Warhead] CanKill=` (yes): no, the warhead's damage leaves at least 1
+  health; a target at 1 takes nothing.
+- `[VoxelAnim] Trailer.SpawnDelay=` (2): a debris piece's trailer
+  animation spawns on the frames that are a multiple of it.
+- `[TechnoType] InitialSpawnsNumber=`: a carrier starts with that many
+  spawns; the other nodes start empty and are rebuilt after `RegenRate=`,
+  as a lost spawn is. Above `SpawnsNumber=`, below 0 or empty: full.
+
+**Judgement calls:** the CanKill cap is applied after the armor and also
+for damage that ignores defenses; Trailer.SpawnDelay counts game frames
+(frame number modulo the delay, as gamemd's every other frame); the
+missing initial spawns all wait one RegenRate, together.
+
+**Checked:** the five tests pass on native and win32. The damage sound is
+untested (sound). Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. New library file plus small engine hooks.
