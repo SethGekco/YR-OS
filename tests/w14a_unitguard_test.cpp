@@ -14,6 +14,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fixes.h"
 #include "spawn/slavemanagerclass.h"
@@ -226,6 +227,39 @@ void TestHumanTeleporter()
 		result = r.Unit.UnitClass::Mission_Guard();
 		Check(c.What, FootGuardRan(r, idle, result, chance) && r.Unit.QueuedMission == Mission::None);
 	}
+
+	// A miner that is not a chrono miner, beside its own refinery: gamemd
+	// leaves it guarding; LIBRARY Delta6 (Phobos 0.5's fix) sends it
+	// harvesting; full and moving it is still left alone.
+	r.Type.Teleporter = false;
+	r.Unit.Storage = 0.5;
+	r.Unit.Locomotor = &r.Loco;
+	r.Loco.Moving = false;
+	world->At(4, 6).FirstObject = &ownRefinery;
+	r.Unit.QueuedMission = Mission::None;
+	chance = Rig::NextChance();
+	idle = r.Unit.IdleActionUpdates;
+	result = r.Unit.UnitClass::Mission_Guard();
+	Check("plain miner beside its refinery: foot guard", FootGuardRan(r, idle, result, chance)
+		&& r.Unit.QueuedMission == Mission::None);
+	Library::Select(Library::Id::Delta6);
+	Check("plain miner beside its refinery, delta6: answers 1", r.Unit.UnitClass::Mission_Guard() == 1);
+	Check("plain miner beside its refinery, delta6: Harvest queued", r.Unit.QueuedMission == Mission::Harvest);
+	world->At(4, 6).FirstObject = nullptr;
+	r.Unit.QueuedMission = Mission::None;
+	chance = Rig::NextChance();
+	idle = r.Unit.IdleActionUpdates;
+	result = r.Unit.UnitClass::Mission_Guard();
+	Check("plain miner, enemy refinery beside, delta6: foot guard", FootGuardRan(r, idle, result, chance)
+		&& r.Unit.QueuedMission == Mission::None);
+	r.Unit.Storage = 1.0;
+	r.Loco.Moving = true;
+	chance = Rig::NextChance();
+	idle = r.Unit.IdleActionUpdates;
+	result = r.Unit.UnitClass::Mission_Guard();
+	Check("plain miner, full and moving, delta6: foot guard", FootGuardRan(r, idle, result, chance)
+		&& r.Unit.QueuedMission == Mission::None);
+	Library::Clear();
 
 	world->At(5, 4).FirstObject = nullptr;
 	world->At(6, 4).FirstObject = nullptr;

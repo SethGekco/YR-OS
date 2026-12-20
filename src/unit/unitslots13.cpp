@@ -1,6 +1,7 @@
 #include "unit/unitclass.h"
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -322,7 +323,12 @@ int UnitClass::Mission_Guard()
 					break;
 				}
 			}
-		} else if (Type->Teleporter) { // +0xCD4
+		} else if (Type->Teleporter // +0xCD4
+			// LIBRARY Delta6 (Phobos 0.5's fix): any miner beside its own
+			// refinery goes back, as a chrono miner does; in gamemd one
+			// that ran out of ore idles there for good (it docks, finds
+			// none, moves off the refinery and guards).
+			|| (Library::Points && Library::Delta6::In_Series())) {
 			// A human player's chrono miner beside a refinery of its own
 			// house (north first, clockwise) goes harvesting.
 			CellClass * const cell = GetCell(); // slot 111
@@ -335,8 +341,8 @@ int UnitClass::Mission_Guard()
 				}
 			}
 			// So does a full one whose locomotor is moving (a null locomotor
-			// raises E_POINTER).
-			bool full = GetStoragePercentage() == 1.0; // slot 173; fcompl 0x7E1718
+			// raises E_POINTER); in Delta 6 still only a chrono miner.
+			bool full = Type->Teleporter && GetStoragePercentage() == 1.0; // slot 173; fcompl 0x7E1718
 			if (full) {
 				if constexpr (Fixes::Enabled) {
 					// FIX UnitGuardNoLocomotor: the executable raises a COM

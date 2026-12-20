@@ -2192,3 +2192,37 @@ houses.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: ordinary miners go back to work once ore regrows (2026-12-19)
+
+**Files:**
+- `src/unit/unitslots13.cpp` (`UnitClass::Mission_Guard`, 0x740810).
+- `tests/w14a_unitguard_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- A miner that unloads and finds no ore left becomes "useless", moves
+  off the refinery to a cell beside it, and guards.
+- In guard, a human player's miner goes back to harvesting only if it is
+  a chrono miner (`Teleporter=yes`) beside its own refinery. So a chrono
+  miner keeps retrying and finds regrown ore; any other miner idles
+  there forever.
+
+**What it changes in the game (Delta 6 only):** any human player's miner
+beside a refinery of its own house goes back to harvesting from guard,
+as a chrono miner does. The "full and moving" rule stays chrono-only.
+
+**Modelled (judgement calls):**
+- The Phobos page names no mechanism; this copies gamemd's own chrono
+  miner rule.
+- A miner idle away from a refinery stays idle, as in gamemd.
+- Computer houses are left alone: their miners wait on `IsTiberiumShort`,
+  which nothing clears after it's set. That is outside this row.
+- A player who parks an ordinary miner beside its refinery in guard will
+  see it go out to harvest. A chrono miner already does this in gamemd.
+
+**Checked:** `w14a_unitguard_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
