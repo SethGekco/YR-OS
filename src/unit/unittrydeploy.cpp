@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma7.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
@@ -185,6 +186,11 @@ bool UnitClass::TryToDeploy()
 
 	// The same share of health, truncated, at least 1.
 	int health = FPU::Ftol(FPU::Chop_Multiply(GetHealthPercentage(), static_cast<double>(building->Type->Strength))); // 0x5F5C60; +0xA0
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): no point lost to the x87's
+		// share.
+		health = Library::Delta6::Share_Health(Health, Type->Strength, building->Type->Strength, health);
+	}
 	if (health < 1) {
 		health = 1;
 	}

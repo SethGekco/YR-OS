@@ -83,6 +83,12 @@ int Deploy_Turn(UnitClass * unit);
 // (delta6fixes.cpp; TechnoClass::GetThreatValue): false before Delta 6.
 bool No_Threat(TechnoClass const * techno);
 
+// The health kept by a deploy into a building or an undeploy into a
+// vehicle (delta6fixes.cpp): `health` of Strength `from` as a share of
+// Strength `to`, in whole numbers; gamemd's own value (`gamemd`, its x87
+// share truncated) before Delta 6.
+int Share_Health(int health, int from, int to, int gamemd);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

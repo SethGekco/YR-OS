@@ -5,6 +5,15 @@
 // owned by a MultiplayPassive= house poses no threat, whatever its
 // ThreatPosed=. Modelled: asked where gamemd reads the type's
 // ThreatPosed=; a garrisoned or bunker building keeps gamemd's value.
+//
+// Share_Health (UnitClass::TryToDeploy, BuildingClass's undeploy): the
+// health a vehicle deploying into its DeploysInto= building, or a
+// building undeploying into its UndeploysInto= vehicle, keeps. gamemd
+// takes the health's share of Strength through the x87 and truncates it,
+// so a damaged one loses a point (333 of 1,000 comes out 332). Modelled:
+// Delta 6 works it out in whole numbers, health times the new Strength
+// over the old, truncated (the same Strength keeps the same health); at
+// least 1, as gamemd.
 
 #include "library/delta6.h"
 
@@ -24,6 +33,15 @@ bool No_Threat(TechnoClass const * techno)
 	BuildingClass const * const building = static_cast<BuildingClass const *>(techno);
 	return building->Type != nullptr && building->Type->NeedsEngineer && techno->Owner != nullptr
 		&& techno->Owner->Type != nullptr && techno->Owner->Type->MultiplayPassive;
+}
+
+int Share_Health(int health, int from, int to, int gamemd)
+{
+	if (!In_Series() || from <= 0 || health <= 0) {
+		return gamemd;
+	}
+	long long const share = static_cast<long long>(health) * to / from;
+	return share < 1 ? 1 : static_cast<int>(share);
 }
 
 } // namespace Delta6

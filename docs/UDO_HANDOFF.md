@@ -1498,3 +1498,36 @@ ordinary way. Delta 5 and earlier still sink it.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: hidden allies, deploy health (2026-12-19)
+
+**Files:**
+- `src/techno/technofire.cpp` (`GetFireError`).
+- `src/library/delta6fixes.cpp` (`Share_Health`) and `src/library/delta6.h`.
+- `src/unit/unittrydeploy.cpp` (`UnitClass::TryToDeploy`).
+- `src/building/buildingselling.cpp` (the undeploy).
+- Tests: `tests/w11u_fire_test.cpp` and `tests/delta6fixes_test.cpp`
+  (new).
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** These are vanilla fixes from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):**
+- **Hidden allies:** a cloaked target in a cell the shooter's house
+  doesn't sense can be attacked by any weapon if it belongs to an ally.
+  gamemd allows only a weapon that deals no damage (a repairer). An
+  enemy's hidden unit is still CANT.
+- **Deploy health:** a vehicle deploying into its `DeploysInto=` building,
+  or a building undeploying into its `UndeploysInto=` vehicle, no longer
+  loses a point of health. gamemd's chopped x87 share turns 333 of 1,000
+  into 332.
+  - Modelled: the page doesn't say how. Delta 6 works it out in whole
+    numbers: health × new Strength ÷ old Strength, truncated, at least 1.
+
+**Checked:** `w11u_fire_test` and `delta6fixes_test` pass on native and
+win32. `w15u_trydeploy_test` passes too, but it doesn't reach the
+building being made. `gamma7_sale_test` and `delta4_test` pass on native.
+The two deploy hooks aren't run by any test, only the helper they call.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches three engine files.

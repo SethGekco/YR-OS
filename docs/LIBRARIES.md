@@ -2425,7 +2425,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed MPDebug timer displaying when debug’s visibility is off (0.5) | vanilla fix | planned |
 | Fixed the issue that units will goto farest location if target is closer than MinimumRange (0.5) | vanilla fix | planned |
 | Fixed a bug where units can be promoted when created via trigger actions even if they have Trainable=false (0.5) | vanilla fix | built 12-19 (Reinforcements' group maker, Delta 6: a TeamType's VeteranLevel=2 or 3 promotes only Trainable= types; level 0 still makes rookies; tests/w14a_reinforce_test.cpp) |
-| Fixed the issue where non-repairer units needed sensors to attack cloaked friendly units (0.5) | vanilla fix | planned |
+| Fixed the issue where non-repairer units needed sensors to attack cloaked friendly units (0.5) | vanilla fix | built 12-19 (TechnoClass::GetFireError, Delta 6: a hidden target in an unsensed cell is CANT only when it is not an ally's, whatever the weapon; gamemd also refuses any weapon that deals damage; tests/w11u_fire_test.cpp) |
 | Fixed an issue that rockets do not consider the destination altitude during climbing (0.5) | vanilla fix | planned |
 | Fixed the bug that if object has been removed from LogicClass in Update(), next object will be skip (0.5) | vanilla fix | built 12-19 (LogicClass::Update's object loop, Delta 6: an object Update took out of the logic, itself or one before it, leaves the next one at its index, which is updated in its turn; tests/w17m_logic_test.cpp) |
 | Increased cursor update frequency by setting interval to 1ms instead of 16ms (0.5) | vanilla fix | planned |
@@ -2444,7 +2444,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the issue where the AI’s regular targeting would also target garrisonable buildings (0.5) | vanilla fix | planned |
 | Fixed the issue that the move mission of the jumpjet does not end correctly (0.5) | vanilla fix | planned |
 | AI team garrison scripts now re-evaluate destination immediately instead of trying to garrison ungarrisonable building before changing target (0.5) | vanilla fix | planned |
-| Fixed the bug that DeploysInto and UndeploysInto will make damaged techno lose 1 health (0.5) | vanilla fix | planned |
+| Fixed the bug that DeploysInto and UndeploysInto will make damaged techno lose 1 health (0.5) | vanilla fix | built 12-19 (delta6fixes.cpp Share_Health, UnitClass::TryToDeploy and the undeploy in BuildingClass's selling: in Delta 6 the health kept is worked out in whole numbers, health times the new Strength over the old, truncated, at least 1; gamemd's chopped x87 share loses a point, 333 of 1,000 comes out 332; modelled: the page does not say how; tests/delta6fixes_test.cpp) |
 | Fixed the issue that the Jumpjet must end its movement before starting the next mission (0.5) | vanilla fix | planned |
 | Fixed an issue where parachute units would die upon landing if bridges were destroyed during their descent (0.5) | vanilla fix | planned |
 | Voxel drawing code now skips sections that are invisible (have all zeros in the transform matrix main diagonal, meaning that the scale is 0% on all axes), thus increasing drawing performance for some voxels (0.5) | vanilla fix | planned |

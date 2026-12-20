@@ -166,6 +166,16 @@ void TestTechno(Things & t)
 	t.Target.Curtained = false;
 	t.Target.Visual = 5;
 	Check("fire error: a hidden target with damage to deal is CANT", Base(t, &t.Target) == 6);
+	// LIBRARY Delta6 (Phobos 0.5's fix): a hidden ally's may be attacked by
+	// any weapon; an enemy's stays CANT.
+	t.Target.Owner = &t.House;
+	Check("fire error: a hidden ally's with damage to deal is CANT (gamemd's)", Base(t, &t.Target) == 6);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 fire error: a hidden ally's, any weapon", Base(t, &t.Target) == 0);
+	t.Target.Owner = &t.Enemy;
+	Check("delta6 fire error: a hidden enemy's is CANT", Base(t, &t.Target) == 6);
+	Library::Clear();
 	t.Target.Visual = 0;
 	t.Target.IsTether = true;
 	t.TargetType.BalloonHover = true;

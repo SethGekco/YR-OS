@@ -14,6 +14,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -381,6 +382,11 @@ int BuildingClass::Mission_Selling()
 					}
 					// The same share of health, truncated, at least 1.
 					int share = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(unit->GetType()->Strength), health)); // slot 34; +0xA0
+					if constexpr (Library::Points) {
+						// LIBRARY Delta6 (Phobos 0.5's fix): no point lost to
+						// the x87's share.
+						share = Library::Delta6::Share_Health(Health, Type->Strength, unit->GetType()->Strength, share);
+					}
 					if (share < 1) {
 						share = 1;
 					}

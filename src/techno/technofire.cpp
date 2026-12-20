@@ -114,11 +114,19 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 			return ILLEGAL;
 		}
 		if (techno->VisualCharacter(1, Owner) == 5 && !cell->IsSensedByHouse(Owner->ArrayIndex)) { // slot 26; 0x4870D0; +0x30
-			if (CombatDamage(-1) > 0) { // 0x6F3970
-				return CANT;
-			}
-			if (!techno->Owner->IsAlliedWith(Owner)) { // 0x4F9A50
-				return CANT;
+			if (Library::Points && Library::Delta6::In_Series()) {
+				// LIBRARY Delta6 (Phobos 0.5's fix): an ally's may be
+				// attacked by any weapon, not only by a repairer's.
+				if (!techno->Owner->IsAlliedWith(Owner)) {
+					return CANT;
+				}
+			} else {
+				if (CombatDamage(-1) > 0) { // 0x6F3970
+					return CANT;
+				}
+				if (!techno->Owner->IsAlliedWith(Owner)) { // 0x4F9A50
+					return CANT;
+				}
 			}
 		}
 		if (techno->IsTether && techno->GetTechnoType()->BalloonHover && !techno->IsInAir()) { // +0x418; +0xD6A; slot 21
