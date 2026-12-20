@@ -3645,3 +3645,34 @@ threat tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) aircraft scatter, berserk targets, bolt duration, engineer repair
+
+**Files:** src/library/delta6combat.cpp (new), delta6.h, delta6.cpp,
+library.cpp; src/aircraft/aircraftattack.cpp (ScatterAtTarget);
+src/techno/technofire.cpp (GetFireError), technoweapon.cpp
+(CreateEBolt), technoslots13.cpp (OnFinishRepair's health and sound);
+src/infantry/infantryposition.cpp (the engineer's entry);
+tests/delta6combat_test.cpp (new).
+
+**What:** read only when Delta 6 is chosen:
+- `[General] AircraftFiringForceScatter=` (yes) and an AircraftType's
+  `FiringForceScatter=`: no, the target cell is not scattered.
+- `[General] BerzerkTargeting=` (all): a berserk unit fires only at
+  units of those houses (judged from its own house).
+- A weapon's `Bolt.Duration=` (17, clamped 1 to 31): the bolt's lifetime
+  is set to 1 << (frames - 1), since gamemd draws while it halves
+  0x10000.
+- `EngineerRepairAmount=` (building and engineer; 0 full, negative a
+  percentage of Strength, positive points; the smaller of the two) and
+  a building's `BuildingRepairedSound=`.
+
+**Judgement calls:** BerzerkTargeting's house relation is from the
+berserk unit's owner; a negative repair amount is a share of Strength=.
+
+**Checked:** delta6combat_test and the fire, aircraft attack, slots and
+infantry entry tests pass on native and win32. Nothing was checked in a
+game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 6 plugin files.

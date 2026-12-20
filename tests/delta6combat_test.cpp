@@ -1,0 +1,198 @@
+// Library Delta 6 (Phobos 0.5): delta6combat.cpp. AircraftFiringForceScatter=
+// and FiringForceScatter=, BerzerkTargeting=, Bolt.Duration=,
+// EngineerRepairAmount= and BuildingRepairedSound= (the hooks in the
+// aircraft's attack, GetFireError, CreateEBolt, OnFinishRepair and the
+// engineer's entry are checked by the code review).
+
+#include "w12n_common.h"
+#include "fakes.h"
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "audio/vocclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "ebolt/ebolt.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
+#include "types/weapontypeclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+#include <initializer_list>
+
+using namespace W12n;
+
+namespace {
+
+void Read(Library::Id id, CCINIClass & ini, std::initializer_list<TechnoTypeClass *> types,
+	std::initializer_list<WeaponTypeClass *> weapons = {})
+{
+	Library::Clear();
+	Library::Select(id);
+	Library::Read_General(&ini);
+	for (WeaponTypeClass * weapon : weapons) {
+		Library::Read_Weapon_Type(weapon, &ini);
+	}
+	for (TechnoTypeClass * type : types) {
+		Library::Read_Techno_Type(type, &ini);
+	}
+}
+
+void TestScatter()
+{
+	AircraftTypeClass & quiet = *new AircraftTypeClass("D6CQUIET"); // kept
+	AircraftTypeClass & loud = *new AircraftTypeClass("D6CLOUD");   // kept
+	FakeAircraft quietOne;
+	quietOne.Type = &quiet;
+	FakeAircraft loudOne;
+	loudOne.Type = &loud;
+	CCINIClass ini;
+	ini.WriteString("D6CQUIET", "FiringForceScatter", "no");
+	auto const types = {static_cast<TechnoTypeClass *>(&quiet), static_cast<TechnoTypeClass *>(&loud)};
+	Read(Library::Id::Delta5, ini, types);
+	Check("Delta5: scatters", Library::Delta6::Firing_Scatters(&quietOne));
+	Read(Library::Id::Delta6, ini, types);
+	Check("FiringForceScatter=no: none", !Library::Delta6::Firing_Scatters(&quietOne));
+	Check("[General] default yes", Library::Delta6::Firing_Scatters(&loudOne));
+	ini.WriteString("General", "AircraftFiringForceScatter", "no");
+	ini.WriteString("D6CLOUD", "FiringForceScatter", "yes");
+	Read(Library::Id::Delta6, ini, types);
+	Check("[General] no, the type's own yes", Library::Delta6::Firing_Scatters(&loudOne)
+		&& !Library::Delta6::Firing_Scatters(&quietOne));
+	Library::Clear();
+}
+
+void TestBerzerk()
+{
+	HouseTypeClass & land = *new HouseTypeClass("D6CLAND"); // kept
+	HouseClass & own = *new HouseClass;   // kept
+	HouseClass & enemy = *new HouseClass; // kept
+	own.Type = enemy.Type = &land;
+	own.ArrayIndex = 0;
+	enemy.ArrayIndex = 3;
+	UnitTypeClass & tank = *new UnitTypeClass("D6CTANK"); // kept
+	FakeUnit mad;
+	mad.Type = &tank;
+	mad.Owner = &own;
+	mad.Berzerk = true;
+	FakeUnit friendOne;
+	friendOne.Type = &tank;
+	friendOne.Owner = &own;
+	FakeUnit foe;
+	foe.Type = &tank;
+	foe.Owner = &enemy;
+	CCINIClass ini;
+	ini.WriteString("General", "BerzerkTargeting", "enemies");
+	Read(Library::Id::Delta5, ini, {&tank});
+	Check("Delta5: anyone", !Library::Delta6::Berzerk_Refuses(&mad, &friendOne));
+	Read(Library::Id::Delta6, ini, {&tank});
+	Check("enemies: not its own house's", Library::Delta6::Berzerk_Refuses(&mad, &friendOne));
+	Check("enemies: an enemy's", !Library::Delta6::Berzerk_Refuses(&mad, &foe));
+	mad.Berzerk = false;
+	Check("not berserk: not asked", !Library::Delta6::Berzerk_Refuses(&mad, &friendOne));
+	Library::Clear();
+}
+
+void TestBolt()
+{
+	WeaponTypeClass & quick = *new WeaponTypeClass("D6CQUICK"); // kept
+	WeaponTypeClass & slow = *new WeaponTypeClass("D6CSLOW");   // kept
+	WeaponTypeClass & none = *new WeaponTypeClass("D6CNONE");   // kept
+	WeaponTypeClass & plain = *new WeaponTypeClass("D6CPLAIN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D6CQUICK", "Bolt.Duration", "5");
+	ini.WriteString("D6CSLOW", "Bolt.Duration", "40");
+	ini.WriteString("D6CNONE", "Bolt.Duration", "0");
+	auto const weapons = {&quick, &slow, &none, &plain};
+	Read(Library::Id::Delta5, ini, {}, weapons);
+	{
+		EBolt bolt;
+		Library::Delta6::Bolt_Duration(&bolt, &quick);
+		CheckIs("Delta5: gamemd's 0x10000 (17 frames)", bolt.Lifetime, 0x10000);
+	}
+	Read(Library::Id::Delta6, ini, {}, weapons);
+	auto frames = [](WeaponTypeClass const * weapon) {
+		EBolt bolt;
+		Library::Delta6::Bolt_Duration(&bolt, weapon);
+		int count = 0;
+		while (bolt.Lifetime != 0) {
+			bolt.Lifetime >>= 1; // as Draw_And_Fade, drawn while not 0
+			++count;
+		}
+		return count;
+	};
+	CheckIs("not given: 17 frames", frames(&plain), 17);
+	CheckIs("Bolt.Duration=5: 5 frames", frames(&quick), 5);
+	CheckIs("40: 31 at most", frames(&slow), 31);
+	CheckIs("0: 1 at least", frames(&none), 1);
+	Library::Clear();
+}
+
+void TestEngineer()
+{
+	BuildingTypeClass & depot = *new BuildingTypeClass("D6CDEPOT"); // kept
+	depot.Strength = 1000;
+	BuildingTypeClass & hall = *new BuildingTypeClass("D6CHALL"); // kept
+	hall.Strength = 1000;
+	InfantryTypeClass & fixer = *new InfantryTypeClass("D6CFIXER"); // kept
+	InfantryTypeClass & helper = *new InfantryTypeClass("D6CHELPER"); // kept
+	FakeBuilding depotOne;
+	depotOne.Type = &depot;
+	depotOne.Health = 200;
+	FakeBuilding hallOne;
+	hallOne.Type = &hall;
+	hallOne.Health = 200;
+	FakeInfantry fixerOne;
+	fixerOne.Type = &fixer;
+	FakeInfantry helperOne;
+	helperOne.Type = &helper;
+	CCINIClass ini;
+	ini.WriteString("D6CDEPOT", "EngineerRepairAmount", "-50");
+	ini.WriteString("D6CDEPOT", "BuildingRepairedSound", "D6CNOSUCHSOUND");
+	ini.WriteString("D6CFIXER", "EngineerRepairAmount", "300");
+	auto const types = {static_cast<TechnoTypeClass *>(&depot), static_cast<TechnoTypeClass *>(&hall),
+		static_cast<TechnoTypeClass *>(&fixer), static_cast<TechnoTypeClass *>(&helper)};
+
+	Read(Library::Id::Delta5, ini, types);
+	Library::Delta6::Engineer_Repair(&depotOne, &helperOne);
+	CheckIs("Delta5: full health", Library::Delta6::Repaired_Health(&depotOne, 1000), 1000);
+
+	Read(Library::Id::Delta6, ini, types);
+	Library::Delta6::Engineer_Repair(&depotOne, &helperOne);
+	CheckIs("the building's -50: half its Strength more", Library::Delta6::Repaired_Health(&depotOne, 1000), 700);
+	CheckIs("given once", Library::Delta6::Repaired_Health(&depotOne, 1000), 1000);
+	Library::Delta6::Engineer_Repair(&depotOne, &fixerOne);
+	CheckIs("both given: the smaller, 300", Library::Delta6::Repaired_Health(&depotOne, 1000), 500);
+	Library::Delta6::Engineer_Repair(&hallOne, &fixerOne);
+	CheckIs("the engineer's alone: 300", Library::Delta6::Repaired_Health(&hallOne, 1000), 500);
+	Library::Delta6::Engineer_Repair(&hallOne, &helperOne);
+	CheckIs("neither: full", Library::Delta6::Repaired_Health(&hallOne, 1000), 1000);
+	hallOne.Health = 900;
+	Library::Delta6::Engineer_Repair(&hallOne, &fixerOne);
+	CheckIs("not past Strength=", Library::Delta6::Repaired_Health(&hallOne, 1000), 1000);
+	Library::Delta6::Engineer_Repair(&hallOne, &fixerOne);
+	CheckIs("another building's repair is not this one's", Library::Delta6::Repaired_Health(&depotOne, 1000), 1000);
+	CheckIs("the building's own sound (an unknown name: -1)", Library::Delta6::Repaired_Sound(&depotOne, 7), -1);
+	CheckIs("no sound of its own: [AudioVisual]'s", Library::Delta6::Repaired_Sound(&hallOne, 7), 7);
+	Library::Clear();
+}
+
+} // namespace
+
+int main()
+{
+	static World world;
+	TestScatter();
+	TestBerzerk();
+	TestBolt();
+	TestEngineer();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

@@ -2351,7 +2351,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Bunkerable checks dehardcode (0.5) | tags | planned |
 | No turret unit turn to the target (0.5) | tags | planned |
 | Damage multipliers (0.5) | tags | planned |
-| Customizable duration for electric bolts (0.5) | tags | planned |
+| Customizable duration for electric bolts (0.5) | tags | built 12-20 (delta6combat.cpp Bolt_Duration; TechnoClass::CreateEBolt: from Delta 6, a weapon's `Bolt.Duration=` (17) frames, 1 to 31 (outside that the nearest); gamemd's bolt is drawn while its lifetime of 0x10000 is halved, and the plugin starts it at 2 to the power of the frames less one; bolts made elsewhere (an airburst's, a prism's) keep 17; tests/delta6combat_test.cpp). Not checked in a game |
 | Customizable FLH tracking for electric bolts (0.5) | tags | planned |
 | Extended gattling rate down logic (0.5) | tags | planned |
 | Sell or undeploy building on impact (0.5) | tags | planned |
@@ -2402,7 +2402,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Customizable airstrike flare colors (0.5) | tags | planned |
 | Allowed player’s self-healing effects to be benefited by allied or PlayerControl=true houses (0.5) | tags | planned |
 | Exclusive SuperWeapon Sidebar (0.5) | tags | planned |
-| Customize the scatter caused by aircraft attack mission (0.5) | tags | planned |
+| Customize the scatter caused by aircraft attack mission (0.5) | tags | built 12-20 (delta6combat.cpp Firing_Scatters; AircraftClass's attack, the target cell's scatter: from Delta 6, `[General] AircraftFiringForceScatter=` (yes) and an AircraftType's `FiringForceScatter=` over it: no, an attacking aircraft does not scatter what stands in its target's cell; tests/delta6combat_test.cpp). Not checked in a game |
 | Customizable garrison and bunker properties (0.5) | tags | planned |
 | Disable DamageSound for buildings (0.5) | tags | built 12-19 (`[BuildingType] DisableDamageSound=` (no); delta6keys.cpp Quiet_Damage: neither the type's DamageSound= (TechnoClass::ReceiveDamage, a hit that changes no state, played twice by gamemd) nor [AudioVisual] BuildingDamageSound= (BuildingClass::ReceiveDamage, turning yellow or red) for that building; no test plays the sound: judged by ear) |
 | Power plant damage factor (0.5) | tags | built 12-19 (`[BuildingType] PowerPlant.DamageFactor=`; delta6keys.cpp Plant_Output in BuildingClass::GetPowerOutput: the output less the part lost to damage times the factor, cut to a whole number, at least 0; not given, gamemd's share by health; tests/buildingwave4b_test.cpp) |
@@ -2411,10 +2411,10 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Turretless vehicles with Voxel=no support use FireUp like infantry (0.5) | tags | planned |
 | Infantry support IsGattling=yes (0.5) | tags | planned |
 | Several new Infotypes, no display in specific status and a new single frame display method (0.5) | tags | planned |
-| Targeting limitation for berzerk technos (0.5) | tags | planned |
+| Targeting limitation for berzerk technos (0.5) | tags | built 12-20 (delta6combat.cpp Berzerk_Refuses; TechnoClass::GetFireError, which a unit's own target search asks too: from Delta 6, `[General] BerzerkTargeting=` (all; Affected House names) limits a berserk unit to targets of those houses, judged from the berserk unit's own house (modelled); tests/delta6combat_test.cpp). Not checked in a game |
 | Allowed faking digital display for InfoType=Health at disguise (0.5) | tags | planned |
 | Warhead activation target health thresholds (0.5) | tags | planned |
-| Customize limit and sound when engineer repair a building (0.5) | tags | planned |
+| Customize limit and sound when engineer repair a building (0.5) | tags | built 12-20 (delta6combat.cpp Engineer_Repair, Repaired_Health, Repaired_Sound; InfantryClass's entry into a building and TechnoClass::OnFinishRepair: from Delta 6, `EngineerRepairAmount=` (0) on the building and the engineer: 0 full health, below 0 that percentage of the building's Strength= (modelled), above 0 that much health, the smaller when both are given; a BuildingType's `BuildingRepairedSound=` over [AudioVisual]'s; tests/delta6combat_test.cpp). Not checked in a game |
 | Customizable debris trailer anim spawn delay (0.5) | tags | built 12-19 (`[VoxelAnim] Trailer.SpawnDelay=` (2); delta6keys.cpp Trailer_Delay in VoxelAnimClass::Update: a trailer on the frames that are a multiple of it, gamemd's every other frame; below 1 counts as 1 (modelled); tests/w11u_voxelanim_test.cpp) |
 | Display banner (0.5) | tags | planned |
 | Allows refineries to use multiple ActiveAnim simultaneously (0.5) | tags | planned |

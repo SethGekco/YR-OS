@@ -200,7 +200,10 @@ bool TechnoClass::TriggersCellInset(AbstractClass * target)
 void TechnoClass::OnFinishRepair()
 {
 	Mark(MarkType::Change); // slot 73
-	int const strength = GetTechnoType()->Strength; // slot 33; +0xA0
+	// LIBRARY Delta6 EngineerRepairAmount= (Phobos 0.5): the health the
+	// engineer's repair reaches.
+	int const strength = Library::Points ? Library::Delta6::Repaired_Health(this, GetTechnoType()->Strength)
+										 : GetTechnoType()->Strength; // slot 33; +0xA0
 	Health = strength;          // +0x6C
 	EstimatedHealth = strength; // +0x70
 	if (WhatAmI() != AbstractType::Building) {
@@ -219,7 +222,10 @@ void TechnoClass::OnFinishRepair()
 		}
 	}
 	CoordStruct coords{};
-	VocClass::PlayAt(RulesClass::Instance->BuildingRepairedSound, *GetCoords(&coords)); // +0x1C4; 0x7509E0
+	// LIBRARY Delta6 BuildingRepairedSound= (Phobos 0.5): the type's.
+	VocClass::PlayAt(Library::Points ? Library::Delta6::Repaired_Sound(this, RulesClass::Instance->BuildingRepairedSound)
+									 : RulesClass::Instance->BuildingRepairedSound,
+		*GetCoords(&coords)); // +0x1C4; 0x7509E0
 }
 
 // gamemd 0x70F8F0 TechnoClass::ScanForTiberium(CellStruct *, int, int) const

@@ -16,6 +16,7 @@
 #include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -334,6 +335,8 @@ void InfantryClass::UpdatePosition(int how)
 							Library::Gamma1::Finish_Rubble(rebuilt);
 							return;
 						}
+						// LIBRARY Delta6 EngineerRepairAmount= (Phobos 0.5).
+						Library::Delta6::Engineer_Repair(building, this);
 					}
 					building->OnFinishRepair(); // slot 259
 				}

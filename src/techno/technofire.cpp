@@ -111,6 +111,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if (Berzerk && techno->GetTechnoType()->BerserkFriendly) { // +0x298; slot 33; +0x690
 			return ILLEGAL;
 		}
+		// LIBRARY Delta6 [General] BerzerkTargeting= (Phobos 0.5).
+		if (Library::Points && Library::Delta6::Berzerk_Refuses(this, techno)) {
+			return ILLEGAL;
+		}
 		if (GetTechnoType()->Natural && techno->GetTechnoType()->Unnatural) { // +0x693, +0x694
 			return ILLEGAL;
 		}

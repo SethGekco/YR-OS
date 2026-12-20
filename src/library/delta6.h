@@ -16,6 +16,7 @@ class FootClass;
 class AirstrikeClass;
 class ObjectClass;
 class CellClass;
+class EBolt;
 class HouseClass;
 class INIClass;
 class InfantryTypeClass;
@@ -253,6 +254,29 @@ bool Parasite_Removable(WarheadTypeClass const * warhead, TechnoClass const * pa
 int Guard_Range(TechnoClass const * techno, int guardRange);
 int Max_Guard_Range(TechnoClass const * techno, int cap);
 bool Ignored_For_Center(TechnoClass const * techno);
+// Small combat keys (delta6combat.cpp): [General]
+// AircraftFiringForceScatter= (yes) and an AircraftType's
+// FiringForceScatter=; [General] BerzerkTargeting= (all); a weapon's
+// Bolt.Duration= (17); EngineerRepairAmount= (a BuildingType's and an
+// InfantryType's, 0) and a BuildingType's BuildingRepairedSound=.
+// - Firing_Scatters (AircraftClass's attack): whether the target's cell
+//   is scattered; true before Delta 6.
+// - Berzerk_Refuses (TechnoClass::GetFireError): a berserk techno may not
+//   fire at `target` of a house BerzerkTargeting= leaves out.
+// - Bolt_Duration (TechnoClass::CreateEBolt): the bolt's lifetime.
+// - Engineer_Repair, before TechnoClass::OnFinishRepair: notes the health
+//   the engineer's repair reaches; Repaired_Health (OnFinishRepair) gives
+//   it once for that building, `strength` otherwise; Repaired_Sound, the
+//   building type's BuildingRepairedSound= in place of `sound`.
+void Read_Combat_Rules(CCINIClass * ini);
+void Read_Combat_Techno(TechnoTypeClass * type, INIClass * ini);
+void Read_Combat_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+bool Firing_Scatters(TechnoClass const * aircraft);
+bool Berzerk_Refuses(TechnoClass const * techno, TechnoClass const * target);
+void Bolt_Duration(EBolt * bolt, WeaponTypeClass const * weapon);
+void Engineer_Repair(BuildingClass const * building, TechnoClass const * engineer);
+int Repaired_Health(TechnoClass const * techno, int strength);
+int Repaired_Sound(TechnoClass const * techno, int sound);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -262,6 +286,7 @@ void Reset_Scatter();
 void Reset_Speed();
 void Reset_Keys();
 void Reset_Targeting();
+void Reset_Combat();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -55,6 +56,9 @@ void ScatterAtTarget(AircraftClass * self)
 		// LIBRARY Gamma6 PreventScatter= (Ares 0.7): the warhead of the
 		// weapon at the target.
 		gone = gone || Library::Gamma6::Holds_Scatter(self);
+		// LIBRARY Delta6 AircraftFiringForceScatter=, FiringForceScatter=
+		// (Phobos 0.5).
+		gone = gone || !Library::Delta6::Firing_Scatters(self);
 	}
 	if (gone) {
 		return;
