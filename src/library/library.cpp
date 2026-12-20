@@ -896,6 +896,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Airstrike_Warhead(warhead, ini);
 			Delta6::Read_Keys_Warhead(warhead, ini);
 			Delta6::Read_Targeting_Warhead(warhead, ini);
+			Delta6::Read_Control_Warhead(warhead, ini);
 		}
 		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
 			Beta4::Read_Warhead_Type(warhead, ini);
@@ -1209,6 +1210,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Looks_Rules(ini);
 			Delta6::Read_Harvest_Rules(ini);
 			Delta6::Read_Force_Rules(ini);
+			Delta6::Read_Control_Rules(ini);
 			Delta4::Read_Weed_Rules(ini);
 			Delta4::Read_Effect_Types(ini);
 			Delta4::Read_Variable_Rules(ini);

@@ -621,7 +621,15 @@ bool Capture(CaptureManagerClass * manager, AbstractClass * target, WarheadTypeC
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	ControlArmed = keys != nullptr && keys->ControlAnimGiven;
 	ControlAnim = ControlArmed ? keys->ControlAnim : nullptr;
+	TechnoClass * const techno = target != nullptr
+			&& (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+		? static_cast<TechnoClass *>(target) : nullptr;
+	HouseClass * const former = techno != nullptr ? techno->Owner : nullptr;
 	bool const captured = manager->CaptureUnit(target);
+	if (captured) {
+		// Delta 6 (Phobos 0.5): MindControl.ThreatDelay=.
+		Delta6::Note_Captured(techno, warhead, former);
+	}
 	ControlArmed = false;
 	ControlAnim = nullptr;
 	return captured;

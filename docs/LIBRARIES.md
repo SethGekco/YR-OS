@@ -2365,7 +2365,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Aircraft spawner recycling improvements (custom offset, animation etc.) (0.5) | tags | planned |
 | Technos can maintain a suitable distance after firing (0.5) | tags | planned |
 | Projectile subject to ground check before firing (0.5) | tags | planned |
-| Delay automatic attack on the controlled unit (0.5) | tags | planned |
+| Delay automatic attack on the controlled unit (0.5) | tags | built 12-20 (delta6control.cpp Note_Captured, Threat_Delayed; Delta 2's Capture (the bullet's mind control) and TechnoClass::CanAutoTargetObject: from Delta 6, `[General]` and a warhead's `MindControl.ThreatDelay=` (0 frames): for that long after the warhead's mind control takes a unit, its former owner and that owner's allies do not pick it as a target of their own; an order to attack it still does; not after a permanent capture (the unit held by no controller); tests/delta6combat_test.cpp). Not checked in a game |
 | Parabombs (0.5) | tags | planned |
 | Sinkablity and sinking speed customization (0.5) | tags | planned |
 | Fast access vehicle (0.5) | tags | planned |

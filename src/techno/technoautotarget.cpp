@@ -108,6 +108,11 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 		if (Library::Delta6::Curtain_Skipped(this, weaponIndex, target)) {
 			return false;
 		}
+		// LIBRARY Delta6 MindControl.ThreatDelay= (Phobos 0.5): just taken
+		// from this side.
+		if (Library::Delta6::Threat_Delayed(this, target)) {
+			return false;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.

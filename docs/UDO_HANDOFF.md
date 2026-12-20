@@ -3811,3 +3811,26 @@ native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 4
 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) mind control threat delay
+
+**Files:** src/library/delta6control.cpp (new), delta6.h, delta6.cpp,
+library.cpp, delta2warheads.cpp (Capture notes the capture with the
+unit's owner before it); src/techno/technoautotarget.cpp
+(CanAutoTargetObject); tests/delta6combat_test.cpp.
+
+**What:** `[General]` and a warhead's `MindControl.ThreatDelay=` (0
+frames), read only when Delta 6 is chosen. After the bullet's mind
+control takes a unit, the former owner and its allies skip it in
+CanAutoTargetObject until that many frames have passed. Orders still
+work. A capture that leaves MindControlledBy null (permanent control) is
+not delayed.
+
+**Judgement calls:** "former allies" includes the former owner itself;
+permanent control is read as "no controller".
+
+**Checked:** delta6combat_test and the capture, auto-target and Delta 2
+warhead tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 2
+and Delta 6 plugin files.

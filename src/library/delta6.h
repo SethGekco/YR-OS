@@ -359,6 +359,17 @@ AbstractClass * Return_Target(UnitClass * unit, AbstractClass * archive);
 void Read_Force_Rules(CCINIClass * ini);
 void Read_Force_Techno(TechnoTypeClass * type, INIClass * ini);
 int Forced_Weapon(TechnoClass const * techno, AbstractClass * target);
+// A unit just taken by mind control is left alone a while
+// (delta6control.cpp): [General] and a warhead's MindControl.ThreatDelay=
+// (0 frames).
+// - Note_Captured (Delta 2's Capture, after a capture): the frames start,
+//   for the side of `former` (the unit's owner before).
+// - Threat_Delayed (TechnoClass::CanAutoTargetObject): whether `seeker`
+//   leaves `target` alone.
+void Read_Control_Rules(CCINIClass * ini);
+void Read_Control_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+void Note_Captured(TechnoClass * techno, WarheadTypeClass const * warhead, HouseClass const * former);
+bool Threat_Delayed(TechnoClass const * seeker, TechnoClass const * target);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -374,6 +385,7 @@ void Reset_Overload();
 void Reset_Looks();
 void Reset_Harvest();
 void Reset_Force();
+void Reset_Control();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

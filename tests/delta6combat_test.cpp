@@ -17,6 +17,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta6.h"
 #include "library/library.h"
+#include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -233,6 +234,72 @@ void TestHolds()
 	Library::Clear();
 }
 
+void TestThreatDelay()
+{
+	HouseTypeClass & land = *new HouseTypeClass("D6CTLAND"); // kept
+	HouseClass & victimHouse = *new HouseClass; // kept
+	HouseClass & friendHouse = *new HouseClass; // kept
+	HouseClass & yuri = *new HouseClass;        // kept
+	victimHouse.Type = friendHouse.Type = yuri.Type = &land;
+	victimHouse.ArrayIndex = 4;
+	friendHouse.ArrayIndex = 5;
+	yuri.ArrayIndex = 6;
+	victimHouse.Allies = 1u << 5;
+	friendHouse.Allies = 1u << 4;
+	UnitTypeClass & tank = *new UnitTypeClass("D6CTTANK"); // kept
+	FakeUnit master;
+	master.Type = &tank;
+	master.Owner = &yuri;
+	FakeUnit victim;
+	victim.Type = &tank;
+	victim.Owner = &yuri; // taken
+	victim.MindControlledBy = &master;
+	FakeUnit former;
+	former.Type = &tank;
+	former.Owner = &victimHouse;
+	FakeUnit ally;
+	ally.Type = &tank;
+	ally.Owner = &friendHouse;
+	FakeUnit third;
+	third.Type = &tank;
+	HouseClass & other = *new HouseClass; // kept
+	other.Type = &land;
+	other.ArrayIndex = 7;
+	third.Owner = &other;
+	WarheadTypeClass & psi = *new WarheadTypeClass("D6CTPSI");   // kept
+	WarheadTypeClass & quick = *new WarheadTypeClass("D6CTFAST"); // kept
+	CCINIClass ini;
+	ini.WriteString("General", "MindControl.ThreatDelay", "30");
+	ini.WriteString("D6CTFAST", "MindControl.ThreatDelay", "0");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(&psi, &ini);
+		Library::Read_Warhead_Type(&quick, &ini);
+	};
+	int const now = Unsorted::CurrentFrame;
+	read(Library::Id::Delta5);
+	Library::Delta6::Note_Captured(&victim, &psi, &victimHouse);
+	Check("Delta5: targeted", !Library::Delta6::Threat_Delayed(&former, &victim));
+	read(Library::Id::Delta6);
+	Library::Delta6::Note_Captured(&victim, &psi, &victimHouse);
+	Check("its former owner leaves it", Library::Delta6::Threat_Delayed(&former, &victim));
+	Check("... and its ally", Library::Delta6::Threat_Delayed(&ally, &victim));
+	Check("another house does not", !Library::Delta6::Threat_Delayed(&third, &victim));
+	Unsorted::CurrentFrame = now + 29;
+	Check("29 frames on: still", Library::Delta6::Threat_Delayed(&former, &victim));
+	Unsorted::CurrentFrame = now + 30;
+	Check("30 frames on: over", !Library::Delta6::Threat_Delayed(&former, &victim));
+	Unsorted::CurrentFrame = now;
+	Library::Delta6::Note_Captured(&victim, &quick, &victimHouse);
+	Check("the warhead's own 0: none", !Library::Delta6::Threat_Delayed(&former, &victim));
+	victim.MindControlledBy = nullptr;
+	Library::Delta6::Note_Captured(&victim, &psi, &victimHouse);
+	Check("held by no controller (permanent): none", !Library::Delta6::Threat_Delayed(&former, &victim));
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -243,6 +310,7 @@ int main()
 	TestBolt();
 	TestEngineer();
 	TestHolds();
+	TestThreatDelay();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;
