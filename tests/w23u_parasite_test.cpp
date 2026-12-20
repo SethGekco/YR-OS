@@ -28,6 +28,8 @@
 #include "display/displayclass.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "parasite/parasiteclass.h"
 #include "scenario/scenarioclass.h"
@@ -577,6 +579,60 @@ void TestUpdate()
 		organic.Parasite->Update();
 		Check("Naval or Organic alone: damage", naval.Victim.DamagesReceived == 1 && organic.Victim.DamagesReceived == 1
 			&& naval.Owner.Unlimbos == 0 && organic.Owner.Unlimbos == 0);
+	}
+	// LIBRARY Delta6 (Phobos 0.5): Parasite.ParticleSystem= another system,
+	// Parasite.DisableParticleSystem=yes none, Parasite.CullingTarget=units
+	// a vehicle dealt its whole health and a soldier the weapon's damage.
+	{
+		ParticleSystemTypeClass * const other = W27c2::SystemType(); // kept
+		std::strcpy(other->ID, "D6PSPARK");
+		ParticleSystemTypeClass::Array.AddItem(other);
+		CCINIClass ini;
+		ini.WriteString("D6PARAWH", "Parasite.ParticleSystem", "D6PSPARK");
+		auto read = [&](Scene & scene) {
+			std::strcpy(scene.Owner.Head.ID, "D6PARAWH");
+			Library::Clear();
+			Library::Select(Library::Id::Delta6);
+			Library::Read_General(&ini);
+			Library::Read_Warhead_Type(&scene.Owner.Head, &ini);
+		};
+		{
+			Scene scene(0x5FFF);
+			read(scene);
+			scene.Parasite->Update();
+			Check("delta6 Parasite.ParticleSystem=: that system in place of the sparks",
+				W27c2::MadeSystems(scene.Systems, 1, other, nullptr, nullptr, nullptr));
+		}
+		ini.WriteString("CombatDamage", "Parasite.DisableParticleSystem", "yes");
+		{
+			Scene scene(0x5FFF);
+			read(scene);
+			scene.Parasite->Update();
+			Check("delta6 [CombatDamage] Parasite.DisableParticleSystem=yes: none, the bite all the same",
+				scene.Sparks(0) && scene.Victim.DamagesReceived == 1 && scene.Victim.LastDamage == 25);
+		}
+		ini.WriteString("D6PARAWH", "Parasite.DisableParticleSystem", "no");
+		ini.WriteString("D6PARAWH", "Parasite.CullingTarget", "units");
+		{
+			Scene scene(0x5FFF);
+			read(scene);
+			scene.Parasite->Update();
+			Check("delta6 the warhead's DisableParticleSystem=no: its system again",
+				W27c2::MadeSystems(scene.Systems, 0, other, nullptr, nullptr, nullptr));
+			Check("delta6 CullingTarget=units: a vehicle dealt its whole health, no rock",
+				scene.Victim.DamagesReceived == 1 && scene.Victim.LastDamage == 90
+				&& scene.Victim.LastDamageIgnoredDefenses && scene.Victim.Rocks == 0);
+		}
+		{
+			Scene scene(0, AbstractType::Unit, AbstractType::Infantry);
+			read(scene);
+			scene.Parasite->Update();
+			Check("delta6 CullingTarget=units: a soldier the weapon's damage",
+				scene.Victim.DamagesReceived == 1 && scene.Victim.LastDamage == 25
+				&& !scene.Victim.LastDamageIgnoredDefenses);
+		}
+		Library::Clear();
+		ParticleSystemTypeClass::Array.RemoveItem(ParticleSystemTypeClass::Array.FindItemIndex(other));
 	}
 	world.Rules.DefaultSparkSystem = nullptr;
 	Game::IsActive = false;

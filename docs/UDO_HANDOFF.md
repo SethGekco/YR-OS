@@ -4137,3 +4137,33 @@ tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 3
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) parasite keys
+
+**Files:** new src/library/delta6parasite.cpp; src/library/delta6.h,
+delta6.cpp (Reset_Parasite), library.cpp (Read_General,
+Read_Warhead_Type); src/parasite/parasiteclass.cpp (Update's infantry
+test and spark system, UpdateSquid's SQDG grab); tests/w23u_parasite_test.cpp,
+tests/w17a_squid_test.cpp.
+
+**What:** read only when Delta 6 is chosen.
+- A warhead's `Parasite.ParticleSystem=` (DefaultSparkSystem) and
+  `Parasite.DisableParticleSystem=` (`[CombatDamage]`'s, no): the bite's
+  system, or none (no GameNew at all).
+- A warhead's `Parasite.CullingTarget=` (infantry; none, aircraft,
+  infantry, units, all): the victim kinds dealt their whole health with
+  defenses ignored, gamemd's infantry step; the others go on to the
+  weapon's bite, rock and sparks.
+- `[AudioVisual] Parasite.GrappleAnim=` (SQDG) and a warhead's own: the
+  squid's grab animation in place of the SQDG lookup.
+
+**Judgement calls:** CullingTarget is read as the terror drone's
+infantry kill in ParasiteClass::Update (gamemd's hard-coded culling),
+not the squid's `Culling=` warhead flag, which stays as it is.
+
+**Checked:** w23u_parasite_test, w17a_squid_test, delta6small_test and
+gamma12_warheads_test pass on native and win32. Nothing was checked in a
+game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files; the new .cpp is globbed.

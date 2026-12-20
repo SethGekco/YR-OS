@@ -455,6 +455,20 @@ void Reset_Sink();
 void Reset_Combat();
 void Reset_Anims();
 void Reset_Overload();
+
+// delta6parasite.cpp: a warhead's Parasite.ParticleSystem=,
+// Parasite.DisableParticleSystem= ([CombatDamage]'s), Parasite.CullingTarget=
+// and Parasite.GrappleAnim= ([AudioVisual]'s).
+void Read_Parasite_Rules(CCINIClass * ini);
+void Read_Parasite_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+// The sparks a parasite's bite makes: `stock` (DefaultSparkSystem), the
+// warhead's own, or none.
+ParticleSystemTypeClass * Parasite_Sparks(WarheadTypeClass const * warhead, ParticleSystemTypeClass * stock);
+// Whether a bite deals the victim its whole health (`gamemd`: a soldier).
+bool Parasite_Culls(WarheadTypeClass const * warhead, TechnoClass const * victim, bool gamemd);
+// The squid's grab animation (`stock`: SQDG).
+AnimTypeClass * Grapple_Anim(WarheadTypeClass const * warhead, AnimTypeClass * stock);
+void Reset_Parasite();
 void Reset_Looks();
 void Reset_Harvest();
 void Reset_Force();

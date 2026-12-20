@@ -2383,7 +2383,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Spawned aircraft facing to match turret toggle (0.5) | tags | built 12-20 (delta6anims.cpp Spawn_Facing; SpawnManagerClass's launch: from Delta 6, `[General]` and a TechnoType's `Spawner.UseTurretFacing=` (no): yes, a spawn launched by a carrier with Turret=yes faces the way its turret does (TechnoClass::TurretFacing) instead of the carrier's body; tests/delta6anims_test.cpp). Not checked in a game |
 | Removed dependency on blowfish.dll (0.5) | tags | planned |
 | Warhead that can not kill (0.5) | tags | built 12-19 (`[Warhead] CanKill=` (yes); delta6keys.cpp Spared_Damage in ObjectClass::ReceiveDamage, after the armor: no, the damage leaves at least 1 health, and a target at 1 takes nothing (modelled); tests/w10a_trigger_test.cpp) |
-| Customize parasite culling targets (0.5) | tags | planned |
+| Customize parasite culling targets (0.5) | tags | built 12-20 (delta6parasite.cpp Parasite_Culls; ParasiteClass::Update: from Delta 6, a warhead's `Parasite.CullingTarget=` (infantry; none, aircraft, infantry, units, all): a victim of a listed kind is dealt its whole health, defenses ignored, at each bite, as gamemd deals a soldier; other kinds take the weapon's bite; the squid's `Culling=` is untouched; tests/w23u_parasite_test.cpp). Not checked in a game |
 | Overload characteristic dehardcoded (0.5) | tags | built 12-20 (delta6overload.cpp Overload_Step, Overload; CaptureManagerClass::HandleOverload once its wait is done: from Delta 6, a TechnoType's `Overload.Count=`, `Overload.Damage=`, `Overload.Frames=` (lists, [CombatDamage]'s), `Overload.DeathSound=` ([AudioVisual] MasterMindOverloadDeathSound=), `Overload.ParticleSys=` ([CombatDamage] DefaultSparkSystem=) and `Overload.ParticleSysCount=` (`[CombatDamage] Overload.ParticleSysCount=`, 5) for a controller with InfiniteMindControl=; the lists keep gamemd's meaning; a Damage or Frames list shorter than the step gives its last entry (modelled; gamemd reads past the end); tests/delta6looks_test.cpp). Not checked in a game |
 | RadarInvisible for non-enemy house (0.5) | tags | built 12-20 (delta6looks.cpp Radar_Hidden; RadarClass's drawing of the objects for the player's house: from Delta 6, a TechnoType's `RadarInvisibleToHouse=` (Affected House names; enemies with RadarInvisible=yes, none otherwise) names the houses, by their relation to the owner, whose radar leaves the techno out; tests/delta6looks_test.cpp). Not checked in a game |
 | New Pips.HideIfNoStrength and SelfHealing.EnabledBy additions for shields (0.5) | tags | planned |
@@ -2435,7 +2435,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Use SkipCrushSlowdown=true to avoid the bug related to Accelerates=true and MovementZone=CrushAll (0.5) | tags | planned |
 | Automatic conversion based on ammo (0.5) | tags | planned |
 | Units can customize the attack voice that plays when using more weapons (0.5) | tags | planned |
-| Customize squid grapple animation (0.5) | tags | planned |
+| Customize squid grapple animation (0.5) | tags | built 12-20 (delta6parasite.cpp Grapple_Anim; ParasiteClass::UpdateSquid's grab: from Delta 6, `[AudioVisual] Parasite.GrappleAnim=` (SQDG) and a warhead's own: the animation the squid's grab plays on its victim; none plays none; tests/w17a_squid_test.cpp). Not checked in a game |
 | Auto deploy for GI-like infantry (0.5) | tags | planned |
 | Vehicles that have lost their target can customize the turret direction to align with the vehicle body (0.5) | tags | planned |
 | Reverse engineer warhead (0.5) | tags | planned |
@@ -2498,7 +2498,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Spawns particle when spawns tiberium by terrain (0.5) | tags | planned |
 | Allow jumpjet climbing ignore building height (0.5) | tags | planned |
 | Allow draw SuperWeapon timer as percentage (0.5) | tags | planned |
-| Customize particle system of parasite logic (0.5) | tags | planned |
+| Customize particle system of parasite logic (0.5) | tags | built 12-20 (delta6parasite.cpp Parasite_Sparks; ParasiteClass::Update: from Delta 6, a warhead's `Parasite.ParticleSystem=` (the rules' DefaultSparkSystem) is the system a bite makes on its victim; `[CombatDamage] Parasite.DisableParticleSystem=` (no) and the warhead's own: yes makes none; tests/w23u_parasite_test.cpp). Not checked in a game |
 | Taunt warhead (0.5) | tags | planned |
 | Custom hover vehicles shutdown drowning death (0.5) | tags | built 12-20 (delta6sink.cpp Hover_Drowns; HoverLocomotionClass::Process: from Delta 6, `[General]` and a VehicleType's `HoverDrownable=` (yes): no, a hover vehicle whose power-off kick ends low over water is not dropped into it (gamemd's drown); tests/w13m_hoverprocess_test.cpp, delta6small_test.cpp). Not checked in a game |
 | SHP turret vehicles support the use of *tur.shp files (0.5) | tags | planned |

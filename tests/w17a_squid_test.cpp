@@ -345,6 +345,34 @@ void TestGrab()
 	}
 	AnimTypeClass::ArrayItems = oldItems;
 	AnimTypeClass::ArrayCount = oldCount;
+
+	// LIBRARY Delta6 Parasite.GrappleAnim= (Phobos 0.5): [AudioVisual]'s,
+	// then the warhead's, in place of SQDG.
+	AnimTypeClass * const audio = MakeType("D6GRABAV");
+	AnimTypeClass * const own = MakeType("D6GRABWH");
+	AnimTypeClass::Array.AddItem(audio);
+	AnimTypeClass::Array.AddItem(own);
+	CCINIClass ini;
+	ini.WriteString("AudioVisual", "Parasite.GrappleAnim", "D6GRABAV");
+	for (int pass = 0; pass < 2; ++pass) {
+		Scene scene(0);
+		std::strcpy(scene.Owner.Head.ID, "D6SQUIDW");
+		if (pass == 1) {
+			ini.WriteString("D6SQUIDW", "Parasite.GrappleAnim", "D6GRABWH");
+		}
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(&scene.Owner.Head, &ini);
+		scene.Parasite->UpdateSquid();
+		AnimClass * const anim = scene.Parasite->GrappleAnim;
+		Check(pass == 0 ? "delta6 [AudioVisual] Parasite.GrappleAnim=: its animation"
+						: "delta6 the warhead's Parasite.GrappleAnim=: its own",
+			anim != nullptr && anim->Type == (pass == 0 ? audio : own) && Watching(scene.Parasite));
+	}
+	Library::Clear();
+	AnimTypeClass::Array.RemoveItem(AnimTypeClass::Array.FindItemIndex(audio));
+	AnimTypeClass::Array.RemoveItem(AnimTypeClass::Array.FindItemIndex(own));
 }
 
 void TestHold()

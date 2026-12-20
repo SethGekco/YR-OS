@@ -521,7 +521,11 @@ void ParasiteClass::UpdateSquid()
 		// The grab: the SQDG animation on the victim, watched for its end.
 		Victim->AngleRotatedSideways = 0.0f; // +0x328
 		int const index = AnimTypeClass::FindIndex("SQDG"); // 0x83665C; 0x427CB0
-		AnimTypeClass * const type = index != -1 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+		AnimTypeClass * type = index != -1 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+		// LIBRARY Delta6 Parasite.GrappleAnim= (Phobos 0.5).
+		if constexpr (Library::Points) {
+			type = Library::Delta6::Grapple_Anim(warhead, type);
+		}
 		if (type != nullptr) {
 			// operator new(0x1C8); GrappleAnimGotInvalid is not set here.
 			GrappleAnim = new AnimClass(type, where, 0, 1, 0x600, 0, false); // 0x421EA0
@@ -982,7 +986,13 @@ void ParasiteClass::Update()
 	Victim->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0
 	Victim->ParalysisTimer.TimeLeft = warhead->Paralyzes; // +0x170
 
-	if (Victim->WhatAmI() == AbstractType::Infantry) { // slot 11
+	// LIBRARY Delta6 Parasite.CullingTarget= (Phobos 0.5): the kinds dealt
+	// their whole health.
+	bool cull = Victim->WhatAmI() == AbstractType::Infantry; // slot 11
+	if constexpr (Library::Points) {
+		cull = Library::Delta6::Parasite_Culls(warhead, Victim, cull);
+	}
+	if (cull) {
 		// The infantryman's whole health, defenses ignored.
 		int damage = Victim->Health; // +0x6C
 		Victim->ReceiveDamage(&damage, 0, warhead, Owner, true, true, nullptr); // slot 91
@@ -992,7 +1002,15 @@ void ParasiteClass::Update()
 	// operator new(0x100) and the constructor; the system lists itself and
 	// is not kept.
 	CoordStruct const none = ZeroCoords();
-	GameNew<ParticleSystemClass>(RulesClass::Instance->DefaultSparkSystem, where, nullptr, nullptr, none, nullptr); // +0x1020; 0x62DC50
+	// LIBRARY Delta6 Parasite.ParticleSystem=, Parasite.DisableParticleSystem=
+	// (Phobos 0.5): another system, or none.
+	ParticleSystemTypeClass * sparks = RulesClass::Instance->DefaultSparkSystem; // +0x1020
+	if constexpr (Library::Points) {
+		sparks = Library::Delta6::Parasite_Sparks(warhead, sparks);
+	}
+	if (!Library::Points || sparks != nullptr) {
+		GameNew<ParticleSystemClass>(sparks, where, nullptr, nullptr, none, nullptr); // 0x62DC50
+	}
 	unsigned const raw = Victim->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
 	if (weapon->Anim.Count != 0) { // +0x104
 		AnimTypeClass * const muzzle = weapon->Anim.Items[Direction8(static_cast<unsigned short>(raw))]; // +0xF8
