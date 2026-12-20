@@ -6,6 +6,7 @@
 #include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
@@ -835,7 +836,10 @@ bool RulesClass::Read_AudioVisual(CCINIClass * ini)
 	sound("AirstrikeAttackVoice", AirstrikeAttackVoice);                 // +0x260
 	sound("MindClearedSound", MindClearedSound);                         // +0x264
 	sound("EnterGrinderSound", EnterGrinderSound);                       // +0x268
-	sound("LeaveGrinderSound", LeaveGrinderSound);                       // +0x26C
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		sound("LeaveGrinderSound", LeaveGrinderSound); // +0x26C
+	}
 	sound("EnterBioReactorSound", EnterBioReactorSound);                 // +0x270
 	sound("LeaveBioReactorSound", LeaveBioReactorSound);                 // +0x274
 	sound("ActivateSound", ActivateSound);                               // +0x278

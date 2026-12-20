@@ -16,7 +16,8 @@
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
 // batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30),
-// batch 31 (TestBatch31), batch 32 (TestBatch32) and batch 33 (TestBatch33).
+// batch 31 (TestBatch31), batch 32 (TestBatch32), batch 33 (TestBatch33) and
+// batch 34 (TestBatch34).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2500,6 +2501,34 @@ void TestBatch33()
 	Library::Clear();
 }
 
+// Batch 34: the keys NPatch Extended no longer reads.
+void TestBatch34()
+{
+	CCINIClass ini;
+	ini.WriteString("B4OLDGUN", "DistributedWeaponFire", "yes");
+	ini.WriteString("B4OLDGUN", "Damage", "12");
+	ini.WriteString("B4OLDWH", "Veinhole", "yes");
+	ini.WriteString("B4OLDWH", "Wall", "yes");
+	for (int pass = 0; pass < 3; ++pass) {
+		Library::Clear();
+		if (pass == 1) {
+			Library::Select(Library::Id::Beta4);
+		} else if (pass == 2) {
+			Library::Select(Library::Id::Beta6);
+		}
+		bool const npext = pass == 1;
+		WeaponTypeClass & gun = *new WeaponTypeClass("B4OLDGUN"); // kept
+		WarheadTypeClass & warhead = *new WarheadTypeClass("B4OLDWH"); // kept
+		gun.LoadFromINI(&ini);
+		warhead.LoadFromINI(&ini);
+		Check("withdrawn: DistributedWeaponFire= not read", gun.DistributedWeaponFire == !npext);
+		Check("withdrawn: the weapon's other keys read", gun.Damage == 12);
+		Check("withdrawn: Veinhole= not read", warhead.Veinhole == !npext);
+		Check("withdrawn: the warhead's other keys read", warhead.Wall);
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2737,6 +2766,7 @@ int main()
 	TestBatch31();
 	TestBatch32();
 	TestBatch33();
+	TestBatch34();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

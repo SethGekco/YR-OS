@@ -3319,3 +3319,30 @@ the air falls as when the Magnetron dies.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 34 (the withdrawn keys)
+
+**Files:** `src/library/beta4small.cpp` (Withdrawn), `beta4.h`. Hooks:
+`rules/rulessections.cpp` (IceCrackingWeight=, IceBreakingWeight=,
+AIIonCannonPlugValue=, AIIonCannonHelipadValue=,
+AIIonCannonTempleValue=), `rules/rulesreaders.cpp` (LeaveGrinderSound=),
+`types/technotypeload.cpp` (VoicePrimaryWeaponAttack=,
+VoicePrimaryEliteWeaponAttack=, ImmuneToVeins=, TiberiumHeal=,
+DoubleOwned=, NoAutoFire=, LightningRod=, EnterBioReactorSound=,
+LeaveBioReactorSound=), `types/weapontypeclass.cpp`
+(DistributedWeaponFire=), `bullettype/bullettypeclass.cpp` (Arm=),
+`types/warheadtypeclass.cpp` (Veinhole=). Test: `beta4_test`
+(TestBatch34).
+
+**What it changes:** under Beta 4 and 5 these keys are not read and keep
+their defaults, as NPatch Extended reuses their slots. Beta 6 (NPSE 2.0)
+reads them all.
+
+**Judgement calls:** the [General] TiberiumHeal= (a number) is still
+read; only the techno type's TiberiumHeal= flag is withdrawn. Sparky=
+stays read (#171 restored it).
+
+**Checked:** 11 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

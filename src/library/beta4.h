@@ -461,6 +461,17 @@ bool Friendly_Target_Dropped(TechnoClass const * techno);
 // the stop command (S) drops what a Magnetron holds (the Idle event).
 bool Ground_Crash_Escape(UnitClass * unit);
 bool Stop_Drops(TechnoClass const * techno);
+
+// Batch 34 (beta4small.cpp; Beta 4 and 5). The keys NPatch Extended no
+// longer reads (it reuses their slots): [General] IceCrackingWeight=,
+// IceBreakingWeight=, AIIonCannonPlugValue=, AIIonCannonHelipadValue=,
+// AIIonCannonTempleValue=; [AudioVisual] LeaveGrinderSound=; techno
+// VoicePrimaryWeaponAttack=, VoicePrimaryEliteWeaponAttack=,
+// ImmuneToVeins=, TiberiumHeal=, DoubleOwned=, NoAutoFire=, LightningRod=,
+// EnterBioReactorSound=, LeaveBioReactorSound=; weapon
+// DistributedWeaponFire=; projectile Arm=; warhead Veinhole= keep their
+// defaults (each reader skips them while Withdrawn answers yes).
+bool Withdrawn();
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

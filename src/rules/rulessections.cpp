@@ -772,8 +772,11 @@ bool RulesClass::Read_General(CCINIClass * ini)
 	voxel("ScrapVoxelDebris", ScrapVoxelDebris); // +0x620
 	readInt("CloakingStages", CloakingStages); // +0x628
 	readDouble("ShipSinkingWeight", ShipSinkingWeight); // +0x630
-	readDouble("IceCrackingWeight", IceCrackingWeight); // +0x638
-	readDouble("IceBreakingWeight", IceBreakingWeight); // +0x640
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		readDouble("IceCrackingWeight", IceCrackingWeight); // +0x638
+		readDouble("IceBreakingWeight", IceBreakingWeight); // +0x640
+	}
 	// A signed char read as an integer (its default sign-extended), the
 	// low byte kept.
 	CliffBackImpassability = static_cast<signed char>(ini->ReadInteger(Section, "CliffBackImpassability", CliffBackImpassability)); // +0x664
@@ -901,9 +904,12 @@ bool RulesClass::Read_General(CCINIClass * ini)
 	intList("AIIonCannonMCVValue", AIIonCannonMCVValue); // +0x1258
 	intList("AIIonCannonAPCValue", AIIonCannonAPCValue); // +0x1274
 	intList("AIIonCannonBaseDefenseValue", AIIonCannonBaseDefenseValue); // +0x1290
-	intList("AIIonCannonPlugValue", AIIonCannonPlugValue); // +0x12AC
-	intList("AIIonCannonHelipadValue", AIIonCannonHelipadValue); // +0x12C8
-	intList("AIIonCannonTempleValue", AIIonCannonTempleValue); // +0x12E4
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		intList("AIIonCannonPlugValue", AIIonCannonPlugValue); // +0x12AC
+		intList("AIIonCannonHelipadValue", AIIonCannonHelipadValue); // +0x12C8
+		intList("AIIonCannonTempleValue", AIIonCannonTempleValue); // +0x12E4
+	}
 	readDouble("CloakDelay", CloakDelay); // +0x1410
 	readDouble("GameSpeedBias", GameSpeedBias); // +0x1418
 	readDouble("BaseBias", BaseBias); // +0x1420

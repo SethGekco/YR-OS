@@ -3,6 +3,7 @@
 
 #include "types/technotypeclass.h"
 
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -242,7 +243,10 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	IdleRate = ini->ReadInteger(section, "IdleRate", IdleRate); // +0x298
 	MoveToShroud = ini->ReadBool(section, "MoveToShroud", MoveToShroud); // +0xC8D
 	IsTrain = ini->ReadBool(section, "IsTrain", IsTrain); // +0xC94
-	DoubleOwned = ini->ReadBool(section, "DoubleOwned", DoubleOwned); // +0xC99
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		DoubleOwned = ini->ReadBool(section, "DoubleOwned", DoubleOwned); // +0xC99
+	}
 	GuardRange = ini->ReadLeptons(section, "GuardRange", GuardRange); // +0x5B8
 	Explodes = ini->ReadBool(section, "Explodes", Explodes); // +0xD15
 	DeathWeapon = ReadTypeName<WeaponTypeClass>(ini, section, "DeathWeapon", DeathWeapon); // +0xD18; 0x772FA0
@@ -365,7 +369,9 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	UndeploysInto = ReadTypeName<UnitTypeClass>(ini, section, "UndeploysInto", UndeploysInto); // +0x408
 	PowersUnit = ReadTypeName<UnitTypeClass>(ini, section, "PowersUnit", PowersUnit); // +0x40C
 	PoweredUnit = ini->ReadBool(section, "PoweredUnit", PoweredUnit); // +0x410
-	LightningRod = ini->ReadBool(section, "LightningRod", LightningRod); // +0xD26
+	if (!(Library::Points && Library::Beta4::Withdrawn())) { // LIBRARY Beta4: no longer read
+		LightningRod = ini->ReadBool(section, "LightningRod", LightningRod); // +0xD26
+	}
 	ManualReload = ini->ReadBool(section, "ManualReload", ManualReload); // +0xD24
 	TurretSpins = ini->ReadBool(section, "TurretSpins", TurretSpins); // +0xD21
 	TiltCrashJumpjet = ini->ReadBool(section, "TiltCrashJumpjet", TiltCrashJumpjet); // +0xD22
@@ -380,9 +386,11 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	ChronoInSound = ReadSoundIndex(ini, section, "ChronoInSound", ChronoInSound); // +0x574
 	ChronoOutSound = ReadSoundIndex(ini, section, "ChronoOutSound", ChronoOutSound); // +0x578
 	VoiceHarvest = ReadSoundIndex(ini, section, "VoiceHarvest", VoiceHarvest); // +0x57C
-	VoicePrimaryWeaponAttack = ReadSoundIndex(ini, section, "VoicePrimaryWeaponAttack", VoicePrimaryWeaponAttack); // +0x580
-	VoicePrimaryEliteWeaponAttack
-		= ReadSoundIndex(ini, section, "VoicePrimaryEliteWeaponAttack", VoicePrimaryEliteWeaponAttack); // +0x584
+	if (!(Library::Points && Library::Beta4::Withdrawn())) { // LIBRARY Beta4: no longer read
+		VoicePrimaryWeaponAttack = ReadSoundIndex(ini, section, "VoicePrimaryWeaponAttack", VoicePrimaryWeaponAttack); // +0x580
+		VoicePrimaryEliteWeaponAttack
+			= ReadSoundIndex(ini, section, "VoicePrimaryEliteWeaponAttack", VoicePrimaryEliteWeaponAttack); // +0x584
+	}
 	VoiceSecondaryWeaponAttack
 		= ReadSoundIndex(ini, section, "VoiceSecondaryWeaponAttack", VoiceSecondaryWeaponAttack); // +0x588
 	VoiceSecondaryEliteWeaponAttack
@@ -391,8 +399,10 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	VoiceUndeploy = ReadSoundIndex(ini, section, "VoiceUndeploy", VoiceUndeploy); // +0x594
 	EnterGrinderSound = ReadSoundIndex(ini, section, "EnterGrinderSound", EnterGrinderSound); // +0x598
 	LeaveGrinderSound = ReadSoundIndex(ini, section, "LeaveGrinderSound", LeaveGrinderSound); // +0x59C
-	EnterBioReactorSound = ReadSoundIndex(ini, section, "EnterBioReactorSound", EnterBioReactorSound); // +0x5A0
-	LeaveBioReactorSound = ReadSoundIndex(ini, section, "LeaveBioReactorSound", LeaveBioReactorSound); // +0x5A4
+	if (!(Library::Points && Library::Beta4::Withdrawn())) { // LIBRARY Beta4: no longer read
+		EnterBioReactorSound = ReadSoundIndex(ini, section, "EnterBioReactorSound", EnterBioReactorSound); // +0x5A0
+		LeaveBioReactorSound = ReadSoundIndex(ini, section, "LeaveBioReactorSound", LeaveBioReactorSound); // +0x5A4
+	}
 	ActivateSound = ReadSoundIndex(ini, section, "ActivateSound", ActivateSound); // +0x5A8
 	DeactivateSound = ReadSoundIndex(ini, section, "DeactivateSound", DeactivateSound); // +0x5AC
 	MindClearedSound = ReadSoundIndex(ini, section, "MindClearedSound", MindClearedSound); // +0x5B0
@@ -572,7 +582,9 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	Invisible = ini->ReadBool(section, "Invisible", Invisible); // +0xC9A
 	RadarVisible = ini->ReadBool(section, "RadarVisible", RadarVisible); // +0xC9B
 	SelfHealing = ini->ReadBool(section, "SelfHealing", SelfHealing); // +0xD14
-	NoAutoFire = ini->ReadBool(section, "NoAutoFire", NoAutoFire); // +0xD20
+	if (!(Library::Points && Library::Beta4::Withdrawn())) { // LIBRARY Beta4: no longer read
+		NoAutoFire = ini->ReadBool(section, "NoAutoFire", NoAutoFire); // +0xD20
+	}
 	ROT = ini->ReadInteger(section, "ROT", ROT); // +0x71C
 	Passengers = ini->ReadInteger(section, "Passengers", Passengers); // +0x5E0
 	FireAngle = ini->ReadInteger(section, "FireAngle", FireAngle); // +0x3D0
@@ -580,8 +592,10 @@ bool TechnoTypeClass::LoadFromINI(INIClass * ini)
 	UndeployDelay = ini->ReadInteger(section, "UndeployDelay", UndeployDelay); // +0x6C4
 	Disableable = ini->ReadBool(section, "Disableable", Disableable); // +0xC97
 	ToProtect = ini->ReadBool(section, "ToProtect", ToProtect); // +0xC96
-	TiberiumHeal = ini->ReadBool(section, "TiberiumHeal", TiberiumHeal); // +0xC92
-	ImmuneToVeins = ini->ReadBool(section, "ImmuneToVeins", ImmuneToVeins); // +0xC91
+	if (!(Library::Points && Library::Beta4::Withdrawn())) { // LIBRARY Beta4: no longer read
+		TiberiumHeal = ini->ReadBool(section, "TiberiumHeal", TiberiumHeal); // +0xC92
+		ImmuneToVeins = ini->ReadBool(section, "ImmuneToVeins", ImmuneToVeins); // +0xC91
+	}
 	AllowedToStartInMultiplayer
 		= ini->ReadBool(section, "AllowedToStartInMultiplayer", AllowedToStartInMultiplayer); // +0x6D5
 	StupidHunt = ini->ReadBool(section, "StupidHunt", StupidHunt); // +0x6D4

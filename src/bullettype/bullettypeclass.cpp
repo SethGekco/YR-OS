@@ -2,6 +2,7 @@
 
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -128,7 +129,10 @@ bool BulletTypeClass::LoadFromINI(INIClass * ini)
 		return false;
 	}
 	char const * const section = ID; // +0x24
-	Arm = ini->ReadInteger(section, "Arm", Arm);                                // +0x2F0
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		Arm = ini->ReadInteger(section, "Arm", Arm); // +0x2F0
+	}
 	ROT = ini->ReadInteger(section, "ROT", ROT);                                // +0x2DC
 	CourseLockDuration = ini->ReadInteger(section, "CourseLockDuration", CourseLockDuration); // +0x2E0
 	Elasticity = ini->ReadDouble(section, "Elasticity", Elasticity);            // +0x2C8

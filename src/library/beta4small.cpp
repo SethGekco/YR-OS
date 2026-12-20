@@ -58,5 +58,10 @@ bool Stop_Drops(TechnoClass const * techno)
 	return Fix(74) && techno != nullptr && techno->LocomotorTarget != nullptr;
 }
 
+bool Withdrawn()
+{
+	return In_Series();
+}
+
 } // namespace Beta4
 } // namespace Library

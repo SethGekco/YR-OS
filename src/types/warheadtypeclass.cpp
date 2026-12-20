@@ -128,6 +128,7 @@ void WarheadTypeClass::ComputeCRC(CRCEngine & crc) const
 }
 
 #include "library/alpha8.h"
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
@@ -418,7 +419,10 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	readBool("PsychicDamage", PsychicDamage);
 	readBool("AffectsAllies", AffectsAllies);
 	readBool("Bullets", Bullets);
-	readBool("Veinhole", Veinhole);                // +0x17B
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		readBool("Veinhole", Veinhole); // +0x17B
+	}
 	readInt("ShakeXlo", ShakeXlo);                 // +0x17C
 	readInt("ShakeXhi", ShakeXhi);
 	readInt("ShakeYlo", ShakeYlo);

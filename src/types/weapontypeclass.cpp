@@ -1,5 +1,6 @@
 #include "types/weapontypeclass.h"
 
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/library.h"
@@ -240,7 +241,10 @@ bool WeaponTypeClass::LoadFromINI(INIClass * ini)
 	readBool("UseFireParticles", UseFireParticles);           // +0x129
 	readBool("UseSparkParticles", UseSparkParticles);         // +0x12A
 	readBool("OmniFire", OmniFire);                           // +0x12B
-	readBool("DistributedWeaponFire", DistributedWeaponFire); // +0x12C
+	// LIBRARY Beta4 (NPatch Extended): no longer read (slots it reuses).
+	if (!(Library::Points && Library::Beta4::Withdrawn())) {
+		readBool("DistributedWeaponFire", DistributedWeaponFire); // +0x12C
+	}
 	readBool("IsRailgun", IsRailgun);                         // +0x12D
 	readBool("Lobber", Lobber);                               // +0x12E
 
