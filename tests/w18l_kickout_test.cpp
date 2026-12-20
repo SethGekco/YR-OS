@@ -697,6 +697,18 @@ void TestBasePlan()
 		&& n.LastUnlimboFacing == DirType::North && n.InitAtUnlimbo == 0);
 	Check("node: the choice reset, nodes kept", things->House.ProducingBuildingTypeIndex == -1 && nodes.Count == 2
 		&& nodes.Items[1].MapCoords.X == 9);
+	Check("node: the factory not told (gamemd)", b.RadioCommandsReceived == 0);
+	// LIBRARY Delta6 (Phobos 0.5's fix): told the production is over, as a
+	// human's placement tells it (BuildingClass::ReceiveCommand, tested on
+	// its own: Guard queued, a construction yard's ProductionAnim).
+	plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+	things->House.ProducingBuildingTypeIndex = 0;
+	Library::Select(Library::Id::Delta6);
+	CheckIs("node, delta6: placed", b.BuildingClass::KickOutUnit(&n, Zero), 2);
+	Library::Clear();
+	Check("node, delta6: the factory told", b.RadioCommandsReceived == 1
+		&& b.LastRadioCommandReceived == RadioCommand::RequestEndProduction);
+	b.RadioCommandsReceived = 0;
 
 	// A wall tower takes the next defence node's place (the tower's
 	// cell, from its Location).

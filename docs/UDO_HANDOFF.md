@@ -1907,3 +1907,28 @@ that leaves the building above `ConditionYellow`, the damage smoke stops.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: the AI's construction yard plays ProductionAnim (2026-12-19)
+
+**Files:**
+- `src/building/buildingkickout.cpp` (`KickOutBuilding`, part of
+  `BuildingClass::KickOutUnit`).
+- `tests/w18l_kickout_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. When a
+human places a building, the PLACE event sends the factory
+`RequestEndProduction`. `BuildingClass::ReceiveCommand` answers it by
+queueing Guard and, for a construction yard, playing `ProductionAnim`.
+The computer places its buildings through `KickOutUnit`, which sends the
+factory nothing, so the animation never plays.
+
+**What it changes in the game (Delta 6 only):** after the computer's
+building is put down, the factory is sent `RequestEndProduction`.
+- Modelled: only that message is sent. The human's `RequestLink` is not
+  copied, so the buildup still sends the factory nothing, as before.
+
+**Checked:** `w18l_kickout_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

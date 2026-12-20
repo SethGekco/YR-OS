@@ -14,6 +14,7 @@
 #include "library/beta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -581,6 +582,14 @@ int KickOutBuilding(BuildingClass & self, BuildingClass * building)
 		return 0;
 	}
 	if (flush == 0 && building->Unlimbo(at, DirType::North)) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.5's fix): the factory hears the
+			// production is over, as a human's placement tells it
+			// (HouseClass's PLACE): a construction yard's ProductionAnim.
+			if (Library::Delta6::In_Series()) {
+				building->SendCommand(RadioCommand::RequestEndProduction, &self); // slot 158
+			}
+		}
 		if (building->SlaveManager != nullptr) { // +0x2D8
 			building->SlaveManager->Deploy2(); // 0x6B0D60
 		}
