@@ -13,7 +13,7 @@
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
-// batch 22 (TestBatch22) and batch 23 (TestBatch23).
+// batch 22 (TestBatch22), batch 23 (TestBatch23) and batch 24 (TestBatch24).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -40,6 +40,7 @@
 #include "library/beta3.h"
 #include "library/beta4.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -1215,7 +1216,7 @@ void TestBatch12()
 		Library::Clear();
 		Library::Select(id);
 		bool const npext = id == Library::Id::Beta4;
-		Check("fix 13: a helicopter's DeathWeapon", Library::Beta4::Crash_Death_Weapon(&copterType) == npext);
+		Check("fix 13: a helicopter's DeathWeapon (NPSE 2.0's too)", Library::Beta4::Crash_Death_Weapon(&copterType));
 		Check("fix 13: a balloon's as before", !Library::Beta4::Crash_Death_Weapon(&balloonType));
 		Library::Beta4::Suicide_Begins(&carrier);
 		Check("fix 44: the suicide marked", Library::Beta4::Suicided(&carrier) == npext);
@@ -1911,6 +1912,40 @@ void TestBatch23()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 24: NPSE 2.0's CloningFacility= and Cloneable= (Ares's cloning).
+void TestBatch24()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("B6CLONETANK"); // kept
+	BuildingTypeClass & factory = *new BuildingTypeClass("B6WARFACT"); // kept
+	factory.Factory = AbstractType::UnitType;
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	FakeBuilding plant;
+	plant.Type = &factory;
+	plant.Owner = &side;
+	CCINIClass rules;
+	rules.WriteString("B6CLONETANK", "BuiltAt", "B6NOWHERE");
+	rules.WriteString("B6CLONETANK", "Cloneable", "no");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+
+	Library::Clear();
+	Library::Beta4::Read_Techno_Type(&tank, &rules);
+	Check("unchosen: gamemd's vats", !Library::Gamma2::Clones());
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		Library::Beta4::Read_Techno_Type(&tank, &rules);
+		Check("CloningFacility=: Ares's cloning", Library::Gamma2::Clones() == npse);
+		Check("no BuiltAt= (Ares's own key)", Library::Gamma2::Built_At(&tank, &plant));
+	}
+	Library::Clear();
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2138,6 +2173,7 @@ int main()
 	TestBatch21();
 	TestBatch22();
 	TestBatch23();
+	TestBatch24();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

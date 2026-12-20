@@ -27,7 +27,8 @@ TechnoClass const * Suicider = nullptr;
 
 bool Crash_Death_Weapon(UnitTypeClass const * type)
 {
-	return Fix(13) && type != nullptr && !type->BalloonHover;
+	// NPSE 2.0 keeps it too (its "as NPExt" list).
+	return (Fix(13) || NPSE2()) && type != nullptr && !type->BalloonHover;
 }
 
 void Suicide_Begins(TechnoClass const * techno)

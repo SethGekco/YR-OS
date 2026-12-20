@@ -1,7 +1,8 @@
 // Not game functions: library Gamma 2 (Ares 0.2), factories and cloning:
 // [InfantryOrVehicle] BuiltAt=, Cloneable=, ClonedAt=; [BuildingType]
 // Factory.ExplicitOnly=, CloningFacility= (docs/LIBRARIES.md, "Gamma 2";
-// see gamma2.h).
+// see gamma2.h). Library Beta 6 (NPSE 2.0) shares CloningFacility= and
+// Cloneable= (Cloning_On).
 #include "library/gamma2.h"
 
 #include "building/buildingclass.h"
@@ -9,6 +10,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "library/beta4.h"
 #include "library/gamma12.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -102,20 +104,30 @@ bool Cloning_Facility(BuildingTypeClass const * type)
 	return keys != nullptr && keys->CloningFacility;
 }
 
+// The series, or Beta 6 (NPSE 2.0's CloningFacility= and Cloneable= only:
+// no BuiltAt=, ClonedAt=, Factory.ExplicitOnly=; no ships).
+bool Cloning_On()
+{
+	return In_Series() || Beta4::NPSE2();
+}
+
 } // namespace
 
 void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
-	if (!In_Series() || type == nullptr || ini == nullptr) {
+	if (!Cloning_On() || type == nullptr || ini == nullptr) {
 		return;
 	}
+	bool const ares = In_Series();
 	char const * const section = type->ID;
-	char value[512];
+	char value[512] = {};
 	AbstractType const kind = type->WhatAmI();
 	if (kind == AbstractType::BuildingType) {
-		if (ini->Exists(section, "Factory.ExplicitOnly") || ini->Exists(section, "CloningFacility")) {
+		if ((ares && ini->Exists(section, "Factory.ExplicitOnly")) || ini->Exists(section, "CloningFacility")) {
 			FactoryKeys & keys = Factories[static_cast<BuildingTypeClass const *>(type)];
-			keys.ExplicitOnly = ini->ReadBool(section, "Factory.ExplicitOnly", keys.ExplicitOnly);
+			if (ares) {
+				keys.ExplicitOnly = ini->ReadBool(section, "Factory.ExplicitOnly", keys.ExplicitOnly);
+			}
 			keys.CloningFacility = ini->ReadBool(section, "CloningFacility", keys.CloningFacility);
 		}
 		return;
@@ -123,10 +135,10 @@ void Read_Factory_Keys(TechnoTypeClass const * type, INIClass * ini)
 	if (kind != AbstractType::InfantryType && kind != AbstractType::UnitType) {
 		return;
 	}
-	bool const builtAt = ini->ReadString(section, "BuiltAt", "", value, sizeof(value)) != 0;
+	bool const builtAt = ares && ini->ReadString(section, "BuiltAt", "", value, sizeof(value)) != 0;
 	bool const cloneable = ini->Exists(section, "Cloneable");
-	char cloned[512];
-	bool const clonedAt = ini->ReadString(section, "ClonedAt", "", cloned, sizeof(cloned)) != 0;
+	char cloned[512] = {};
+	bool const clonedAt = ares && ini->ReadString(section, "ClonedAt", "", cloned, sizeof(cloned)) != 0;
 	if (!builtAt && !cloneable && !clonedAt) {
 		return;
 	}
@@ -155,12 +167,12 @@ bool Built_At(ObjectTypeClass const * type, BuildingClass const * building)
 
 bool Clones()
 {
-	return In_Series();
+	return Cloning_On();
 }
 
 void Cloned(BuildingClass * factory, TechnoClass * techno, int result)
 {
-	if (!In_Series() || result != 2 || factory == nullptr || techno == nullptr || factory->Type == nullptr
+	if (!Cloning_On() || result != 2 || factory == nullptr || techno == nullptr || factory->Type == nullptr
 		|| factory->Owner == nullptr) {
 		return;
 	}
@@ -205,7 +217,7 @@ void Cloned(BuildingClass * factory, TechnoClass * techno, int result)
 			BuildingClass * const building = house->Buildings.Items[i];
 			if (building != nullptr && !building->InLimbo && building->Type != nullptr
 				&& building->Type->Factory == AbstractType::None && Cloning_Facility(building->Type)
-				&& building->Type->Naval == type->Naval) {
+				&& (In_Series() ? building->Type->Naval == type->Naval : !type->Naval && !building->Type->Naval)) {
 				vats.push_back(building);
 			}
 		}
@@ -223,6 +235,9 @@ void Cloned(BuildingClass * factory, TechnoClass * techno, int result)
 		// A blocked vat: the clone is lost.
 		if (copy->InLimbo) {
 			copy->UnInit();
+		} else {
+			// Beta 4 to 6's fix 3 (NPatch Extended): the vat's own sound.
+			Beta4::Clone_Sound(vat);
 		}
 	}
 }

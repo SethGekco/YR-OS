@@ -15,6 +15,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -180,6 +181,10 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	Read_Ai_Techno(type, ini);
 	Read_Burst_Techno(type, ini);
 	Read_Npse_Techno(type, ini);
+	if (NPSE2()) {
+		// CloningFacility=, Cloneable= (Ares's cloning, Gamma 2).
+		Gamma2::Read_Factory_Keys(type, ini);
+	}
 	char const * const section = type->ID;
 	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
 		"AIBasePlanningCount", "AIPlanningCount"};

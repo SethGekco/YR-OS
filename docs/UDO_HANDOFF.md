@@ -3109,3 +3109,24 @@ OccupyWeaponRange; the lobby's "no destroyable bridges" still wins.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 24 (CloningFacility=, Cloneable=; fix 13 for Beta 6)
+
+**Files:** `src/library/gamma2factories.cpp` (new `Cloning_On()`: Ares's
+cloning for the Gamma series or Beta 6, which reads only CloningFacility=
+and Cloneable= and clones no ships; each clone plays the vat's
+CreateUnitSound= through Beta 4's fix 3), `beta4.cpp` (Beta 6 reads the
+keys through Gamma 2's reader), `beta4fire.cpp` (fix 13 for Beta 6).
+Test: `beta4_test` (TestBatch24).
+
+**What it changes:** Beta 6, as the LIBRARIES rows say. Gamma series
+cloning is unchanged apart from the vat sound when Beta 4's line is
+chosen too.
+
+**Judgement calls:** "not shipyards" read as no ships and no naval
+facilities.
+
+**Checked:** 5 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.
