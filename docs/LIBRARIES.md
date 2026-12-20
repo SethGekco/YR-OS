@@ -2540,7 +2540,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the issue of Ares’ EMP not suspending the production of AI factories (0.5) | Ares interaction | planned |
 | Removed the restriction that prohibits InfantryTypes from using the InitialPayload logic (0.5) | Ares interaction | planned |
 | ProjectileRange now has weapon range modifiers applied to it if greater than 0 and unless ProjectileRange.ApplyModifiers is set to false on the WeaponType (0.5) | Ares interaction | built 12-19 (with the ProjectileRange migration row above) |
-| Allowed customizing the default value of [Warhead] -> PreventScatter via [CombatDamage] -> Warhead.PreventScatter (0.5) | Ares interaction | planned |
+| Allowed customizing the default value of [Warhead] -> PreventScatter via [CombatDamage] -> Warhead.PreventScatter (0.5) | Ares interaction | built 12-19 (delta6fixes.cpp Read_Scatter_Rules, Prevent_Scatter_Default; Gamma 6's Prevent_Scatter): with Delta 6 and an Ares series from 0.7 chosen, [CombatDamage] Warhead.PreventScatter= (no) is the PreventScatter= of a warhead that does not give its own; Gamma 12A (Antares) already read it; tests/gamma12a_test.cpp) |
 
 ## Open decisions (the owner's)
 

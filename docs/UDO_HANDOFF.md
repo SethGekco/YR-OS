@@ -2449,3 +2449,25 @@ voxel animations' and the shadow's drawing are unchanged.
 was checked in a game.
 
 **Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.
+
+### Delta 6: `[CombatDamage] Warhead.PreventScatter=` (2026-12-19)
+
+**Files:**
+- `src/library/delta6fixes.cpp`, `src/library/delta6.h`,
+  `src/library/delta6.cpp` (new `Read_Scatter_Rules`,
+  `Prevent_Scatter_Default`, `Reset_Scatter`).
+- `src/library/library.cpp` (the rules read).
+- `src/library/gamma6tags.cpp` (`Prevent_Scatter`).
+- `tests/gamma12a_test.cpp`.
+- `docs/LIBRARIES.md`.
+
+**What it changes in the game (Delta 6 with Ares 0.7 or later):**
+`[CombatDamage] Warhead.PreventScatter=` (default no) is read from the
+rules. A warhead that does not set Ares's `PreventScatter=` itself takes
+that value. A warhead's own key still wins. Gamma 12A (Antares) already
+read the same key; either one turns the default on.
+
+**Checked:** `gamma12a_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6, where Ares's `PreventScatter=` is ported.

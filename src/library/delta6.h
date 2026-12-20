@@ -140,6 +140,13 @@ bool Cannot_Move(FootClass const * foot);
 // (delta6fixes.cpp); false before Delta 6.
 bool Hidden_Section(float x, float y, float z);
 
+// [CombatDamage] Warhead.PreventScatter= (no): the default of Ares's
+// [Warhead] PreventScatter= (Gamma 6) where a warhead does not give it
+// (Read_Scatter_Rules, from the rules; delta6fixes.cpp); false before
+// Delta 6.
+void Read_Scatter_Rules(CCINIClass * ini);
+bool Prevent_Scatter_Default();
+
 // A techno the current player sees as its disguise, and that disguise an
 // overlay or a terrain object (a tree): drawn with no Iron Curtain or air
 // strike light and no tint of its own (delta6fixes.cpp); false before
@@ -159,6 +166,7 @@ void Reset_Airstrike();
 void Reset_Deploy();
 void Reset_Paradrop();
 void Reset_Projectiles();
+void Reset_Scatter();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

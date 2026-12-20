@@ -14,6 +14,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma12.h"
+#include "library/delta6.h"
 #include "library/gamma12a.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -121,6 +122,18 @@ void TestFixes()
 	Library::Read_Super_Weapon_Type(&manual, &ini);
 	Check("gamma12: no global default", !Library::Gamma6::Prevent_Scatter(&none));
 	Check("gamma12: manual fire kept without AutoFire", !Library::Gamma2::No_Manual_Fire(&manual));
+	// LIBRARY Delta6 (Phobos 0.5): Phobos reads the default with Ares.
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&ini);
+	Library::Read_Warhead_Type(&own, &ini);
+	Library::Read_Warhead_Type(&none, &ini);
+	Check("gamma12 with delta6: the global default", Library::Gamma6::Prevent_Scatter(&none));
+	Check("gamma12 with delta6: its own no", !Library::Gamma6::Prevent_Scatter(&own));
+	Library::Clear();
+	Library::Select(Library::Id::Gamma12);
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 reset by clearing", !Library::Delta6::Prevent_Scatter_Default()
+		&& !Library::Gamma6::Prevent_Scatter(&none));
 	Library::Clear();
 	Check("cleared", !Library::Gamma12A::Prevent_Scatter_Default());
 }

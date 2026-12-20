@@ -5,6 +5,7 @@
 #include "foot/footclass.h"
 #include "ini/cciniclass.h"
 #include "library/gamma12a.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -183,8 +184,9 @@ bool Prevent_Scatter(WarheadTypeClass const * warhead)
 	if (found != Warheads.end() && found->second.PreventScatterGiven) {
 		return found->second.PreventScatter;
 	}
-	// Gamma 12A (Antares): [CombatDamage] Warhead.PreventScatter=.
-	return Gamma12A::Prevent_Scatter_Default();
+	// Gamma 12A (Antares) and Delta 6 (Phobos 0.5): [CombatDamage]
+	// Warhead.PreventScatter=.
+	return Gamma12A::Prevent_Scatter_Default() || Delta6::Prevent_Scatter_Default();
 }
 
 int Protect_Duration(TechnoClass const * techno, int duration, bool shield)

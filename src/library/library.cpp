@@ -1106,6 +1106,7 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Color_Rules(ini);
 			Delta4::Read_Landing_Rules(ini);
 			Delta6::Read_Paradrop_Rules(ini);
+			Delta6::Read_Scatter_Rules(ini);
 			Delta4::Read_Weed_Rules(ini);
 			Delta4::Read_Effect_Types(ini);
 			Delta4::Read_Variable_Rules(ini);

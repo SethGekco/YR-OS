@@ -26,6 +26,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "ini/cciniclass.h"
 #include "housetype/housetypeclass.h"
 #include "cell/cellclass.h"
 #include "library/delta3.h"
@@ -141,6 +142,28 @@ bool Cannot_Move(FootClass const * foot)
 bool Hidden_Section(float x, float y, float z)
 {
 	return In_Series() && x == 0.0f && y == 0.0f && z == 0.0f;
+}
+
+namespace {
+bool PreventScatter = false; // [CombatDamage] Warhead.PreventScatter=
+} // namespace
+
+void Read_Scatter_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	PreventScatter = ini->ReadBool("CombatDamage", "Warhead.PreventScatter", PreventScatter);
+}
+
+bool Prevent_Scatter_Default()
+{
+	return In_Series() && PreventScatter;
+}
+
+void Reset_Scatter()
+{
+	PreventScatter = false;
 }
 
 bool Scenery_Disguise(TechnoClass const * techno)
