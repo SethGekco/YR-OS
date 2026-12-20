@@ -8,6 +8,7 @@
 // declarations only (VC6).
 
 class AbstractClass;
+struct ClassID;
 class BuildingClass;
 class BuildingTypeClass;
 class AnimTypeClass;
@@ -453,6 +454,11 @@ bool Threat_Delayed(TechnoClass const * seeker, TechnoClass const * target);
 void Read_Control_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Control_Fits(CaptureManagerClass const * manager, TechnoClass const * target);
 void Make_Room(CaptureManagerClass * manager, TechnoClass const * target);
+// Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
+// that could not be made, after Delta 2's in-process DLL, is YR OS's own
+// Blowfish (the DLL's behaviour, checked against it), registered for this
+// run. True when it was (`classId` the cipher's, Delta 6 chosen).
+bool Blowfish_Builtin(ClassID const & classId);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

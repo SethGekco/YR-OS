@@ -41,7 +41,7 @@ files from your game folder, the folder with `gamemd.exe` and
 | `ra2.mix` | Red Alert 2 | **Required.** Red Alert 2's art and sounds, which Yuri's Revenge builds on. |
 | `language.mix` | Red Alert 2 | **Required.** Red Alert 2's text and voices. |
 | `multi.mix`, `multimd.mix` | both | **Required.** Skirmish and multiplayer maps and their data; the game opens `multi.mix` as it starts. |
-| `blowfish.dll` | Red Alert 2 | **Required.** The game reads its archives' keys through it, as the original does, and stops with an error without it. |
+| `blowfish.dll` | Red Alert 2 | **Required**, unless the `Delta6` library (Phobos 0.5) is chosen. The game reads its archives' keys through it, as the original does, and stops with an error without it. With `Delta6`, YR OS uses its own copy of the same cipher when the DLL is missing (checked against the DLL's answers). |
 | `gamemd.exe` (1.001) | Yuri's Revenge | **For setup only.** `yros-setup` copies the original program's dialogs, icons and text into `openyr.exe` once. YR OS never runs it. |
 | `maps01.mix`, `maps02.mix`, `mapsmd03.mix` | both | The campaign maps (Red Alert 2's, then Yuri's Revenge's). |
 | `thememd.mix` | Yuri's Revenge | The music. Without it the game plays Red Alert 2's `theme.mix`. |

@@ -4409,3 +4409,38 @@ Not in a game.
 
 **Port:** the three calls in Udo's Revenge's harvester code and the keys'
 reading.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) without Blowfish.dll
+
+**Files:** src/library/delta6blowfish.cpp (new: Builtin_Cipher, an
+IBlowfish COM object; Blowfish_Builtin registers it), src/library/delta6.h,
+src/game/winmain.cpp (the start-up loop over the COM classes);
+tests/delta6blowfish_test.cpp (generated), tools/oracle/blowfish_oracle.c,
+blowfish_jobs.py, blowfish_test.py, run_blowfish.sh. README.md's game-file
+table. All but the tools under Library::Points.
+
+**What:** WinMain makes the Blowfish class (CLSID_Blowfish) at start, and
+quits with TXT_PREPARECOM_FAILED when it cannot. With a Delta 6 library
+chosen, after the system's COM, registering Blowfish.dll and Delta 2's
+in-process load have all failed, Blowfish_Builtin registers YR OS's own
+cipher for the run (Platform_RegisterComClass) and the game makes that
+one. The cipher is Schneier's Blowfish: 16 rounds, the P-array and S-boxes
+from pi's hex digits, big-endian halves. As Blowfish.dll answered under
+Wine: SetKey takes 1 to 56 bytes; over 56 answers E_INVALIDARG and keeps
+the key before; 0 bytes, or no key yet, passes the bytes through; Encrypt
+and Decrypt run each whole 8-byte block (ECB) and copy the bytes after
+the last whole block unchanged; all answer 0 otherwise. Where the DLL can
+be made, it is still the one used.
+
+**Checked:** tools/oracle/run_blowfish.sh ran the game's Blowfish.dll
+under Wine on 142 jobs (keys of 0 to 72 bytes, data of 0 to 72 bytes);
+delta6blowfish_test gives the same bytes and answers for all 142, native
+and win32, and round-trips the game's BlowfishEngine; w13a_mixfile_test,
+w17l_blowpipe_test, w23a_winmain_test pass. A Delta 6 skirmish under Wine
+with no Blowfish.dll in the game folder started and showed the base. Not
+on Windows.
+
+**Port:** the cipher file as is, and the one call in Udo's Revenge's
+start-up COM loop after its in-process DLL fallback. If Udo's Revenge
+always wants no DLL, call it unconditionally (the tables are pi's, no
+game data).

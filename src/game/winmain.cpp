@@ -4,6 +4,7 @@
 
 #include "library/beta4.h"
 #include "library/delta2.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "library/performancegpu.h"
@@ -690,6 +691,11 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 			// LIBRARY Delta2 (Phobos 0.2): a DLL that cannot be registered
 			// used in process.
 			if (failed && Library::Delta2::Dll_In_Process(entry.Dll, *entry.Id)) {
+				failed = static_cast<int>(object.CreateInstance(*entry.Id, nullptr, 7)) < 0;
+			}
+			// Delta6 (Phobos 0.5): no Blowfish.dll at all, YR OS's own
+			// cipher.
+			if (failed && Library::Delta6::Blowfish_Builtin(*entry.Id)) {
 				failed = static_cast<int>(object.CreateInstance(*entry.Id, nullptr, 7)) < 0;
 			}
 		}
