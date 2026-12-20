@@ -2297,9 +2297,9 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed [CombatDamage] -> OccupyDamageMultiplier being used instead of BunkerDamageMultiplier for vehicles in Tank Bunker (0.5-alpha3) | Phobos fix | planned |
 | Attempted to fix edge-case issues such as odd pathfinding with CreateUnit-created Jumpjet locomotor units that are spawned in air (0.5-alpha3) | Phobos fix | planned |
 | Fixed InsigniaFrames not being updated correctly for passengers and weapon-specific insignias (0.5-alpha3) | Phobos fix | planned |
-| Fixed script action 18000 Local variable set doing nothing (0.5-alpha3) | Phobos fix | planned |
-| Fixed some of the variable comparison trigger events 512-535 not reacting to changes of the variables they compare (0.5-alpha3) | Phobos fix | planned |
-| Fixed operation 8 of trigger action 504 Binary operation assigning the second variable’s value instead of doing ~CurrentValue (0.5-alpha3) | Phobos fix | planned |
+| Fixed script action 18000 Local variable set doing nothing (0.5-alpha3) | Phobos fix | built 12-20 (18000 sets the local (Delta 3's delta3vars.cpp, built from the page, already does so in every series: a bug of Phobos' own code that no page describes, so no earlier series keeps it, modelled; tests/delta3vars_test.cpp) |
+| Fixed some of the variable comparison trigger events 512-535 not reacting to changes of the variables they compare (0.5-alpha3) | Phobos fix | built 12-20 (the events put their tag in the logic's list, asked every frame of both values as they are (Delta 3's delta3vars.cpp, built from the page, already does so in every series: a bug of Phobos' own code that no page describes, so no earlier series keeps it, modelled; tests/delta3vars_test.cpp) |
+| Fixed operation 8 of trigger action 504 Binary operation assigning the second variable’s value instead of doing ~CurrentValue (0.5-alpha3) | Phobos fix | built 12-20 (operation 8 is ~ of the variable's own value (Delta 3's delta3vars.cpp, built from the page, already does so in every series: a bug of Phobos' own code that no page describes, so no earlier series keeps it, modelled; tests/delta3vars_test.cpp) |
 | Fixed the bug that NoQueueUpToEnter will cause survivors will return to location where they entered transport after the transport has been destroyed (0.5-alpha3) | Phobos fix | planned |
 | Fixed default owner for DestroyAnim to be the owner of the unit destroyed unless otherwise specified by MakeInfantryOwner or CreateUnit.Owner (0.5-alpha3) | Phobos fix | planned |
 | Fixed CreateUnit potentially allowing units to spawn on wall overlays with CreateUnit.ConsiderPathfinding=true (0.5-alpha3) | Phobos fix | planned |
@@ -2323,7 +2323,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed JumpjetSpeed not updating after type conversion (0.5-alpha2) | Phobos fix | planned |
 | Fixed AIBiasSpawnCell to only apply if more than one Construction Yard is owned (0.5-alpha2) | Phobos fix | planned |
 | Fixed a bug in recalculating AttachEffect effects during transfer between technos (0.5-alpha2) | Phobos fix | planned |
-| Fixed display of percentage-based superweapon timers for short recharge times (0.5-alpha2) | Phobos fix | planned |
+| Fixed display of percentage-based superweapon timers for short recharge times (0.5-alpha2) | Phobos fix | built 12-20 (with the SuperWeapon timer percentage row: the share is worked out in frames, not whole seconds, so a recharge under a second still runs 0% to 100%) |
 | Fixed an issue with TypeSelectUseIFVMode not working correctly (0.5-alpha2) | Phobos fix | planned |
 | Fixed a bug in building start facing logic with a variable not using a correct default value (0.5-alpha2) | Phobos fix | planned |
 | Fixed EnemyUIName to work on units disguised as the enemy (0.5-alpha2) | Phobos fix | planned |

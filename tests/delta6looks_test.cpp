@@ -252,6 +252,9 @@ void TestTimer()
 	CheckIs("delta6: ... more left than the whole: 0", Timer_Percent(&ownSuper, 2000), 0);
 	ownSuper.CustomChargeTime = 90;
 	CheckIs("delta6: ... a custom charge time", Timer_Percent(&ownSuper, 45), 50);
+	ownSuper.CustomChargeTime = 10;
+	CheckIs("delta6: ... under a second (10 frames), half", Timer_Percent(&ownSuper, 5), 50);
+	CheckIs("delta6: ... under a second, 9 left", Timer_Percent(&ownSuper, 9), 10);
 	ownSuper.CustomChargeTime = 0;
 	CheckIs("delta6: ... no recharge time: 100", Timer_Percent(&ownSuper, 0), 100);
 	ownSuper.CustomChargeTime = -1;

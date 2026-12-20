@@ -4815,3 +4815,23 @@ a game.
 
 **Port:** the per-type lookups at Udo's Revenge's drain step and drain
 start, Drained after the transfer; the two commands in its command list.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) four fix rows already true here
+
+**Files:** tests/delta3vars_test.cpp, tests/delta6looks_test.cpp (checks
+only); docs/LIBRARIES.md.
+
+**What:** no code change. Phobos 0.5's fixes of script action 18000 doing
+nothing, trigger action 504's operation 8 assigning the other variable,
+events 512 to 535 not following the second variable, and percentage
+timers for short recharge times describe bugs in Phobos' own code. YR OS's
+Delta 3 variables and Delta 6 timers were built from the pages and never
+had them: 18000 sets, operation 8 is ~ of the variable's own value, the
+events are asked every frame (their tag is in the logic's list), and the
+percentage is worked out in frames.
+
+**Checked:** the new checks in delta3vars_test and delta6looks_test,
+native and win32.
+
+**Port:** if Udo's Revenge took Phobos' code rather than YR OS's, check
+those four there.

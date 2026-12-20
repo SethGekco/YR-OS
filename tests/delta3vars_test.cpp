@@ -199,6 +199,11 @@ int main()
 	CheckIs("504 global by a local", Value(0, true), 32);
 	Run(action, 504, 0, 0, 999, 1, 0);
 	CheckIs("504 by no variable: kept", Value(0, true), 32);
+	// Phobos 0.5-alpha3's fix of operation 8: ~ of the variable itself,
+	// not the other's value.
+	Run(action, 501, 3, 0, 5, 0); // local 3 = 5
+	Run(action, 504, 3, 8, 150, 0, 0); // local 3 = ~local 3
+	CheckIs("504 operation 8: ~ of its own value", Value(3, false), -6);
 
 	// 503: the value in the message list.
 	static std::vector<unsigned short> symbols(0x10000, 1);
@@ -243,9 +248,16 @@ int main()
 	Check("530 global 0 >= global 0", Occurs(533, 0, "0"));
 	Check("526 local 150 = global 0: no", !Occurs(526, 150, "0") && Occurs(525, 150, "0"));
 	Check("512 with no other: false", !Occurs(514, 150, "999"));
+	// Phobos 0.5-alpha3's fix of events 512 to 535 not following the
+	// second variable: here they are asked every frame (the logic's), of
+	// both values as they are.
+	Run(action, 501, 2, 0, 29, 0); // local 2 = 29
+	Check("514 follows the second variable's change", !Occurs(514, 150, "2") && Occurs(513, 150, "2"));
+	Run(action, 501, 2, 0, 28, 0); // local 2 = 28 again
 
 	// Script actions.
 	TeamClass & team = *new TeamClass; // kept
+	Check("18000: local 4 = 9 (0.5-alpha3's fix: it sets)", Script(team, 18000, 4, 9) && Value(4, false) == 9);
 	Check("18001: local 1 += 3", Script(team, 18001, 1, 3) && Value(1, false) == 3);
 	Check("18012: global 70 = -2 (signed)", Script(team, 18012, 70, -2) && Value(70, true) == -2);
 	Check("18024: local 1 = local 150", Script(team, 18024, 1, 150) && Value(1, false) == 28);
