@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -119,8 +120,10 @@ void BuildingClass::UpdateDelayedFire()
 		if (GetFireError(Target, weaponIndex, true) == 0) { // slot 240
 			BulletClass * const bullet = Fire(Target, weaponIndex); // slot 243
 			if (bullet != nullptr && SupportingPrisms != 0) { // +0x664
+				// LIBRARY Beta6 PrismSupportModifier= per building (NPSE 2.0).
 				unsigned const scaled = static_cast<unsigned>(
-					RulesClass::Instance->PrismSupportModifier * SupportingPrisms + 100) << 8; // +0x49C
+					(Library::Points ? Library::Beta4::Prism_Modifier(this) : RulesClass::Instance->PrismSupportModifier)
+						* SupportingPrisms + 100) << 8; // +0x49C
 				bullet->DamageMultiplier = static_cast<int>(scaled / 100); // +0x150
 				SupportingPrisms = 0;
 			}

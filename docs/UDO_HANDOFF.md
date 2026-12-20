@@ -3188,3 +3188,31 @@ NPSE 2.0 notes say "for anyone").
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 28 (PrismType= per building)
+
+**Files:** `src/library/beta4npse.cpp` (Read_Npse_Prism, Is_Prism,
+Prism_Supports, Prism_Max, Prism_Modifier, Prism_Duration,
+Prism_Delays), `beta4.cpp` (Prism_Support_Delay asks Prism_Delays),
+`beta4.h`. Hooks: `building/buildingattack.cpp` (Mission_Attack's prism
+branch: the tower test, its max, the supporter test),
+`building/buildingprism.cpp` (the damage modifier),
+`building/buildingsmall.cpp` (FireLaser's support beam duration),
+`techno/technoweapon.cpp` (the prism laser's thickness). Test:
+`beta4_test` (TestBatch28).
+
+**What it changes:** Beta 6 only, as the LIBRARIES row says.
+
+**Judgement calls:** PrismGroup= 0 supports and is supported by every
+group; a PrismType=yes tower and the rules' PrismType support each other
+(group 0). The firing tower's Max/Modifier, the supporter's
+Delay/Duration/ranks.
+
+**Correction to batch 26:** NPSE 2.0's "frozen buildings no longer show
+the low-power animation" means chrono-frozen ones; that is fix 39
+(Erased_Quiet), Beta 4 to 6 already. The EMP row now says so.
+
+**Checked:** 6 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

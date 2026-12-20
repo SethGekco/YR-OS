@@ -342,7 +342,10 @@ void BuildingClass::FireLaser(CoordStruct coords)
 	GetFLH(&muzzle, 0, CoordStruct{0, 0, 0}); // slot 44
 	// operator new(0x5C); the beam lists itself.
 	LaserDrawClass * const laser = new LaserDrawClass(muzzle, coords, 0, 1, Owner->LaserColor, ColorStruct{0, 0, 0},
-		ColorStruct{0, 0, 0}, RulesClass::Instance->PrismSupportDuration, false, true, 1.0f, 0.0f); // +0x21C, +0x56FC; +0x4A8; 0x54FE60
+		ColorStruct{0, 0, 0},
+		// LIBRARY Beta6 PrismSupportDuration= per building (NPSE 2.0).
+		Library::Points ? Library::Beta4::Prism_Duration(this) : RulesClass::Instance->PrismSupportDuration,
+		false, true, 1.0f, 0.0f); // +0x21C, +0x56FC; +0x4A8; 0x54FE60
 	laser->IsHouseColor = true; // +0x20
 	laser->Thickness = 3;       // +0x1C
 	SupportingPrisms = 0; // +0x664

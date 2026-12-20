@@ -246,17 +246,19 @@ int BuildingClass::Mission_Attack()
 			Fire(Target, 0);
 			Fire(Target, 1);
 		}
-	} else if (Type == RulesClass::Instance->PrismType) { // 0x8871E0, +0x498
+	} else if (Library::Points ? Library::Beta4::Is_Prism(Type) : Type == RulesClass::Instance->PrismType) { // 0x8871E0, +0x498
+		// LIBRARY Beta6 PrismType= per building (NPSE 2.0), here and below.
 		CoordStruct here{};
 		GetRenderCoords(&here); // slot 43
 		BuildingClass * supporter = nullptr;
 		int nearest = 0x7FFFFFFF;
-		if (SupportingPrisms < RulesClass::Instance->PrismSupportMax) { // +0x664; +0x4A0
+		if (SupportingPrisms < (Library::Points ? Library::Beta4::Prism_Max(this) : RulesClass::Instance->PrismSupportMax)) { // +0x664; +0x4A0
 			int const count = Owner->Buildings.Count; // +0x68
 			for (int i = 0; i < count; ++i) {
 				BuildingClass * const candidate = Owner->Buildings.Items[i];
 				if (candidate == nullptr || !candidate->IsAlive // +0x90
-					|| candidate->Type != RulesClass::Instance->PrismType
+					|| (Library::Points ? !Library::Beta4::Prism_Supports(candidate, this)
+										: candidate->Type != RulesClass::Instance->PrismType)
 					|| candidate->RearmTimer.GetTimeLeft() != 0 // +0x2EC, inlined
 					|| candidate->DelayBeforeFiring != 0 // +0x714
 					|| candidate->IsBeingDrained() // 0x70FEC0

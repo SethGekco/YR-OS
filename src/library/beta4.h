@@ -505,6 +505,22 @@ bool Emp_Low_Power(BuildingClass const * building);
 // still shows it), and a psychic sensor draws no line for it.
 bool Undetectable(TechnoClass const * techno);
 
+// Batch 28 (beta4npse.cpp; NPSE 2.0). Building PrismType=yes joins
+// gamemd's prism towers (beside the rules' PrismType) with its own
+// PrismSupportModifier= (100%), PrismSupportMax= (8), PrismSupportDelay=
+// (45), PrismSupportDuration= (15), PrismSupportDelayVeteran= and
+// PrismSupportDelayElite= (45 each) and PrismGroup= (0: towers of two
+// other groups do not support each other; 0 supports and is supported by
+// every group). Without PrismType=yes: the rules' values (Is_Prism: the
+// rules' PrismType only). The firing tower's Max and Modifier count, the
+// supporter's Delay, Duration and ranks.
+bool Is_Prism(BuildingTypeClass const * type);
+bool Prism_Supports(BuildingClass const * supporter, BuildingClass const * tower);
+int Prism_Max(BuildingClass const * tower);
+int Prism_Modifier(BuildingClass const * tower);
+int Prism_Duration(BuildingClass const * tower);
+void Prism_Delays(BuildingClass const * tower, int * delay, int * veteran, int * elite);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

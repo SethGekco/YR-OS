@@ -546,10 +546,14 @@ int Prism_Support_Delay(BuildingClass const * tower, int delay)
 	if (!Line() || tower == nullptr) {
 		return delay;
 	}
+	int veteran = General.PrismDelayVeteran;
+	int elite = General.PrismDelayElite;
+	// NPSE 2.0: a PrismType=yes building's own.
+	Prism_Delays(tower, &delay, &veteran, &elite);
 	if (tower->Veterancy.IsElite()) {
-		return General.PrismDelayElite;
+		return elite;
 	}
-	return tower->Veterancy.IsVeteran() ? General.PrismDelayVeteran : delay;
+	return tower->Veterancy.IsVeteran() ? veteran : delay;
 }
 
 int Turret_ROT(TechnoTypeClass const * type, int rot)

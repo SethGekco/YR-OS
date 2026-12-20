@@ -14,7 +14,8 @@
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
-// batch 25 (TestBatch25), batch 26 (TestBatch26) and batch 27 (TestBatch27).
+// batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27) and
+// batch 28 (TestBatch28).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2162,6 +2163,95 @@ void TestBatch27()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 28: NPSE 2.0's PrismType= and its keys per building.
+void TestBatch28()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BuildingTypeClass & stockType = *new BuildingTypeClass("B6ATESLA"); // kept
+	BuildingTypeClass & redType = *new BuildingTypeClass("B6REDPRISM"); // kept
+	BuildingTypeClass & blueType = *new BuildingTypeClass("B6BLUEPRISM"); // kept
+	BuildingTypeClass & allType = *new BuildingTypeClass("B6ANYPRISM"); // kept
+	BuildingTypeClass & offType = *new BuildingTypeClass("B6NOTPRISM"); // kept
+	FakeBuilding stock;
+	FakeBuilding red;
+	FakeBuilding blue;
+	FakeBuilding any;
+	FakeBuilding off;
+	stock.Type = &stockType;
+	red.Type = &redType;
+	blue.Type = &blueType;
+	any.Type = &allType;
+	off.Type = &offType;
+	for (FakeBuilding * building : {&stock, &red, &blue, &any, &off}) {
+		building->Owner = &side;
+	}
+	CCINIClass rules;
+	rules.WriteString("B6REDPRISM", "PrismType", "yes");
+	rules.WriteString("B6REDPRISM", "PrismSupportModifier", "150%");
+	rules.WriteString("B6REDPRISM", "PrismSupportMax", "3");
+	rules.WriteString("B6REDPRISM", "PrismSupportDelay", "60");
+	rules.WriteString("B6REDPRISM", "PrismSupportDuration", "20");
+	rules.WriteString("B6REDPRISM", "PrismSupportDelayElite", "10");
+	rules.WriteString("B6REDPRISM", "PrismGroup", "1");
+	rules.WriteString("B6BLUEPRISM", "PrismType", "yes");
+	rules.WriteString("B6BLUEPRISM", "PrismGroup", "2");
+	rules.WriteString("B6ANYPRISM", "PrismType", "yes");
+	rules.WriteString("B6NOTPRISM", "PrismType", "no");
+	rules.WriteString("B6NOTPRISM", "PrismSupportMax", "5");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	RulesClass & global = *RulesClass::Instance;
+	BuildingTypeClass * const savedPrism = global.PrismType;
+	int const savedMax = global.PrismSupportMax;
+	int const savedModifier = global.PrismSupportModifier;
+	int const savedDuration = global.PrismSupportDuration;
+	global.PrismType = &stockType;
+	global.PrismSupportMax = 8;
+	global.PrismSupportModifier = 50;
+	global.PrismSupportDuration = 15;
+	auto read = [&]() {
+		for (BuildingTypeClass * type : {&stockType, &redType, &blueType, &allType, &offType}) {
+			Library::Beta4::Read_Techno_Type(type, &rules);
+		}
+	};
+	Library::Clear();
+	read();
+	Check("unchosen: only the rules' prism", Library::Beta4::Is_Prism(&stockType) && !Library::Beta4::Is_Prism(&redType));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		read();
+		Check("the rules' PrismType", Library::Beta4::Is_Prism(&stockType));
+		Check("PrismType=yes", Library::Beta4::Is_Prism(&redType) == npse && Library::Beta4::Is_Prism(&allType) == npse);
+		Check("PrismType=no", !Library::Beta4::Is_Prism(&offType));
+		Check("its PrismSupportMax", Library::Beta4::Prism_Max(&red) == (npse ? 3 : 8));
+		Check("its PrismSupportModifier (percent)", Library::Beta4::Prism_Modifier(&red) == (npse ? 150 : 50));
+		Check("its PrismSupportDuration", Library::Beta4::Prism_Duration(&red) == (npse ? 20 : 15));
+		Check("keys left out: the notes' defaults", Library::Beta4::Prism_Max(&any) == (npse ? 8 : 8)
+			&& Library::Beta4::Prism_Modifier(&any) == (npse ? 100 : 50));
+		Check("not a prism: the rules'", Library::Beta4::Prism_Max(&off) == 8 && Library::Beta4::Prism_Max(&stock) == 8);
+		Check("its PrismSupportDelay", Library::Beta4::Prism_Support_Delay(&red, 45) == (npse ? 60 : 45));
+		red.Veterancy = VeterancyStruct(2.0f);
+		Check("its PrismSupportDelayElite", Library::Beta4::Prism_Support_Delay(&red, 45) == (npse ? 10 : 45));
+		red.Veterancy = VeterancyStruct(0.0f);
+		Check("a group supports its own", Library::Beta4::Prism_Supports(&red, &red) == npse);
+		Check("two groups do not", !Library::Beta4::Prism_Supports(&red, &blue) && !Library::Beta4::Prism_Supports(&blue, &red));
+		Check("group 0 supports all and is supported by all", Library::Beta4::Prism_Supports(&any, &red) == npse
+			&& Library::Beta4::Prism_Supports(&red, &any) == npse && Library::Beta4::Prism_Supports(&stock, &blue));
+		Check("not a prism does not support", !Library::Beta4::Prism_Supports(&off, &stock));
+	}
+	Library::Clear();
+	read();
+	global.PrismType = savedPrism;
+	global.PrismSupportMax = savedMax;
+	global.PrismSupportModifier = savedModifier;
+	global.PrismSupportDuration = savedDuration;
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2393,6 +2483,7 @@ int main()
 	TestBatch25();
 	TestBatch26();
 	TestBatch27();
+	TestBatch28();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

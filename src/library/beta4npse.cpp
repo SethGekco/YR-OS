@@ -4,19 +4,23 @@
 // warhead TreeTargeting=, infantry FlyingDeath=, vehicle and aircraft
 // IsCrewed= with CrewEscape=; [General] OccupyBuildingRange=, weapon
 // OccupyWeaponRange=, [CombatDamage] DestroyableBridges=; projectile
-// AirShrapnelWeapon=, ShrapnelWeapons=; ActiveAttack=, CanBeDetected=);
-// beta4.h.
+// AirShrapnelWeapon=, ShrapnelWeapons=; ActiveAttack=, CanBeDetected=;
+// building PrismType= with its prism keys); beta4.h.
 // [General] AIBuildWalls= is read in beta4ai.cpp.
 
 #include "library/beta4.h"
 
 #include "bullet/bulletclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "foot/footclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "locomotion/locomotionclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -42,6 +46,60 @@ std::unordered_map<TechnoTypeClass const *, NpseTechno> NpseTechnos;
 
 // Warhead TreeTargeting= (no).
 std::unordered_map<WarheadTypeClass const *, bool> TreeWarheads;
+
+// Building PrismType=yes and its own prism keys (the NPSE 2.0 notes'
+// defaults).
+struct NpsePrism
+{
+	int Modifier = 100;    // PrismSupportModifier= (percent, as the rules')
+	int Max = 8;           // PrismSupportMax=
+	int Delay = 45;        // PrismSupportDelay=
+	int Duration = 15;     // PrismSupportDuration=
+	int Group = 0;         // PrismGroup= (0: every group)
+	int DelayVeteran = 45; // PrismSupportDelayVeteran=
+	int DelayElite = 45;   // PrismSupportDelayElite=
+};
+std::unordered_map<TechnoTypeClass const *, NpsePrism> NpsePrisms;
+
+NpsePrism const * Prism_Of(BuildingTypeClass const * type)
+{
+	if (!NPSE2() || NpsePrisms.empty()) {
+		return nullptr;
+	}
+	auto const found = NpsePrisms.find(type);
+	return found == NpsePrisms.end() ? nullptr : &found->second;
+}
+
+void Read_Npse_Prism(TechnoTypeClass const * type, INIClass * ini)
+{
+	if (ini == CCINIClass::INI_Rules) {
+		NpsePrisms.erase(type);
+	}
+	if (type->WhatAmI() != AbstractType::BuildingType) {
+		return;
+	}
+	char const * const section = type->ID;
+	auto found = NpsePrisms.find(type);
+	if (!ini->Exists(section, "PrismType")) {
+		if (found == NpsePrisms.end()) {
+			return;
+		}
+	} else if (!ini->ReadBool(section, "PrismType", found != NpsePrisms.end())) {
+		if (found != NpsePrisms.end()) {
+			NpsePrisms.erase(found);
+		}
+		return;
+	}
+	NpsePrism & own = NpsePrisms[type];
+	own.Modifier = FPU::Ftol(FPU::Chop_Multiply(
+		ini->ReadDouble(section, "PrismSupportModifier", static_cast<double>(own.Modifier) / 100.0), 100.0));
+	own.Max = ini->ReadInteger(section, "PrismSupportMax", own.Max);
+	own.Delay = ini->ReadInteger(section, "PrismSupportDelay", own.Delay);
+	own.Duration = ini->ReadInteger(section, "PrismSupportDuration", own.Duration);
+	own.Group = ini->ReadInteger(section, "PrismGroup", own.Group);
+	own.DelayVeteran = ini->ReadInteger(section, "PrismSupportDelayVeteran", own.DelayVeteran);
+	own.DelayElite = ini->ReadInteger(section, "PrismSupportDelayElite", own.DelayElite);
+}
 
 // Projectile AirShrapnelWeapon=, ShrapnelWeapons=.
 struct NpseProjectile
@@ -71,6 +129,7 @@ void Read_Npse_Techno(TechnoTypeClass const * type, INIClass * ini)
 	if (!NPSE2() || type == nullptr || ini == nullptr) {
 		return;
 	}
+	Read_Npse_Prism(type, ini);
 	char const * const section = type->ID;
 	if (!ini->Exists(section, "FlyingDeath") && !ini->Exists(section, "IsCrewed") && !ini->Exists(section, "CrewEscape")
 		&& !ini->Exists(section, "ActiveAttack") && !ini->Exists(section, "CanBeDetected")) {
@@ -255,7 +314,53 @@ void Reset_Npse()
 	TreeWarheads.clear();
 	OccupyRanges.clear();
 	NpseProjectiles.clear();
+	NpsePrisms.clear();
 	Npse = NpseGeneral{};
+}
+
+bool Is_Prism(BuildingTypeClass const * type)
+{
+	return type == RulesClass::Instance->PrismType || Prism_Of(type) != nullptr;
+}
+
+bool Prism_Supports(BuildingClass const * supporter, BuildingClass const * tower)
+{
+	if (!Is_Prism(supporter->Type)) {
+		return false;
+	}
+	NpsePrism const * const mine = Prism_Of(supporter->Type);
+	NpsePrism const * const theirs = Prism_Of(tower->Type);
+	int const group = mine == nullptr ? 0 : mine->Group;
+	int const other = theirs == nullptr ? 0 : theirs->Group;
+	return group == 0 || other == 0 || group == other;
+}
+
+int Prism_Max(BuildingClass const * tower)
+{
+	NpsePrism const * const keys = Prism_Of(tower->Type);
+	return keys == nullptr ? RulesClass::Instance->PrismSupportMax : keys->Max;
+}
+
+int Prism_Modifier(BuildingClass const * tower)
+{
+	NpsePrism const * const keys = Prism_Of(tower->Type);
+	return keys == nullptr ? RulesClass::Instance->PrismSupportModifier : keys->Modifier;
+}
+
+int Prism_Duration(BuildingClass const * tower)
+{
+	NpsePrism const * const keys = Prism_Of(tower->Type);
+	return keys == nullptr ? RulesClass::Instance->PrismSupportDuration : keys->Duration;
+}
+
+void Prism_Delays(BuildingClass const * tower, int * delay, int * veteran, int * elite)
+{
+	NpsePrism const * const keys = Prism_Of(tower->Type);
+	if (keys != nullptr) {
+		*delay = keys->Delay;
+		*veteran = keys->DelayVeteran;
+		*elite = keys->DelayElite;
+	}
 }
 
 bool Cloak_Stopped(TechnoClass const * techno)

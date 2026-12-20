@@ -746,7 +746,9 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 					Library::Points ? Library::Delta3::Laser_Weapon(this, weapon) : GetTurretWeapon()->WeaponType,
 					CoordStruct{0, 0, 0}); // slot 253; 0x6FD210
 				BuildingClass * const building = static_cast<BuildingClass *>(this);
-				if (laser != nullptr && building->Type == RulesClass::Instance->PrismType) { // +0x520; +0x498
+				// LIBRARY Beta6 PrismType= per building (NPSE 2.0).
+				if (laser != nullptr && (Library::Points ? Library::Beta4::Is_Prism(building->Type)
+														 : building->Type == RulesClass::Instance->PrismType)) { // +0x520; +0x498
 					laser->Thickness = 3; // +0x1C
 					if (building->SupportingPrisms > 0) { // +0x664
 						laser->IsSupported = true; // +0x21
