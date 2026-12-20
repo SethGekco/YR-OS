@@ -8,13 +8,14 @@
 // (TestBatch2) batch 3 (TestBatch3),
 // batch 4 (TestBatch4), batch 5 (TestBatch5*),
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
-// batch 8 (TestBatch8), batch 9 (TestBatch9) and
-// batch 10 (TestBatch10).
+// batch 8 (TestBatch8), batch 9 (TestBatch9),
+// batch 10 (TestBatch10) and batch 11 (TestBatch11).
 
 #include "w10a_world.h"
 #include "fakes.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
@@ -1087,6 +1088,80 @@ void TestBatch10()
 	Game::IsActive = active;
 }
 
+// Batch 11: mind control and slave fixes (61, 62/63, 64, 68, 70, 94).
+void TestBatch11()
+{
+	static HouseTypeClass sideType;
+	HouseClass & player = *new HouseClass; // kept
+	HouseClass & enemy = *new HouseClass;  // kept
+	HouseClass & third = *new HouseClass;  // kept
+	for (HouseClass * house : {&player, &enemy, &third}) {
+		house->Type = &sideType;
+	}
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &player;
+	UnitTypeClass & vehicleType = *new UnitTypeClass("B4MVEH"); // kept
+	FakeUnit clone;
+	FakeUnit fortress;
+	FakeUnit craft;
+	FakeUnit victim;
+	for (FakeUnit * unit : {&clone, &fortress, &craft, &victim}) {
+		unit->Type = &vehicleType;
+		unit->Owner = &enemy;
+	}
+	clone.Transporter = &fortress;
+	fortress.Transporter = &craft;
+	craft.Location = CoordStruct{3000, 4000, 0};
+	FakeAnim ring;
+	victim.MindControlRingAnim = &ring;
+
+	Library::Clear();
+	craft.IsSelected = true;
+	CoordStruct from{1, 2, 3};
+	Library::Beta4::Link_From(&clone, &from);
+	victim.CloakState = 2;
+	Library::Beta4::Ring_Cloak(&victim);
+	Check("unchosen: gamemd's", !Library::Beta4::Controller_Enters() && !Library::Beta4::Carrier_Selected(&clone)
+		&& from.X == 1 && !ring.Invisible && Library::Beta4::Hears_Mind_Cleared(&clone, &victim, &third)
+		&& Library::Beta4::Liberating_House(nullptr, &player) == nullptr);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 61: a controller enters a transport", Library::Beta4::Controller_Enters() == npext);
+		craft.IsSelected = true;
+		Check("fix 63: the outer carrier selected", Library::Beta4::Carrier_Selected(&clone) == npext);
+		craft.IsSelected = false;
+		Check("fix 63: none selected", !Library::Beta4::Carrier_Selected(&clone));
+		from = CoordStruct{1, 2, 3};
+		Library::Beta4::Link_From(&clone, &from);
+		Check("fix 62: drawn from the outer carrier", npext ? from.X == 3000 && from.Y == 4000 : from.X == 1);
+		from = CoordStruct{1, 2, 3};
+		Library::Beta4::Link_From(&fortress, &from);
+		Check("fix 62: one transport, gamemd's place", from.X == 1);
+		ring.Invisible = false;
+		victim.CloakState = 2;
+		Library::Beta4::Ring_Cloak(&victim);
+		Check("fix 64: cloaked, no ring", ring.Invisible == npext);
+		victim.CloakState = 0;
+		Library::Beta4::Ring_Cloak(&victim);
+		Check("fix 64: uncloaked, the ring again", !ring.Invisible);
+		Check("fix 70: not for a third house", Library::Beta4::Hears_Mind_Cleared(&clone, &victim, &third) == !npext);
+		Check("fix 70: the first owner hears it", Library::Beta4::Hears_Mind_Cleared(&clone, &victim, &player));
+		Check("fix 94: the attacking house", Library::Beta4::Liberating_House(nullptr, &player) == &player);
+		FakeUnit building;
+		building.Type = &vehicleType;
+		Library::Beta4::Free_Captured(&building);
+		Check("fix 68: nothing to free, nothing done", building.MindControlledBy == nullptr);
+	}
+	Library::Clear();
+	victim.MindControlRingAnim = nullptr;
+	clone.Transporter = nullptr;
+	fortress.Transporter = nullptr;
+	HouseClass::CurrentPlayer = savedPlayer;
+}
+
 } // namespace
 
 int main()
@@ -1301,6 +1376,7 @@ int main()
 	TestBatch8();
 	TestBatch9();
 	TestBatch10();
+	TestBatch11();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

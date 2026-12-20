@@ -2849,3 +2849,25 @@ contact.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 11 (mind control and slaves)
+
+**Files:** new `src/library/beta4mind.cpp`; `beta4.h`, `beta4.cpp`.
+Hooks: `unit/unitslots13.cpp` (ReceiveCommand's can-enter),
+`capture/capturemanagerclass.cpp` (NeedsToDrawLinks),
+`capture/capturemanagerunits.cpp` (DrawLinks, FreeUnit's sound),
+`infantry/infantryposition.cpp` (the engineer's capture, beside
+Phobos's), `techno/technodeath.cpp` (the slave master's death),
+`techno/technoupdate.cpp` (the ring, after RadarTrackingUpdate). Test:
+`beta4_test` (TestBatch11).
+
+**What it changes:** fixes 61, 62/63, 64, 68, 70 (Beta 4, 5) and 94
+(Beta 4 to 6), as the LIBRARIES rows say.
+
+**Judgement calls:** fix 62 draws from the outermost carrier's
+location; fix 64 hides the ring while cloaking too.
+
+**Checked:** 12 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

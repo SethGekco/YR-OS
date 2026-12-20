@@ -652,6 +652,10 @@ void TechnoClass::Update()
 	}
 
 	RadarTrackingUpdate(false); // slot 296
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 64 (NPatch Extended): no ring while cloaked.
+		Library::Beta4::Ring_Cloak(this);
+	}
 
 	// EMP running out: a building switches back on (an invisible one
 	// stays as it is) and a radar has its owner recheck radar, which ends

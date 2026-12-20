@@ -634,15 +634,15 @@ followed and the row says so.
 | Fix 58. A ship held by a defeated player's Squid is let go | fix | planned |
 | Fix 59. The veteran and elite ROF bonus for weapons with a sonic wave or particle system | fix | planned |
 | Fix 60. A neutral house given a construction yard (an MCV freed when its owner was defeated): no internal error | fix | planned |
-| Fix 61. A Yuri Clone controlling a unit can enter vehicles again | fix | planned |
-| Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | planned |
-| Fix 64. A cloaked mind-controlled unit has no ring | fix | planned |
+| Fix 61. A Yuri Clone controlling a unit can enter vehicles again | fix | built 12-20 (beta4mind.cpp; UnitClass::ReceiveCommand's can-enter answer): a mind controller is let into a transport. Beta 4 and 5. Not checked in a game |
+| Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::DrawLinks, NeedsToDrawLinks): a controller in a transport in a transport draws its links from the outermost carrier, and they show while any carrier is selected. Beta 4 and 5. Not checked in a game |
+| Fix 64. A cloaked mind-controlled unit has no ring | fix | built 12-20 (beta4mind.cpp; TechnoClass::Update): the ring hidden while it cloaks or is cloaked, shown again uncloaked. Beta 4 and 5. Not checked in a game |
 | Fix 65. A building at exactly half health plays BuildingDamageSound | fix | planned |
 | Fix 66. Garrison experience to the soldier who fired | fix | planned |
 | Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | built 12-20 (beta4.cpp; TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker compare Verses with the doubles 0.01 and 0.02, not the floats; RockPatch's EVerses kept): Beta 4, 5. Not checked in a game |
-| Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | planned |
+| Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | built 12-20 (beta4mind.cpp; the engineer's capture, beside Phobos's): freed from its controller first. Beta 4 and 5. Not checked in a game |
 | Fix 69. Tanya and SEALs on water do not go prone | fix | planned |
-| Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | planned |
+| Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::FreeUnit): played only when the player is the controller's, the unit's or its first house. Beta 4 and 5. Not checked in a game |
 | Fix 71. The Industrial Plant does not discount Organic=yes vehicles | fix | planned |
 | Fix 72. NavalTargeting=6 units cannot attack open water | fix | planned |
 | Fix 73. A sold firing Gatling cannon stops its sound | fix | planned |
@@ -665,7 +665,7 @@ followed and the row says so.
 | Fix 91. An elite Boomer's cruise missile stays elite | fix | planned |
 | Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError, which the cursor, orders and force-fire ask): poison on ImmuneToPoison, psychic damage on ImmuneToPsionicWeapons, RadLevel= on ImmuneToRadiation, DoesntAffectEnemies=, RockPatch ImmunityType= (Alpha 5); the secondary refused when the primary cannot; Beta 4 and 5 (Beta 6: also MindControl on ImmuneToPsionics, no secondary rule). Force-fire refused too (modelled: the manual names the cursor and the order). Not checked in a game |
 | Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | built 12-20 in part (Gamma 1's, AircraftClass::Drop_Paratrooper: vehicles centred; Beta 4 to 6). One killed in the air blocking its cell: planned. Not checked in a game |
-| Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | planned |
+| Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | built 12-20 (beta4mind.cpp; TechnoClass::ReceiveDamage's SlaveManagerClass::Killed): a master killed by no unit frees its slaves to the attacking house (gamemd: civilians). Beta 4 to 6. Not checked in a game |
 | Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | planned |
 | Fix 96. A crashing Rocketeer cannot be attacked and does no damage below | fix | planned |
 | Fix 98. Anti-air missiles chasing a cruise missile that self-destructs in the air do not follow it to its target | fix | planned |

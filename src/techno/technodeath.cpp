@@ -386,7 +386,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			Library::Delta4::Attached_Died(this);
 		}
 		if (SlaveManager != nullptr) { // +0x2D8
-			SlaveManager->Killed(static_cast<TechnoClass *>(attacker), nullptr); // 0x6B0AE0
+			// LIBRARY Beta4 fix 94 (NPatch Extended): the attacking house.
+			SlaveManager->Killed(static_cast<TechnoClass *>(attacker),
+				Library::Points ? Library::Beta4::Liberating_House(nullptr, attackingHouse) : nullptr); // 0x6B0AE0
 		}
 		if (DrainTarget != nullptr) { // +0x1CC
 			if (DrainAnim != nullptr) { // +0x1D4

@@ -1,5 +1,6 @@
 #include "capture/capturemanagerclass.h"
 
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/gamma10.h"
 #include "library/library.h"
@@ -134,6 +135,13 @@ bool CaptureManagerClass::NeedsToDrawLinks() const
 	TechnoClass const * const transport = owner->Transporter;
 	if (transport != nullptr && transport->IsSelected) {
 		return true;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 63 (NPatch Extended): a carrier of the
+		// transport.
+		if (Library::Beta4::Carrier_Selected(owner)) {
+			return true;
+		}
 	}
 	for (int i = ControlNodes.Count - 1; i >= 0; --i) {
 		ControlNode const * node = ControlNodes.Items[i];

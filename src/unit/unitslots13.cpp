@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
 #include "library/gamma11.h"
@@ -167,7 +168,9 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			&& static_cast<FootClass *>(from)->ParasiteEatingMe != nullptr) { // +0x694
 			return RadioCommand::AnswerInvalid;
 		}
-		if (from->CaptureManager != nullptr && from->CaptureManager->IsControllingSomething()) { // +0x2BC; 0x4722C0
+		// LIBRARY Beta4 fix 61 (NPatch Extended): a controller may.
+		if (from->CaptureManager != nullptr && from->CaptureManager->IsControllingSomething() // +0x2BC; 0x4722C0
+			&& !(Library::Points && Library::Beta4::Controller_Enters())) {
 			return RadioCommand::AnswerInvalid;
 		}
 		return Fits(Type, Library::Points ? Library::Gamma11::Passenger_Load(Type, Passengers.NumPassengers, Passengers.GetTotalSize())

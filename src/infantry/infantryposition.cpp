@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -298,6 +299,8 @@ void InfantryClass::UpdatePosition(int how)
 							// LIBRARY Delta4 (Phobos 0.4): freed from its mind
 							// controller first.
 							Library::Delta4::Free_Captured(building);
+							// LIBRARY Beta4 fix 68 (NPatch Extended): the same.
+							Library::Beta4::Free_Captured(building);
 						}
 						building->SetOwningHouse(Owner, true);
 						building->HijackerInfantryType = Type->ArrayIndex;

@@ -311,6 +311,23 @@ void Reset_Burst();
 // crashing.
 bool Unselectable(TechnoClass const * techno);
 
+// Batch 11 (beta4mind.cpp). Fix 61: a controlling clone may enter a
+// transport. Fix 62/63: the links of a controller in a transport in a
+// transport drawn from the outermost, and shown while any carrier is
+// selected. Fix 64: a cloaked unit's mind control ring hidden (each
+// frame, TechnoClass::Update). Fix 68: a building an engineer captures is
+// freed from its controller first. Fix 70: MindClearedSound= heard by the
+// controller's, the unit's or its first house only. Fix 94: slaves of a
+// master killed by no unit (a superweapon) join the attacking house.
+bool Controller_Enters();
+bool Carrier_Selected(TechnoClass const * controller);
+void Link_From(TechnoClass const * controller, CoordStruct * from);
+void Ring_Cloak(TechnoClass * techno);
+void Free_Captured(TechnoClass * building);
+bool Hears_Mind_Cleared(TechnoClass const * controller, TechnoClass const * unit, HouseClass const * original);
+HouseClass * Liberating_House(HouseClass * stock, HouseClass * attacker);
+void Reset_Mind();
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

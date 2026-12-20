@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/alpha6.h"
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/gamma1.h"
@@ -148,7 +149,9 @@ bool CaptureManagerClass::FreeUnit(TechnoClass * unit)
 		}
 		CoordStruct const where = unit->Location; // +0x9C
 		int const sound = unit->GetTechnoType()->MindClearedSound; // +0x5B0
-		if (sound != -1) {
+		// LIBRARY Beta4 fix 70 (NPatch Extended): for the two houses only.
+		if (Library::Points && !Library::Beta4::Hears_Mind_Cleared(Owner, unit, node->OriginalOwner)) {
+		} else if (sound != -1) {
 			VocClass::PlayAt(sound, where, nullptr);
 		} else if (RulesClass::Instance->MindClearedSound != -1) { // +0x264
 			VocClass::PlayAt(RulesClass::Instance->MindClearedSound, where, nullptr);
@@ -472,7 +475,8 @@ void CaptureManagerClass::DrawLinks()
 			return;
 		}
 	}
-	bool const ownerSelected = Owner->IsSelected; // +0x48, +0x83
+	// LIBRARY Beta4 fix 63 (NPatch Extended): or a carrier of it.
+	bool const ownerSelected = Owner->IsSelected || (Library::Points && Library::Beta4::Carrier_Selected(Owner)); // +0x48, +0x83
 	for (int i = ControlNodes.Count - 1; i >= 0; --i) {
 		ControlNode * const node = ControlNodes.Items[i];
 		TechnoClass * const unit = node->Unit;
@@ -489,6 +493,11 @@ void CaptureManagerClass::DrawLinks()
 		ColorStruct const color = Owner->Owner->Color; // +0x21C, +0x56F9
 		CoordStruct from;
 		Owner->GetFLH(&from, -1 - i % 5, CoordStruct{0, 0, 0}); // slot 44
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 fix 62 (NPatch Extended): from the outermost
+			// transport.
+			Library::Beta4::Link_From(Owner, &from);
+		}
 		ObjectClass::DrawALinkTo(from.X, from.Y, from.Z, to.X, to.Y, to.Z, color); // 0x704E40
 	}
 }
