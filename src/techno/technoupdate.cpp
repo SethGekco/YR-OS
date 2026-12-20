@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma2.h"
@@ -104,6 +105,8 @@ void TechnoClass::Update()
 	UpdateIronCurtainTint(); // 0x70E5A0
 	UpdateAirstrikeTint();   // 0x70E920
 	if constexpr (Library::Points) {
+		// LIBRARY Delta6 NoRearm.*=, NoReload.*= (Phobos 0.5).
+		Library::Delta6::Hold_Timers(this);
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the effects' frame.
 		Library::Gamma4::Update_Effects(this);
 		// LIBRARY Delta4 attached effects (Phobos 0.4).

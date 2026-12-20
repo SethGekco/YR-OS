@@ -18,6 +18,12 @@
 //   of the building's Strength=, above 0 that much; with both given the
 //   smaller amount. [BuildingType] BuildingRepairedSound= ([AudioVisual]'s):
 //   the sound played.
+// - [General] and a TechnoType's NoRearm.UnderEMP=, NoRearm.Temporal=,
+//   NoReload.UnderEMP=, NoReload.Temporal= (no): while the techno is under
+//   EMP or held by a temporal weapon, its rearm timer (the weapon's ROF=)
+//   or its reload timer (Reload=) stands still (TechnoClass::Update, each
+//   frame: the timer's start moved on a frame; modelled). An aircraft's
+//   reload at an airfield does not use that timer and goes on.
 
 #include "library/delta6.h"
 
@@ -53,6 +59,44 @@ struct RepairKeys
 
 std::unordered_map<TechnoTypeClass const *, RepairKeys> repairs;
 
+// NoRearm.UnderEMP=, NoRearm.Temporal=, NoReload.UnderEMP=,
+// NoReload.Temporal=: [General]'s, then each type's (-1 not given).
+char const * const holdKeys[4] = {"NoRearm.UnderEMP", "NoRearm.Temporal", "NoReload.UnderEMP", "NoReload.Temporal"};
+bool holdGeneral[4] = {};
+struct Holds
+{
+	int Key[4] = {-1, -1, -1, -1};
+};
+std::unordered_map<TechnoTypeClass const *, Holds> holds;
+bool anyHold = false;
+
+void Note_Holds()
+{
+	anyHold = holdGeneral[0] || holdGeneral[1] || holdGeneral[2] || holdGeneral[3];
+	for (auto const & entry : holds) {
+		for (int const key : entry.second.Key) {
+			anyHold = anyHold || key == 1;
+		}
+	}
+}
+
+bool Holds_Key(TechnoTypeClass const * type, int key)
+{
+	auto const found = holds.find(type);
+	if (found != holds.end() && found->second.Key[key] >= 0) {
+		return found->second.Key[key] == 1;
+	}
+	return holdGeneral[key];
+}
+
+// The timer stands still a frame (when it is running and has time left).
+void Hold(CDTimerClass & timer)
+{
+	if (timer.StartTime != -1 && timer.GetTimeLeft() > 0) {
+		++timer.StartTime;
+	}
+}
+
 // The engineer's repair being made: the building and the health it gets.
 BuildingClass const * repairing = nullptr;
 int repairedHealth = 0;
@@ -85,6 +129,10 @@ void Read_Combat_Rules(CCINIClass * ini)
 			berzerkHouses = mask;
 		}
 	}
+	for (int i = 0; i < 4; ++i) {
+		holdGeneral[i] = ini->ReadBool("General", holdKeys[i], holdGeneral[i]);
+	}
+	Note_Holds();
 }
 
 void Read_Combat_Techno(TechnoTypeClass * type, INIClass * ini)
@@ -93,6 +141,19 @@ void Read_Combat_Techno(TechnoTypeClass * type, INIClass * ini)
 		return;
 	}
 	char const * const section = type->ID;
+	bool given = false;
+	for (char const * key : holdKeys) {
+		given = given || ini->Exists(section, key);
+	}
+	if (given) {
+		Holds & entry = holds[type];
+		for (int i = 0; i < 4; ++i) {
+			if (ini->Exists(section, holdKeys[i])) {
+				entry.Key[i] = ini->ReadBool(section, holdKeys[i], holdGeneral[i]) ? 1 : 0;
+			}
+		}
+		Note_Holds();
+	}
 	if (type->WhatAmI() == AbstractType::AircraftType && ini->Exists(section, "FiringForceScatter")) {
 		auto const found = scatter.find(type);
 		scatter[type] = ini->ReadBool(section, "FiringForceScatter", found != scatter.end() ? found->second : aircraftScatter);
@@ -207,6 +268,25 @@ int Repaired_Sound(TechnoClass const * techno, int sound)
 	return found != repairs.end() && found->second.Sound != -2 ? found->second.Sound : sound;
 }
 
+void Hold_Timers(TechnoClass * techno)
+{
+	if (!anyHold || !In_Series() || techno == nullptr) {
+		return;
+	}
+	bool const emp = techno->IsUnderEMP();
+	bool const temporal = techno->TemporalTargetingMe != nullptr;
+	if (!emp && !temporal) {
+		return;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if ((emp && Holds_Key(type, 0)) || (temporal && Holds_Key(type, 1))) {
+		Hold(techno->RearmTimer);
+	}
+	if ((emp && Holds_Key(type, 2)) || (temporal && Holds_Key(type, 3))) {
+		Hold(techno->ReloadTimer);
+	}
+}
+
 void Reset_Combat()
 {
 	aircraftScatter = true;
@@ -216,6 +296,11 @@ void Reset_Combat()
 	repairs.clear();
 	repairing = nullptr;
 	repairedHealth = 0;
+	for (bool & key : holdGeneral) {
+		key = false;
+	}
+	holds.clear();
+	anyHold = false;
 }
 
 } // namespace Delta6

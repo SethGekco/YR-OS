@@ -3676,3 +3676,26 @@ game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) no rearm and reload under EMP or temporal
+
+**Files:** src/library/delta6combat.cpp, delta6.h;
+src/techno/technoupdate.cpp (TechnoClass::Update's library block);
+tests/delta6combat_test.cpp.
+
+**What:** `[General]` and a TechnoType's `NoRearm.UnderEMP=`,
+`NoRearm.Temporal=`, `NoReload.UnderEMP=`, `NoReload.Temporal=` (no),
+read only when Delta 6 is chosen. Each frame in TechnoClass::Update, a
+unit under EMP (`EMPLockRemaining > 0`) or held by a temporal weapon
+(`TemporalTargetingMe != nullptr`) has its RearmTimer or ReloadTimer
+held: the timer's StartTime moves on one frame when it is running and has
+time left.
+
+**Judgement calls:** "rearm" is the ROF timer and "reload" the Reload=
+timer; holding by moving StartTime is our reading of "stops".
+
+**Checked:** delta6combat_test and w18u_technoupdate_test pass on native
+and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

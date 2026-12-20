@@ -277,6 +277,11 @@ void Bolt_Duration(EBolt * bolt, WeaponTypeClass const * weapon);
 void Engineer_Repair(BuildingClass const * building, TechnoClass const * engineer);
 int Repaired_Health(TechnoClass const * techno, int strength);
 int Repaired_Sound(TechnoClass const * techno, int sound);
+// NoRearm.UnderEMP=, NoRearm.Temporal=, NoReload.UnderEMP=,
+// NoReload.Temporal= ([General] and a TechnoType's): TechnoClass::Update,
+// each frame, holds the rearm or reload timer of a techno under EMP or
+// held by a temporal weapon.
+void Hold_Timers(TechnoClass * techno);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

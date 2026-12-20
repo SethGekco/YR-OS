@@ -180,6 +180,59 @@ void TestEngineer()
 	Library::Clear();
 }
 
+void TestHolds()
+{
+	UnitTypeClass & tank = *new UnitTypeClass("D6CHOLD");   // kept
+	UnitTypeClass & other = *new UnitTypeClass("D6CFREE"); // kept
+	FakeUnit held;
+	held.Type = &tank;
+	FakeUnit loose;
+	loose.Type = &other;
+	CCINIClass ini;
+	ini.WriteString("General", "NoRearm.UnderEMP", "yes");
+	ini.WriteString("D6CHOLD", "NoReload.Temporal", "yes");
+	ini.WriteString("D6CFREE", "NoRearm.UnderEMP", "no");
+	auto const types = {static_cast<TechnoTypeClass *>(&tank), static_cast<TechnoTypeClass *>(&other)};
+	auto start = [](FakeUnit & unit) {
+		unit.RearmTimer.StartTime = Unsorted::CurrentFrame;
+		unit.RearmTimer.TimeLeft = 30;
+		unit.ReloadTimer.StartTime = Unsorted::CurrentFrame;
+		unit.ReloadTimer.TimeLeft = 40;
+	};
+	int const frame = Unsorted::CurrentFrame;
+	Read(Library::Id::Delta5, ini, types);
+	start(held);
+	held.EMPLockRemaining = 50;
+	Library::Delta6::Hold_Timers(&held);
+	Check("Delta5: the rearm runs", held.RearmTimer.StartTime == frame);
+	Read(Library::Id::Delta6, ini, types);
+	Library::Delta6::Hold_Timers(&held);
+	Check("under EMP, [General] NoRearm.UnderEMP=yes: the rearm held a frame",
+		held.RearmTimer.StartTime == frame + 1 && held.ReloadTimer.StartTime == frame);
+	start(loose);
+	loose.EMPLockRemaining = 50;
+	Library::Delta6::Hold_Timers(&loose);
+	Check("the type's own no: runs", loose.RearmTimer.StartTime == frame);
+	held.EMPLockRemaining = 0;
+	start(held);
+	int warp = 0;
+	held.TemporalTargetingMe = reinterpret_cast<TemporalClass *>(&warp); // only asked for null
+	Library::Delta6::Hold_Timers(&held);
+	Check("held by a temporal weapon, the type's NoReload.Temporal=yes: the reload held",
+		held.ReloadTimer.StartTime == frame + 1 && held.RearmTimer.StartTime == frame);
+	held.TemporalTargetingMe = nullptr;
+	start(held);
+	Library::Delta6::Hold_Timers(&held);
+	Check("neither: both run", held.ReloadTimer.StartTime == frame && held.RearmTimer.StartTime == frame);
+	held.EMPLockRemaining = 50;
+	held.RearmTimer.TimeLeft = 0;
+	Library::Delta6::Hold_Timers(&held);
+	Check("a timer with no time left is left alone", held.RearmTimer.StartTime == frame);
+	held.EMPLockRemaining = 0;
+	loose.EMPLockRemaining = 0;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -189,6 +242,7 @@ int main()
 	TestBerzerk();
 	TestBolt();
 	TestEngineer();
+	TestHolds();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;
