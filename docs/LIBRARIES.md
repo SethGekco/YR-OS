@@ -2474,7 +2474,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Toggle to exclude technos from base center calculations (0.5) | tags | built 12-20 in part (delta6targeting.cpp Ignored_For_Center; HouseClass::RecalcCenter: from Delta 6, a building whose type has `IgnoreForBaseCenter=yes` is left out of its house's base centre and radius; tests/w10m_base_test.cpp). Not built: Phobos also leaves such technos out of the first base centre made from a house's starting units; no such calculation has been found in gamemd's code here, so only buildings are asked. Not checked in a game |
 | Weapons now support AttackFriendlies and AttackCursorOnFriendlies (0.5) | tags | planned |
 | Attack non-threatening structures extensions (0.5) | tags | planned |
-| Customize size for mind controlled unit (0.5) | tags | planned |
+| Customize size for mind controlled unit (0.5) | tags | built 12-20 (delta6control.cpp Control_Fits, Make_Room; CaptureManagerClass::CanCapture and CaptureUnit: from Delta 6, `[General]` and a controller's `MindControl.IgnoreSize=` (yes): no, the controller's MaxControlNodes is a room its victims fill by their `MindControlSize=` (1); a target is taken only when it fits what is left, a size above the whole room never; with Delta 2's MultiMindControl.ReleaseVictim= the first victims go until it fits. The number of victims still limits as gamemd's and the Mastermind's overload still counts victims (modelled); tests/delta6combat_test.cpp). Not checked in a game |
 | Deploy priority filtering (0.5) | tags | planned |
 | Weapon target filtering by target veterancy (0.5) | tags | planned |
 | Warhead effect filtering by target veterancy (0.5) | tags | planned |

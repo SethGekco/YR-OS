@@ -404,6 +404,8 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 	if constexpr (Library::Points) {
 		// LIBRARY Delta2 MultiMindControl.ReleaseVictim= (Phobos 0.2).
 		Library::Delta2::Release_First(this);
+		// LIBRARY Delta6 MindControlSize= (Phobos 0.5): room by size.
+		Library::Delta6::Make_Room(this, techno);
 	}
 	// LIBRARY Delta2 (Phobos 0.2): InfiniteMindControl= keeps its victims.
 	if (MaxControlNodes == 1 && !(Library::Points && Library::Delta2::Keep_Victims(InfiniteMindControl))) { // +0x3C

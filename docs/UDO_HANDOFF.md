@@ -4017,3 +4017,28 @@ update tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) MindControlSize and MindControl.IgnoreSize
+
+**Files:** src/library/delta6control.cpp, delta6.h, library.cpp (the
+techno reader); src/capture/capturemanagerclass.cpp (CanCapture, after
+the room test); src/capture/capturemanagerunits.cpp (CaptureUnit, after
+Delta 2's Release_First); tests/delta6combat_test.cpp.
+
+**What:** read only when Delta 6 is chosen. `[General]` and a
+controller's `MindControl.IgnoreSize=` (yes) and a target type's
+`MindControlSize=` (1). With sizes on (not infinite control), CanCapture
+also refuses a target whose size plus the victims' sizes passes
+MaxControlNodes, or whose size alone does; a one-node controller and a
+MultiMindControl.ReleaseVictim= controller are let through, and
+CaptureUnit's Make_Room frees the releasing one's first victims until
+the new one fits.
+
+**Judgement calls:** gamemd's victim count limit stays; HandleOverload
+still counts victims, not sizes.
+
+**Checked:** delta6combat_test and the capture, Delta 2 spawn and warhead
+tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 2
+and Delta 6 plugin files.

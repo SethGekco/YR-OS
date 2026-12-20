@@ -10,6 +10,7 @@
 #include "aircrafttype/aircrafttypeclass.h"
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "capture/capturemanagerclass.h"
 #include "ebolt/ebolt.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -24,6 +25,7 @@
 
 #include <cstdio>
 #include <initializer_list>
+#include <memory>
 
 using namespace W12n;
 
@@ -487,6 +489,84 @@ void TestFollowFLH()
 	Library::Clear();
 }
 
+// MindControl.IgnoreSize=, MindControlSize= through CaptureManagerClass::
+// CanCapture, and Make_Room (its call in CaptureUnit is checked by the code
+// review).
+void TestControlSize()
+{
+	HouseTypeClass & country = *new HouseTypeClass; // kept
+	auto masters = std::make_unique<HouseClass>();
+	masters->Type = &country;
+	masters->ArrayIndex = 0;
+	auto victims = std::make_unique<HouseClass>();
+	victims->Type = &country;
+	victims->ArrayIndex = 1;
+	InfantryTypeClass & yuri = *new InfantryTypeClass("D6CSYURI");   // kept
+	InfantryTypeClass & keen = *new InfantryTypeClass("D6CSKEEN");   // kept
+	UnitTypeClass & heavy = *new UnitTypeClass("D6CSHEAVY");         // kept
+	UnitTypeClass & light = *new UnitTypeClass("D6CSLIGHT");         // kept
+	UnitTypeClass & huge = *new UnitTypeClass("D6CSHUGE");           // kept
+	CCINIClass ini;
+	ini.WriteString("General", "MindControl.IgnoreSize", "no");
+	ini.WriteString("D6CSKEEN", "MindControl.IgnoreSize", "yes");
+	ini.WriteString("D6CSKEEN", "MultiMindControl.ReleaseVictim", "yes");
+	ini.WriteString("D6CSHEAVY", "MindControlSize", "2");
+	ini.WriteString("D6CSHUGE", "MindControlSize", "4");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&yuri, &keen, &heavy, &light, &huge}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	FakeInfantry master;
+	master.Type = &yuri;
+	master.Owner = masters.get();
+	master.IsAlive = true;
+	CaptureManagerClass manager(&master, 3, false);
+	master.CaptureManager = &manager;
+	auto make = [&](FakeUnit & unit, UnitTypeClass & type) {
+		unit.Type = &type;
+		unit.Owner = victims.get();
+		unit.IsAlive = true;
+		unit.IsOnMap = true;
+		unit.InLimbo = false;
+	};
+	FakeUnit held;
+	make(held, heavy);
+	FakeUnit next;
+	make(next, heavy);
+	FakeUnit small;
+	make(small, light);
+	FakeUnit giant;
+	make(giant, huge);
+	ControlNode * const node = new ControlNode;
+	node->Unit = &held;
+	node->OriginalOwner = victims.get();
+	manager.ControlNodes.AddItem(node);
+	held.MindControlledBy = &master;
+	held.Owner = masters.get();
+
+	read(Library::Id::Delta5);
+	Check("Delta5: one of three held, another heavy taken", manager.CanCapture(&next));
+	read(Library::Id::Delta6);
+	Check("sizes: 2 held, a 2 does not fit in 3", !manager.CanCapture(&next));
+	Check("sizes: a 1 fits", manager.CanCapture(&small));
+	Check("sizes: a 4 never fits in 3", !manager.CanCapture(&giant));
+	master.Type = &keen;
+	Check("the controller's IgnoreSize=yes: the heavy taken", manager.CanCapture(&next));
+	ini.WriteString("D6CSKEEN", "MindControl.IgnoreSize", "no");
+	read(Library::Id::Delta6);
+	Check("releasing: the heavy may be taken", manager.CanCapture(&next));
+	Library::Delta6::Make_Room(&manager, &small);
+	Check("releasing, a 1: room already, none freed", manager.ControlNodes.Count == 1);
+	Library::Delta6::Make_Room(&manager, &next);
+	Check("releasing, a 2: the first freed", manager.ControlNodes.Count == 0 && held.MindControlledBy == nullptr);
+	master.CaptureManager = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -498,6 +578,7 @@ int main()
 	TestEngineer();
 	TestHolds();
 	TestThreatDelay();
+	TestControlSize();
 	TestRecount();
 	TestRateDown();
 	TestFollowFLH();

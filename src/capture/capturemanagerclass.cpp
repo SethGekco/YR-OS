@@ -2,6 +2,7 @@
 
 #include "library/beta4.h"
 #include "library/delta2.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "runtime/crc.h"
@@ -114,6 +115,10 @@ bool CaptureManagerClass::CanCapture(TechnoClass * target) const
 	// first victim goes for a new one.
 	if (!InfiniteMindControl && ControlNodes.Count >= MaxControlNodes && MaxControlNodes != 1
 		&& !(Library::Points && Library::Delta2::Release_Victim(Owner))) {
+		return false;
+	}
+	// LIBRARY Delta6 MindControlSize=, MindControl.IgnoreSize= (Phobos 0.5).
+	if (Library::Points && !Library::Delta6::Control_Fits(this, target)) {
 		return false;
 	}
 	// Not while the target is being sold or built.

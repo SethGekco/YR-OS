@@ -994,6 +994,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Keys_Techno(type, ini);
 			Delta6::Read_Targeting_Techno(type, ini);
 			Delta6::Read_Sink_Techno(type, ini);
+			Delta6::Read_Control_Techno(type, ini);
 			Delta6::Read_Combat_Techno(type, ini);
 			Delta6::Read_Anims_Techno(type, ini);
 			Delta6::Read_Overload_Techno(type, ini);

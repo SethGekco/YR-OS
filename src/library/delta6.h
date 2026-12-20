@@ -426,6 +426,14 @@ void Read_Control_Rules(CCINIClass * ini);
 void Read_Control_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 void Note_Captured(TechnoClass * techno, WarheadTypeClass const * warhead, HouseClass const * former);
 bool Threat_Delayed(TechnoClass const * seeker, TechnoClass const * target);
+// MindControl.IgnoreSize= ([General] and a controller's, yes) and a
+// target's MindControlSize= (1): Control_Fits (CaptureManagerClass::
+// CanCapture) whether the target's size fits the room left; Make_Room
+// (CaptureUnit, after Delta 2's Release_First) frees the first victims of
+// a MultiMindControl.ReleaseVictim= controller until it does.
+void Read_Control_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Control_Fits(CaptureManagerClass const * manager, TechnoClass const * target);
+void Make_Room(CaptureManagerClass * manager, TechnoClass const * target);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
