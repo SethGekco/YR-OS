@@ -17,6 +17,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
@@ -296,7 +297,16 @@ void LogicClass::Update()
 		Library::Delta4::Update_Veinholes();
 	}
 	for (int index = 0; index < Count; ++index) { // +0x10
-		Items[index]->Update(); // +0x04
+		ObjectClass * const object = Items[index]; // +0x04
+		object->Update();
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.5's fix): an object Update took out
+			// of the logic (itself or one before it) leaves the next one at
+			// this index or under; it is updated, not skipped.
+			if (Library::Delta6::In_Series() && (index >= Count || Items[index] != object)) {
+				--index;
+			}
+		}
 	}
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
 	if (mode != 0 && mode != 5) {

@@ -221,6 +221,14 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	if (warhead != nullptr && warhead->IsLocomotor && techno != nullptr && techno->GetTechnoType()->Organic) { // +0xD97
 		return ILLEGAL;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): a locomotor weapon not at a
+		// vehicle in a tank bunker.
+		if (Library::Delta6::In_Series() && warhead != nullptr && warhead->IsLocomotor && techno != nullptr
+			&& techno->BunkerLinkedItem != nullptr && techno->WhatAmI() == AbstractType::Unit) {
+			return ILLEGAL;
+		}
+	}
 	if (InOpenToppedTransport) { // +0x82
 		if (!weapon->FireInTransport) { // +0x143
 			return ILLEGAL;

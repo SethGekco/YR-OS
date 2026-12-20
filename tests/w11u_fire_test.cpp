@@ -212,8 +212,17 @@ void TestTechno(Things & t)
 	t.Warhead.IsLocomotor = true;
 	t.TargetType.Organic = true;
 	Check("fire error: a magnetron at an organic type", Base(t, &t.Target) == 5);
-	t.Warhead.IsLocomotor = false;
 	t.TargetType.Organic = false;
+	// LIBRARY Delta6 (Phobos 0.5's fix): not at a vehicle in a tank bunker.
+	t.Target.BunkerLinkedItem = &t.Unit;
+	Check("fire error: a magnetron at a bunkered vehicle (gamemd's)", Base(t, &t.Target) == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 fire error: a magnetron at a bunkered vehicle, ILLEGAL", Base(t, &t.Target) == 5);
+	t.Target.BunkerLinkedItem = nullptr;
+	Check("delta6 fire error: a magnetron at a vehicle", Base(t, &t.Target) == 0);
+	Library::Clear();
+	t.Warhead.IsLocomotor = false;
 	t.Unit.InOpenToppedTransport = true;
 	Check("fire error: in an open-topped transport", Base(t, &t.Target) == 5);
 	t.Weapon.FireInTransport = true;

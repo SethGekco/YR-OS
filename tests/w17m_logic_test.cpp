@@ -91,6 +91,18 @@ public:
 	char const * Name;
 };
 
+// An object that takes itself out of the logic as it updates.
+class Leaver : public ProbeObject
+{
+public:
+	using ProbeObject::ProbeObject;
+	void Update() override
+	{
+		ProbeObject::Update();
+		LogicClass::Instance.RemoveObject(this);
+	}
+};
+
 // A team whose Update logs and may take another team off the list.
 class ProbeTeam : public TeamClass
 {
@@ -528,6 +540,33 @@ void TestLists()
 	Quiet();
 }
 
+// LIBRARY Delta6 (Phobos 0.5's fix): an object that leaves the logic as
+// it updates no longer makes the next one skip its turn.
+void TestLeaving()
+{
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Quiet();
+		Library::Clear();
+		Library::Select(id);
+		Leaver leaver("leaver");
+		ProbeObject next("next");
+		leaver.IsInLogic = true;
+		next.IsInLogic = true;
+		LogicClass::Instance.AddItem(&leaver);
+		LogicClass::Instance.AddItem(&next);
+		LogicClass::Instance.Update();
+		if (id == Library::Id::Delta5) {
+			Check("leaving, delta5: the next one skipped (gamemd's)", Log == V{"leaver", "tactical"});
+		} else {
+			Check("leaving, delta6: the next one updated", Log == V{"leaver", "next", "tactical"});
+		}
+		Check("leaving: out of the logic", LogicClass::Instance.Count == 1 && LogicClass::Instance.Items[0] == &next);
+		LogicClass::Instance.Clear();
+	}
+	Library::Clear();
+	Quiet();
+}
+
 void TestCrates()
 {
 	MapClass & map = MapClass::Instance;
@@ -636,6 +675,7 @@ int main()
 	TestShroudAndFog();
 	TestAmbient();
 	TestLists();
+	TestLeaving();
 	TestCrates();
 
 	TacticalClass::Instance = &theWorld.Tactical;

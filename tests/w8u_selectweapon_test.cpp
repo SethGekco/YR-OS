@@ -201,6 +201,16 @@ int main()
 	hut.Owner = &enemy;
 	hut.Under = &land;
 	CheckIs("locomotor: a building target", pick(&hut), 1);
+	// LIBRARY Delta6 (Phobos 0.5's fix): not when the secondary is a
+	// locomotor weapon too.
+	secondaryWarhead.IsLocomotor = true;
+	CheckIs("locomotor: both, gamemd's secondary", pick(&hut), 1);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	CheckIs("locomotor, delta6: both, the primary", pick(&hut), 0);
+	secondaryWarhead.IsLocomotor = false;
+	CheckIs("locomotor, delta6: a plain secondary", pick(&hut), 1);
+	Library::Clear();
 	primaryWarhead.IsLocomotor = false;
 	CheckIs("no locomotor: a building target", pick(&hut), 0);
 

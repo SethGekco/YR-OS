@@ -3404,7 +3404,10 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		}
 		return 0;
 	}
-	if (primary->Warhead->IsLocomotor && techno != nullptr && techno->WhatAmI() == AbstractType::Building) {
+	// LIBRARY Delta6 (Phobos 0.5's fix): not for a secondary that is a
+	// locomotor weapon too.
+	if (primary->Warhead->IsLocomotor && techno != nullptr && techno->WhatAmI() == AbstractType::Building
+		&& !(Library::Points && Library::Delta6::In_Series() && secondary->Warhead->IsLocomotor)) {
 		return 1;
 	}
 	// The owner is not checked for null, here or below.

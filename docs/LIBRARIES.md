@@ -2076,7 +2076,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed mission music not remembered on load from retry dialog (0.5, after alpha3) | Phobos fix | planned |
 | Fixed the save list of the “Load Game” dialog opened from the mission-failure retry dialog being misplaced in windowed mode (0.5, after alpha3) | Phobos fix | planned |
 | Fixed the bug where a building with Factory=BuildingType owned by the AI did not play ProductionAnim when placing a produced building (0.5-alpha3) | vanilla fix | planned |
-| Fixed the bug that setting WalkRate=0 on a TechnoType crashed the game (integer divide-by-zero) the moment an object of that type started moving (0.5-alpha3) | vanilla fix | planned |
+| Fixed the bug that setting WalkRate=0 on a TechnoType crashed the game (integer divide-by-zero) the moment an object of that type started moving (0.5-alpha3) | vanilla fix | built 12-19 (no change: YR OS's FIX FootUpdateZeroRate, FootClass::Update, already makes a rate of 0 never due in every series) |
 | The parachute animation supports ShouldUseCellDrawer=no to remove the hard-coded requirement to use the owner’s color palette, while inheriting the animation owner’s current country (0.5-alpha3) | vanilla fix | planned |
 | Fixed an issue where vehicles affected by warheads with IsLocomotor=yes would have their effects interrupted when deactivated or reactivated (0.5-alpha3) | vanilla fix | planned |
 | Fixed crashes when restarting missions that use TerrainTypes with cached SHP images (0.5-alpha3) | vanilla fix | planned |
@@ -2427,12 +2427,12 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed a bug where units can be promoted when created via trigger actions even if they have Trainable=false (0.5) | vanilla fix | planned |
 | Fixed the issue where non-repairer units needed sensors to attack cloaked friendly units (0.5) | vanilla fix | planned |
 | Fixed an issue that rockets do not consider the destination altitude during climbing (0.5) | vanilla fix | planned |
-| Fixed the bug that if object has been removed from LogicClass in Update(), next object will be skip (0.5) | vanilla fix | planned |
+| Fixed the bug that if object has been removed from LogicClass in Update(), next object will be skip (0.5) | vanilla fix | built 12-19 (LogicClass::Update's object loop, Delta 6: an object Update took out of the logic, itself or one before it, leaves the next one at its index, which is updated in its turn; tests/w17m_logic_test.cpp) |
 | Increased cursor update frequency by setting interval to 1ms instead of 16ms (0.5) | vanilla fix | planned |
 | Fixed an issue that the AI would set anger towards friendly houses, causing it to act stupidly (0.5) | vanilla fix | planned |
 | Fixed an issue that the AI would look for the first house in the array as an enemy instead of the nearest one when there were no enemies (0.5) | vanilla fix | planned |
-| Fixed the issue that weapon selection don’t check if secondary’s warhead has IsLocomotor=yes (0.5) | vanilla fix | planned |
-| Fixed the issue that warhead with IsLocomotor=yes can be used to vehicles who is in tank bunker (0.5) | vanilla fix | planned |
+| Fixed the issue that weapon selection don’t check if secondary’s warhead has IsLocomotor=yes (0.5) | vanilla fix | built 12-19 (TechnoClass's weapon choice, Delta 6: a locomotor primary against a building picks the secondary only when its warhead is not IsLocomotor= too; tests/w8u_selectweapon_test.cpp) |
+| Fixed the issue that warhead with IsLocomotor=yes can be used to vehicles who is in tank bunker (0.5) | vanilla fix | built 12-19 (TechnoClass::GetFireError, Delta 6: an IsLocomotor= warhead at a vehicle in a tank bunker is illegal; tests/w11u_fire_test.cpp) |
 | Fixed an issue where miners affected by Passengers/DeployFire were unable to unload minerals (0.5) | vanilla fix | planned |
 | Fixed an issue where mining vehicles could not move after leaving a tank bunker (0.5) | vanilla fix | planned |
 | Fixed the bug where selected technos would lose their selection if their regular mind control was replaced with permanent mind control or with the control from the Psychic Dominator superweapon (0.5) | vanilla fix | planned |
@@ -2452,7 +2452,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the bug that if paradropping technos with Crashable=yes has been destroyed in air, they will falling down on ground but not dead (0.5) | vanilla fix | planned |
 | Fixed the bug where paradropped infantry with NotHuman=yes will ignore Crashable=no and crash on ground when killed in air (0.5) | vanilla fix | planned |
 | Fixed an issue where a unit might cause the target to fall from above its own head when using a locomotor warhead with Locomotor=Jumpjet to pull a target with BalloonHover=yes (0.5) | vanilla fix | planned |
-| Fixed the EIP#007120F7 caused when the Strength value is lower than RepairStep (0.5) | vanilla fix | planned |
+| Fixed the EIP#007120F7 caused when the Strength value is lower than RepairStep (0.5) | vanilla fix | built 12-19 (no change: YR OS's FIX RepairStepCostZero, TechnoTypeClass::GetRepairStepCost, already pays 1 there in every series) |
 | Fixed the bug where non-Teleporter miners would not return to work after minerals are depleted and then regenerated (0.5) | vanilla fix | planned |
 | Fixed units with Fly, Jumpjet or Rocket locomotors destroyed while crashing off-map never being fully cleaned up, permanently blocking production slots and counting towards unit limits (0.5) | vanilla fix | planned |
 | Fixed the incorrect mission switching in infantry EnterIdleMode (0.5) | vanilla fix | planned |

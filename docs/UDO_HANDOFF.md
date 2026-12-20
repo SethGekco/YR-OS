@@ -1417,3 +1417,34 @@ waits until it faces that way.
 - Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file, `unitdeploy.cpp`.
+
+### Delta 6: logic loop, locomotor weapons, two crash rows (2026-12-19)
+
+**Files:**
+- `src/layer/logicclass.cpp` (`LogicClass::Update`).
+- `src/techno/technoclass.cpp` (the weapon choice).
+- `src/techno/technofire.cpp` (`GetFireError`).
+- Tests: `tests/w17m_logic_test.cpp`, `tests/w8u_selectweapon_test.cpp`
+  and `tests/w11u_fire_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** These are vanilla fixes from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):**
+- **Logic loop:** when an object leaves the logic during its own
+  `Update`, the next object is updated instead of skipped. The same holds
+  when an earlier object is removed.
+- **Weapon choice:** a locomotor primary against a building picks the
+  secondary only if the secondary isn't a locomotor weapon too.
+- **Tank bunkers:** an `IsLocomotor=` warhead can't fire at a vehicle in
+  a tank bunker.
+
+**No change** for the 0.5 crash fixes at `0x7120F7` (Strength below
+RepairStep) and WalkRate=0. YR OS's `FIX RepairStepCostZero` and
+`FIX FootUpdateZeroRate` already cover both in every series.
+
+**Checked:** the three tests pass on native and win32.
+`w17n_mainloop_test` and `delta4_weeds_test` pass on native. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches three engine files.
