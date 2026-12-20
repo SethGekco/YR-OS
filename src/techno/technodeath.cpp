@@ -264,6 +264,12 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 				*damage = 0;
 				return DamageState::Unaffected;
 			}
+			// LIBRARY Delta6 AffectsBelowPercent=, AffectsAbovePercent=,
+			// AffectsVeterancy= (Phobos 0.5).
+			if (!Library::Delta6::Warhead_Affects(warhead, this)) {
+				*damage = 0;
+				return DamageState::Unaffected;
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Alpha8 warhead IronCurtain= (1.10): the Iron

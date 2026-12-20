@@ -258,6 +258,11 @@ bool Full_Scan();
 // Pick_Weapon); Health_Filters_Any: any weapon gives them.
 bool Health_Allows(WeaponTypeClass const * weapon, AbstractClass const * target);
 bool Health_Filters_Any();
+// AffectsBelowPercent=, AffectsAbovePercent=, AffectsVeterancy= (a
+// warhead's): whether `warhead` reaches `techno` at all (TechnoClass::
+// ReceiveDamage; Delta 4's Effects_Reach). CanTargetVeterancy= is asked in
+// Health_Allows.
+bool Warhead_Affects(WarheadTypeClass const * warhead, TechnoClass const * techno);
 // Sinking and drowning (delta6sink.cpp): [General] and a VehicleType's
 // Sinkable=, SinkSpeed=, Sinkable.SquidGrab=, HoverDrownable=.
 // - Sinkable (UnitClass::ReceiveDamage): 1 sinks on water, 0 never, -1

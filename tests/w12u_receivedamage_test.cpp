@@ -480,6 +480,54 @@ long MakeBullet(ClassID const &, void ** out)
 	return 0;
 }
 
+// LIBRARY Delta6 AffectsBelowPercent=, AffectsAbovePercent=,
+// AffectsVeterancy= (Phobos 0.5): a warhead held off a techno.
+void TestWarheadConditions()
+{
+	WarheadTypeClass * const finish = new WarheadTypeClass("D6WFINISH"); // kept
+	CCINIClass ini;
+	ini.WriteString("D6WFINISH", "AffectsBelowPercent", "50%");
+	ini.WriteString("D6WFINISH", "AffectsAbovePercent", "0.1");
+	ini.WriteString("D6WFINISH", "AffectsVeterancy", "rookie, veteran");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(finish, &ini);
+	};
+	Tank victim;
+	Ready(victim, 200);
+	read(Library::Id::Delta5);
+	int damage = 10;
+	DamageState state = Hit(victim, damage, true, nullptr, finish, &fx->them);
+	Check("Delta5: at full health, hurt", state == DamageState::Unchanged && victim.Health == 190);
+	read(Library::Id::Delta6);
+	damage = 10;
+	state = Hit(victim, damage, true, nullptr, finish, &fx->them);
+	Check("AffectsBelowPercent=50%: above half, unaffected", state == DamageState::Unaffected && damage == 0
+		&& victim.Health == 190);
+	victim.Health = 100;
+	damage = 10;
+	state = Hit(victim, damage, true, nullptr, finish, &fx->them);
+	Check("at half: hurt", state != DamageState::Unaffected && victim.Health == 90);
+	victim.Health = 20;
+	damage = 5;
+	state = Hit(victim, damage, true, nullptr, finish, &fx->them);
+	Check("AffectsAbovePercent=0.1: at a tenth, unaffected", state == DamageState::Unaffected && victim.Health == 20);
+	victim.Health = 60;
+	victim.Veterancy.Veterancy = 2.0f;
+	damage = 10;
+	state = Hit(victim, damage, true, nullptr, finish, &fx->them);
+	Check("AffectsVeterancy= without elite: an elite unaffected", state == DamageState::Unaffected
+		&& victim.Health == 60);
+	victim.Veterancy.Veterancy = 1.0f;
+	damage = 10;
+	state = Hit(victim, damage, true, nullptr, finish, &fx->them);
+	Check("a veteran: hurt", state != DamageState::Unaffected && victim.Health == 50);
+	victim.Veterancy.Veterancy = 0.0f;
+	Library::Clear();
+}
+
 void TestDeath()
 {
 	Seams seams;
@@ -922,6 +970,7 @@ int main()
 	TestReadiness();
 	TestImmunities();
 	TestBerserk();
+	TestWarheadConditions();
 	TestDeath();
 	TestDelayKill();
 	TestYellowAndDisguise();

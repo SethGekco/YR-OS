@@ -18,6 +18,7 @@
 #include "tactical/tacticalclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -59,6 +60,10 @@ bool In_Series()
 
 bool Effects_Reach(WarheadTypeClass const * warhead, TechnoClass const * techno)
 {
+	// Delta 6 AffectsBelowPercent=, .AbovePercent=, AffectsVeterancy= (0.5).
+	if (!Delta6::Warhead_Affects(warhead, techno)) {
+		return false;
+	}
 	if (!In_Series() || warhead == nullptr || techno == nullptr || versesFree.count(warhead) != 0) {
 		return true;
 	}

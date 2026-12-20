@@ -76,6 +76,9 @@ the section of that version into the release's text on GitHub.
   `MindControl.IgnoreSize=`. Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `PowerPlantEnhancer.Range=` (not its range
   display). Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): a weapon's `CanTargetVeterancy=` and a
+  warhead's `AffectsBelowPercent=`, `AffectsAbovePercent=` and
+  `AffectsVeterancy=`. Tested by unit tests only, not in a game.
 
 ## 2026.12.20
 

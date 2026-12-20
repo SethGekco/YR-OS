@@ -258,6 +258,17 @@ void TestHealthFilter()
 	CheckIs("the primary refused: the secondary", Library::Delta3::Pick_Weapon(&firer, &target, &finisher, &plain), 1);
 	target.Health = 60;
 	CheckIs("both allowed: gamemd's choice", Library::Delta3::Pick_Weapon(&firer, &target, &finisher, &plain), -1);
+	// CanTargetVeterancy=.
+	WeaponTypeClass & proud = *new WeaponTypeClass("D6THPROUD"); // kept
+	ini.WriteString("D6THPROUD", "CanTargetVeterancy", "elite");
+	Read(Library::Id::Delta6, ini, {&tank}, {&finisher, &opener, &plain, &proud});
+	Check("CanTargetVeterancy=elite: not a rookie", !can(proud, 100));
+	target.Veterancy.Veterancy = 2.0f;
+	Check("CanTargetVeterancy=elite: an elite", can(proud, 100));
+	Check("an elite with no health left: still not asked for health, the rank asked", can(proud, 0));
+	target.Veterancy.Veterancy = 1.0f;
+	Check("CanTargetVeterancy=elite: not a veteran, even with no health", !can(proud, 0));
+	target.Veterancy.Veterancy = 0.0f;
 	Library::Clear();
 }
 

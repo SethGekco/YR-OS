@@ -11,6 +11,12 @@
 //   only at or below the first and above the second; a target with no
 //   health left is not asked (Health_Allows, from Delta 3's Can_Target
 //   and Pick_Weapon: the fire error and the weapon choice).
+//   CanTargetVeterancy= (all; none, rookie, veteran, elite): only a techno
+//   of a listed rank (a negative veterancy is a rookie: modelled).
+// - [Warhead] AffectsBelowPercent= (1.0), AffectsAbovePercent= (0.0) and
+//   AffectsVeterancy= (all) hold a warhead off a techno the same way: no
+//   damage (TechnoClass::ReceiveDamage, beside AffectsAllies=) and none of
+//   Phobos' own effects (Delta 4's Effects_Reach) (Warhead_Affects).
 // - [CombatDamage] AutoTarget.IronCurtained= (yes) and a weapon's own: no,
 //   a human player's techno does not pick an iron-curtained techno by
 //   itself (TechnoClass::CanAutoTargetObject); the computer is not asked.
@@ -63,13 +69,69 @@ namespace Delta6 {
 
 namespace {
 
-// CanTarget.MaxHealth=, CanTarget.MinHealth=.
+// Veterancy masks (CanTargetVeterancy=, AffectsVeterancy=).
+unsigned const Rookie = 1;
+unsigned const Veteran = 2;
+unsigned const Elite = 4;
+unsigned const AllRanks = 7;
+
+// CanTarget.MaxHealth=, .MinHealth=, CanTargetVeterancy= (a weapon's);
+// AffectsBelowPercent=, AffectsAbovePercent=, AffectsVeterancy= (a
+// warhead's).
 struct HealthRange
 {
 	double Max = 1.0;
 	double Min = 0.0;
+	unsigned Ranks = AllRanks;
 };
 std::unordered_map<WeaponTypeClass const *, HealthRange> healthRanges;
+std::unordered_map<WarheadTypeClass const *, HealthRange> warheadRanges;
+
+unsigned Read_Ranks(INIClass * ini, char const * section, char const * key, unsigned ranks)
+{
+	char value[128];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return ranks;
+	}
+	unsigned read = 0;
+	for (char * word = std::strtok(value, ","); word != nullptr; word = std::strtok(nullptr, ",")) {
+		while (*word == ' ' || *word == '\t') {
+			++word;
+		}
+		char * end = word + std::strlen(word);
+		while (end > word && (end[-1] == ' ' || end[-1] == '\t')) {
+			*--end = '\0';
+		}
+		if (Platform_Stricmp(word, "rookie") == 0) {
+			read |= Rookie;
+		} else if (Platform_Stricmp(word, "veteran") == 0) {
+			read |= Veteran;
+		} else if (Platform_Stricmp(word, "elite") == 0) {
+			read |= Elite;
+		} else if (Platform_Stricmp(word, "all") == 0) {
+			read |= AllRanks;
+		}
+	}
+	return read;
+}
+
+unsigned Rank_Of(TechnoClass const * techno)
+{
+	return techno->Veterancy.IsElite() ? Elite : techno->Veterancy.IsVeteran() ? Veteran : Rookie;
+}
+
+// Whether `techno` passes the range (its health unasked when none is left).
+bool In_Range(HealthRange const & range, TechnoClass const * techno)
+{
+	if ((range.Ranks & Rank_Of(techno)) == 0) {
+		return false;
+	}
+	if (techno->Health <= 0) {
+		return true;
+	}
+	double const share = techno->GetHealthPercentage();
+	return share <= range.Max && share > range.Min;
+}
 bool canTargetHuman = true;  // [CombatDamage] CanTarget.IronCurtained=
 bool canTargetAI = false;    // [CombatDamage] CanTargetAI.IronCurtained=
 bool autoTarget = true;      // [CombatDamage] AutoTarget.IronCurtained=
@@ -191,10 +253,12 @@ void Read_Targeting_Weapon(WeaponTypeClass * weapon, INIClass * ini)
 		return;
 	}
 	char const * const section = weapon->ID;
-	if (ini->Exists(section, "CanTarget.MaxHealth") || ini->Exists(section, "CanTarget.MinHealth")) {
+	if (ini->Exists(section, "CanTarget.MaxHealth") || ini->Exists(section, "CanTarget.MinHealth")
+		|| ini->Exists(section, "CanTargetVeterancy")) {
 		HealthRange & range = healthRanges[weapon];
 		range.Max = Read_Share(ini, section, "CanTarget.MaxHealth", range.Max);
 		range.Min = Read_Share(ini, section, "CanTarget.MinHealth", range.Min);
+		range.Ranks = Read_Ranks(ini, section, "CanTargetVeterancy", range.Ranks);
 	}
 	bool const target = ini->Exists(section, "CanTarget.IronCurtained");
 	bool const automatic = ini->Exists(section, "AutoTarget.IronCurtained");
@@ -253,6 +317,13 @@ void Read_Targeting_Warhead(WarheadTypeClass * warhead, INIClass * ini)
 		return;
 	}
 	char const * const section = warhead->ID;
+	if (ini->Exists(section, "AffectsBelowPercent") || ini->Exists(section, "AffectsAbovePercent")
+		|| ini->Exists(section, "AffectsVeterancy")) {
+		HealthRange & range = warheadRanges[warhead];
+		range.Max = Read_Share(ini, section, "AffectsBelowPercent", range.Max);
+		range.Min = Read_Share(ini, section, "AffectsAbovePercent", range.Min);
+		range.Ranks = Read_Ranks(ini, section, "AffectsVeterancy", range.Ranks);
+	}
 	if (!ini->Exists(section, "RemoveParasite.Allow") && !ini->Exists(section, "RemoveParasite.Disallow")) {
 		return;
 	}
@@ -301,12 +372,16 @@ bool Health_Allows(WeaponTypeClass const * weapon, AbstractClass const * target)
 		return true;
 	}
 	auto const found = healthRanges.find(weapon);
-	TechnoClass const * const techno = static_cast<TechnoClass const *>(target);
-	if (found == healthRanges.end() || techno->Health <= 0) {
+	return found == healthRanges.end() || In_Range(found->second, static_cast<TechnoClass const *>(target));
+}
+
+bool Warhead_Affects(WarheadTypeClass const * warhead, TechnoClass const * techno)
+{
+	if (warheadRanges.empty() || !In_Series() || warhead == nullptr || techno == nullptr) {
 		return true;
 	}
-	double const share = techno->GetHealthPercentage();
-	return share <= found->second.Max && share > found->second.Min;
+	auto const found = warheadRanges.find(warhead);
+	return found == warheadRanges.end() || In_Range(found->second, techno);
 }
 
 bool Full_Scan()
@@ -395,6 +470,7 @@ void Reset_Targeting()
 	preciseRepair = false;
 	weapons.clear();
 	healthRanges.clear();
+	warheadRanges.clear();
 	mirages.clear();
 	parasites.clear();
 	ranges.clear();

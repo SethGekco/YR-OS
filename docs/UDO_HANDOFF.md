@@ -4064,3 +4064,34 @@ pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 3
 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) target health and veterancy conditions
+
+**Files:** src/library/delta6targeting.cpp, delta6.h;
+src/techno/technodeath.cpp (TechnoClass::ReceiveDamage, after Gamma 4's
+Spares_Ally); src/library/delta4.cpp (Effects_Reach's start);
+tests/w12u_receivedamage_test.cpp, tests/delta6targeting_test.cpp.
+
+**What:** read only when Delta 6 is chosen.
+- A weapon's `CanTargetVeterancy=` (all): Health_Allows (Delta 3's
+  Can_Target and Pick_Weapon) refuses a techno whose rank is not listed.
+- A warhead's `AffectsBelowPercent=` (1.0), `AffectsAbovePercent=` (0.0)
+  and `AffectsVeterancy=` (all): Warhead_Affects. ReceiveDamage returns
+  Unaffected with damage 0 when it fails; Delta 4's Effects_Reach answers
+  false, so Phobos' own warhead effects stay off too.
+- Ranks: elite (>= 2.0), veteran (>= 1.0), else rookie (a negative
+  veterancy included). Health: Health/Strength, 0.5 or 50%; Health 0 is
+  not asked for health (the rank still is).
+
+**Not built:** Shrapnel.ObeyWarheadTriggerConditions=.
+
+**Judgement calls:** the warhead conditions hold the damage as well as
+the effects (the spec: "cannot damage or affect"); negative veterancy is
+a rookie.
+
+**Checked:** w12u_receivedamage_test, delta6targeting_test and the Delta
+4, Delta 2 warhead and shield and Delta 3 weapon tests pass on native and
+win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 3,
+Delta 4 and Delta 6 plugin files.
