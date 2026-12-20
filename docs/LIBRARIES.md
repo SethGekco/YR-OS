@@ -2774,6 +2774,25 @@ Patcher, PatcherYRpp, whose code is not used). Sources
 | Health kept as a share when `Strength=` changes (`[LiveRules] KeepHealthShare=` in the live file, default yes; no: the points kept, capped at the new strength) | change | built 12-20 (liverules.cpp Keep_Health_Shares): Health and EstimatedHealth of every object of the type, at least 1 point while alive. Not checked in a game |
 | The message names what changed ("1 change: [MTNK] Speed=10", at most three, 150 characters); the debug log lists up to 200 | change | built 12-20 (liverules.cpp Changes): every key of the rules, art and live files compared before and after; the map's own keys are not listed. Not checked in a game |
 
+### Performance (Udo's Revenge's speeds)
+
+The owner (12-20): "We also have in Udo's Revenge code that allows the
+engine to fully utilize RAM, CPU, GPU, etc. which I think could also be
+turned into a plugin." Udo's Revenge's own notes claim no GPU renderer,
+parallel world update or 64-bit build; what it has is CPU-side pacing,
+ported here from its desktop build 33 (`src/udo/performance.h` and
+`.cpp` and their calls). Sources `src/library/performance.cpp`;
+`Library::Id::Performance`. Skirmish and campaign only (`Local()`):
+network games keep the original's speeds and timer.
+
+| Change | Kind | State |
+|---|---|---|
+| 21 speeds: 4, 6, 8, 10, 12, 15, 20, 24, 30, 40, 45, 60, 75, 90, 120, 150, 200, 300, 450, 600 ticks a second and 21 (no wait); the original's 0 to 6 are speeds 21, 12, 9, 7, 6, 5, 4; RA2MD.INI `[Performance] SpeedLevel=` | change | built 12-20 (performance.cpp; GameOptionsClass::Load_Settings and Save_Settings_To; GameControlsDialog's slider 0 to 20 with labels "1" to "21 MAX", shown in a campaign too; the skirmish dialog's slider 1 to 21): the original's nearest speed is kept in GameSpeed for the original's code. The sliders' hooks are checked by reading, not run. Not checked in a game |
+| The ticks paced on a nanosecond clock (sleep, then yield the last 1.5 ms) instead of the 60 Hz frame timer | change | built 12-20 (Game::MainLoop starts the frame timer at 0 and the plugin's slot; Game::Frame_Wait waits the slot out after Wait_Blit; with Delta 4's or later Phobos's CustomGS= and CampaignDefaultGameSpeed= chosen too, the plugin's speeds win). Checked by reading, not run. Not checked in a game |
+| The map drawn at most `RenderFPS=` (120) times a second while the ticks come faster, `BusyRenderFPS=` (60) with 1,500 objects or more; the interface updated every tick the mouse, a key or a held button needs it | change | built 12-20 (Game::MainLoop: Draw_Due, Interface_Due; a key or a band box ending draws at once; a recording draws every tick). Checked by reading, not run. Not checked in a game |
+| Animations at the 30-a-second speed's column at every speed | change | built 12-20 (GameOptionsClass::GetAnimSpeed) |
+| 16-bit fills of rows 32 pixels or wider with SSE2 or AVX2 stores (the same pixels) | change | built 12-20 (XSurface::FillRectEx; a colour above 0xFFFF keeps the original's loops) |
+
 ## Open decisions (the owner's)
 
 - Series granularity: Ares 11, 12 or 16; Kratos strict or the two

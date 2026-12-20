@@ -36,6 +36,7 @@
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
+#include "library/performance.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -1660,8 +1661,16 @@ bool Game::MainLoop()
 	}
 
 	int const speed = GameOptionsClass::Instance.GameSpeed; // 0xA8EB60
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (Udo's Revenge): the tick's slot on its own
+		// clock (nothing in a network game).
+		Library::Performance::Start_Frame();
+	}
 	// LIBRARY Delta4 CampaignDefaultGameSpeed=, CustomGS= (Phobos 0.4).
-	if (session.GameMode == 0) {
+	if (Library::Points && Library::Performance::Local()) {
+		// LIBRARY Performance: its speeds pace the ticks, not the timer.
+		Start_Frame_Timer(0);
+	} else if (session.GameMode == 0) {
 		if (!SpeedControl) { // 0xA8EDDC
 			GameOptionsClass::Instance.GameSpeed = Library::Points ? Library::Delta4::Campaign_Speed() : 2;
 			Start_Frame_Timer(Library::Points ? Library::Delta4::Frame_Ticks(GameOptionsClass::Instance.GameSpeed) : 2);
@@ -1768,7 +1777,20 @@ bool Game::MainLoop()
 		unsigned key = 0;
 		int x = 0;
 		int y = 0;
-		DisplayClass::Instance.GetInputAndUpdate(key, x, y); // 0x4F4320 on the map object
+		// LIBRARY Performance (Udo's Revenge): faster than its draw cap,
+		// the map is drawn only when a draw is due; the interface still
+		// answers every tick the mouse, a key or a held button needs it.
+		bool const draw = Library::Points
+			? (Unsorted::RecordingFlag != 0
+				  || Library::Performance::Draw_Due(Unsorted::CurrentFrame, LogicClass::Instance.Count,
+					  DisplayClass::BandJustEnded))
+			: true;
+		if (!Library::Points || Library::Performance::Interface_Due(draw)) {
+			DisplayClass::Instance.GetInputAndUpdate(key, x, y); // 0x4F4320 on the map object
+			if constexpr (Library::Points) {
+				Library::Performance::Interface_Done(x, y);
+			}
+		}
 		KeyboardProcess(key); // 0x55DEE0
 		if (Unsorted::EnableMPDebug) { // 0xA8B8B4
 			Unsorted::DrawMPDebugInfo(); // 0x55F1E0 (CL 0 passed, not read)
@@ -1777,7 +1799,9 @@ bool Game::MainLoop()
 			IPXManagerClass::Instance.Update_Stats(); // 0x542520
 		}
 		FoggedObjectClass::MarkFoggedCells(); // 0x4D2370
-		MapClass::Instance.Render();
+		if (draw || key != 0 || DisplayClass::BandJustEnded) {
+			MapClass::Instance.Render();
+		}
 	}
 	DisplayClass::BandJustEnded = false; // 0xA8ED9D
 	if ((Unsorted::RecordingFlag & 1) != 0 || (Unsorted::RecordingFlag & 2) != 0) {
@@ -1923,6 +1947,13 @@ void Game::Frame_Wait()
 				}
 			}
 			Platform::Sleep_For(0);
+		}
+	} else if (Library::Points && Library::Performance::Local()) {
+		// LIBRARY Performance (Udo's Revenge): the rest of the tick's slot
+		// on its clock.
+		if (Library::Performance::Pending()) {
+			Wait_Blit(); // 0x4A4830
+			Library::Performance::Finish_Frame();
 		}
 	} else {
 		bool wait = false;

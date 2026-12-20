@@ -48,7 +48,7 @@ documentation, never from its code. Each change has its own row in
 | `Delta6` | Phobos 0.5 (unfinished) | 115 | 398: 397 of 0.5's changes not built yet, and 1 open | No |
 | Kratos (`Epsilon`) | Kratos | none yet | all; next after Phobos | No |
 | `LiveRules` | YR OS's own: change the mod while playing | built: reloads the rules and art files when they are saved or on a key | network games never reload | No |
-| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, drawing paced apart from the game's ticks | its settings and clock only | not connected to the game in this release: choosing it changes nothing yet | No |
+| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, drawing paced apart from the game's ticks | built: the speeds, the clock, the draw cap and the fast fills, in skirmish and campaign | network games keep the original's speeds; the main loop's and the sliders' hooks are checked by reading, not run | No |
 
 What "built" means: the change is in the code, a test checks the
 decision it makes (a value read, a target picked, a cursor shown), and

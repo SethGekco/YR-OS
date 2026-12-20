@@ -13,6 +13,7 @@
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/library.h"
+#include "library/performance.h"
 #include "map/mouseclass.h"
 #include "movie/movie.h"
 #include "platform/window.h"
@@ -182,6 +183,10 @@ void GameOptionsClass::Save_Settings_To(CCINIClass & ini) const
 {
 	char const * const options = "Options"; // 0x8254DC
 	ini.WriteInteger(options, "GameSpeed", GameSpeed, 0);            // +0x00; 0x5275C0
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (Udo's Revenge): its settings beside.
+		Library::Performance::Save_Settings(ini);
+	}
 	ini.WriteInteger(options, "Difficulty", Difficulty, 0);          // +0x04
 	ini.WriteInteger(options, "CampDifficulty", CampDifficulty, 0);  // +0x08
 	ini.WriteInteger(options, "ScrollMethod", ScrollMethod, 0);      // +0x0C
@@ -392,6 +397,9 @@ int GameOptionsClass::GetAnimSpeed(int rate) const
 		0x00006569, 0x5F383053, 0x65303046, 0x00000000, 0x656D614E, 0x766F533A, 0x444D3730, 0x00000000,
 		0x5F373053, 0x65303046, 0x00000000, 0x656D614E, 0x766F533A, 0x444D3630, 0x00000000, 0x5F363053,
 	};
+	// LIBRARY Performance (Udo's Revenge): a local game's animations take
+	// the 30-a-second speed's steps at every one of its speeds.
+	int const speed = Library::Points ? Library::Performance::Anim_Column(GameSpeed) : GameSpeed;
 	if (rate == 0) {
 		return 0;
 	}
@@ -402,12 +410,12 @@ int GameOptionsClass::GetAnimSpeed(int rate) const
 			// negative rate or a game speed outside 0 to 7 takes the data
 			// around the table (pointers, text) as the speed; this answers
 			// 0 for them.
-			if (rate < 0 || GameSpeed < 0 || GameSpeed > 7) {
+			if (rate < 0 || speed < 0 || speed > 7) {
 				return 0;
 			}
-			return Table[rate - 1][GameSpeed];
+			return Table[rate - 1][speed];
 		} else {
-			long long const word = static_cast<long long>(rate) * 8 + GameSpeed + 64; // into Image
+			long long const word = static_cast<long long>(rate) * 8 + speed + 64; // into Image
 			if (word >= 0 && word < 128) {
 				return static_cast<int>(Image[word]);
 			}
@@ -419,7 +427,7 @@ int GameOptionsClass::GetAnimSpeed(int rate) const
 	}
 	// Signed division; a game speed of -1 divides by zero in the original
 	// as well.
-	return (rate << 3) / (GameSpeed + 1);
+	return (rate << 3) / (speed + 1);
 }
 
 // gamemd 0x5FBF70 GameOptionsClass::GetScrollMethod() (?)
@@ -519,6 +527,11 @@ void GameOptionsClass::Load_Settings()
 	char const * const options = "Options"; // 0x8254DC
 	GameSpeed = ini.ReadInteger(options, "GameSpeed", GameSpeed); // +0x00; 0x5276D0
 	Debug::Log("GameSpeed = %d\n", GameSpeed);
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (Udo's Revenge): [Performance] SpeedLevel=,
+		// RenderFPS=, BusyRenderFPS=.
+		Library::Performance::Load_Settings(ini, GameSpeed);
+	}
 	int difficulty = ini.ReadInteger(options, "Difficulty", Difficulty); // +0x04
 	if (difficulty > 3) {
 		difficulty = 4;

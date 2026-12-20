@@ -9,6 +9,8 @@
 #include "movie/movie.h"
 #include "platform/ddrawpalette.h"
 #include "platform/windowops.h"
+#include "library/library.h"
+#include "library/performance.h"
 #include "runtime/fixes.h"
 
 #include <cstddef>
@@ -62,6 +64,15 @@ bool XSurface::FillRectEx(RectangleStruct const & clip, RectangleStruct const & 
 		}
 		Unlock(); // slot 24
 		return true;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (Udo's Revenge): a 16-bit colour on rows 32
+		// pixels or wider stored with SSE2 or AVX2 (the same pixels as the
+		// loops below; a colour above 0xFFFF keeps the loops).
+		if (Library::Performance::Fill16(row, width, height, pitch, color)) {
+			Unlock(); // slot 24
+			return true;
+		}
 	}
 
 	// Sixteen bits per pixel. The original has three loops, picked by the

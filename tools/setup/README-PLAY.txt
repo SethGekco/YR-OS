@@ -106,6 +106,7 @@ named openyr-libraries.ini:
   Delta1 to Delta5     Phobos 0.1 to 0.4.0.2
   Delta6               Phobos 0.5 (unfinished)
   LiveRules            YR OS's own: reloads the mod's rules while you play
+  Performance          YR OS's own: 21 game speeds (skirmish and campaign)
 
 The plugin guide (docs/PLUGINS.md in the source) explains how plugins
 work, what each covers and how to make your own.

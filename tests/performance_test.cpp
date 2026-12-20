@@ -2,7 +2,15 @@
 // speeds and their rates, the settings in RA2MD.INI, the animation
 // column, the draw cap with a fake clock, the tick slot, the 16-bit fill
 // against a plain loop, and nothing of it unchosen or in a network game.
+// The hooks: GameOptionsClass's settings and GetAnimSpeed, and
+// XSurface::FillRectEx (the same pixels with the plugin as without). The
+// main loop's (Game::MainLoop: the frame timer, the draws, Frame_Wait)
+// and the speed sliders' (GameControlsDialog, the skirmish dialog) are
+// checked by reading the code, not run.
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "graphics/surface.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/library.h"
 #include "library/performance.h"
@@ -152,6 +160,71 @@ void TestFill()
 	Library::Clear();
 }
 
+// VERIFIES 0x5FB2E0 (LIBRARY Performance hook)
+// VERIFIES 0x5FA620 (LIBRARY Performance hook)
+// VERIFIES 0x7BB050 (LIBRARY Performance hook)
+void TestHooks()
+{
+	GameOptionsClass & options = GameOptionsClass::Instance;
+	int const savedSpeed = options.GameSpeed;
+	bool const savedActive = Game::IsActive;
+	Game::IsActive = false;
+
+	// GetAnimSpeed: the 30-a-second column (2) in a local game.
+	options.GameSpeed = 6;
+	Library::Clear();
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	Check("anim: unchosen, the game's column", options.GetAnimSpeed(4) == 3 && options.GetAnimSpeed(8) == 9);
+	Library::Select(Library::Id::Performance);
+	Check("anim: chosen, a skirmish: the 30-a-second column", options.GetAnimSpeed(4) == 5 && options.GetAnimSpeed(8) == 21);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::LAN);
+	Check("anim: chosen, LAN: the game's column", options.GetAnimSpeed(4) == 3);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+
+	// The settings through the game's own load and save.
+	CCINIClass & ini = CCINIClass::INI_RA2MD;
+	ini.Clear(nullptr, nullptr);
+	ini.WriteInteger("Options", "GameSpeed", 3, 0);
+	ini.WriteInteger("Performance", "SpeedLevel", 15, 0);
+	ini.WriteInteger("Performance", "RenderFPS", 200, 0);
+	options.Load_Settings();
+	Check("load: the original's speed", options.GameSpeed == 3);
+	Check("load: the plugin's speed", P::Level() == 15 && P::Draw_Limit(0) == 200);
+	{
+		CCINIClass out;
+		options.Save_Settings_To(out);
+		Check("save: beside the original's", out.ReadInteger("Options", "GameSpeed", -1) == 3
+			&& out.ReadInteger("Performance", "SpeedLevel", 0) == 15 && out.ReadInteger("Performance", "RenderFPS", 0) == 200);
+	}
+	Library::Clear();
+	{
+		CCINIClass out;
+		options.Save_Settings_To(out);
+		Check("save: unchosen, none", out.ReadInteger("Performance", "SpeedLevel", -1) == -1);
+	}
+	ini.Clear(nullptr, nullptr);
+
+	// FillRectEx: the same pixels either way (wide rows, an odd start).
+	std::vector<unsigned short> plain(70 * 5, 0x1111);
+	std::vector<unsigned short> fast(70 * 5, 0x1111);
+	{
+		BSurface surface(70, 5, 2, plain.data());
+		Check("fill: unchosen", surface.FillRectEx(RectangleStruct{0, 0, 70, 5}, RectangleStruct{3, 1, 60, 3}, 0xBEEF));
+	}
+	Library::Select(Library::Id::Performance);
+	{
+		BSurface surface(70, 5, 2, fast.data());
+		Check("fill: chosen", surface.FillRectEx(RectangleStruct{0, 0, 70, 5}, RectangleStruct{3, 1, 60, 3}, 0xBEEF)
+			&& surface.LockLevel == 0);
+	}
+	Check("fill: the same pixels", plain == fast && fast[70 + 3] == 0xBEEF && fast[70 + 2] == 0x1111
+		&& fast[3 * 70 + 62] == 0xBEEF && fast[3 * 70 + 63] == 0x1111 && fast[4 * 70 + 3] == 0x1111);
+
+	Library::Clear();
+	options.GameSpeed = savedSpeed;
+	Game::IsActive = savedActive;
+}
+
 } // namespace
 
 int main()
@@ -160,6 +233,7 @@ int main()
 	TestSettings();
 	TestDraws();
 	TestFill();
+	TestHooks();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

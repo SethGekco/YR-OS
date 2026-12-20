@@ -78,6 +78,7 @@ The names, and how complete each is (`docs/STATUS.md` has the counts,
 | `Delta1` to `Delta5` | Phobos, from 0.1 to 0.4.0.2 | all but 34 changes built |
 | `Delta6` | Phobos 0.5 (by its release branch until its stable) | in progress: 115 of about 510 changes |
 | `LiveRules` | YR OS's own: change the mod while playing (below) | built |
+| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, paced drawing (below) | built |
 
 None has been compared side by side with the real extension in a game
 yet. Each change has a test of the decision it makes; how it looks,
@@ -151,6 +152,50 @@ and then `Gamma12` keeps only `Gamma12`. Phobos (`Delta`) is a family of
 its own, so it can be chosen beside an Ares series, as mods often stack
 the two. When two libraries change the same thing, the one listed later
 wins.
+
+### Performance: more game speeds
+
+`Performance` is YR OS's own plugin, from Udo's Revenge's speed code.
+With it chosen (`1=Performance` beside any other libraries), a skirmish
+or campaign game:
+
+- has **21 speeds** instead of 7, on the speed slider in the options
+  (Game Controls) and in the skirmish setup. Speeds 1 to 20 run 4, 6, 8,
+  10, 12, 15, 20, 24, 30, 40, 45, 60, 75, 90, 120, 150, 200, 300, 450 and
+  600 game ticks a second; speed 21 ("21 MAX") runs as fast as the
+  machine can. The original's seven speeds are 4, 5, 6, 7, 9, 12 and 21.
+  The slider is there in a campaign too, even where the original hides
+  it.
+- paces its ticks on a precise clock (sleeping, then yielding the last
+  1.5 ms) instead of the original's 60-a-second timer, which cannot run
+  faster than 60 ticks a second.
+- draws the map at most 120 times a second when the ticks come faster,
+  and at most 60 once 1,500 objects or more are in play, so a fast speed
+  spends its time on the game, not on drawing. The mouse, the keys and
+  the interface still answer every tick; a key or the end of a band box
+  draws at once.
+- clears the screen's 16-bit rectangles with SSE2 or AVX2 instructions
+  where the processor has them (the same pixels, faster).
+
+Animations take the same number of ticks at every speed (the original's
+30-a-second steps), so at speed 15 everything, animations included, runs
+four times as fast as at speed 9.
+
+Network games keep the original's speeds and timer: every player must
+run the same ticks. The settings are written to `RA2MD.INI` with the
+game's options:
+
+```ini
+[Performance]
+SpeedLevel=9      ; 1 to 21
+RenderFPS=120     ; the draw cap; 0: none, else 30 to 1000
+BusyRenderFPS=60  ; the cap with 1,500 objects or more; 0: none
+```
+
+What it is not: it does not draw with the graphics card, run the game
+on several processor cores or use more memory. The game's logic stays
+the original's, one tick after another on one core; this plugin only
+stops the original's timer and drawing from holding it back.
 
 ## 2. Making a library of your own
 

@@ -13,6 +13,8 @@
 #include "pending/seams_lower.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "library/library.h"
+#include "library/performance.h"
 #include "runtime/fixes.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
@@ -49,6 +51,15 @@ void Prepare_Slider(void * slider, int top, int position)
 	Platform::Send_Message(slider, 0x4AC, 0, 0); // 0x7E14A4
 	Platform::Send_Message(slider, TrackBarSetRange, 1, static_cast<std::intptr_t>(top) << 16);
 	Platform::Send_Message(slider, TrackBarSetPos, 1, position);
+}
+
+// LIBRARY Performance: the speed slider's value (0x671) as the plugin's
+// speed number for slider position `position` (0 to 20).
+void Speed_Label(void * dialog, int position)
+{
+	if (void * const text = Platform::Get_Dialog_Item(dialog, 0x671)) {
+		Platform::Send_Message(text, 0x4B2, 0, reinterpret_cast<std::intptr_t>(Library::Performance::Level_Label(position)));
+	}
 }
 
 // The speed slider, its label (0x714) and its value (0x671) hidden.
@@ -109,7 +120,11 @@ void GameControlsDialog::Apply()
 {
 	GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
 	if (void * const speed = Platform::Get_Dialog_Item(Window, 0x529)) { // +0x00
-		int const chosen = 6 - Position(speed);
+		// LIBRARY Performance (Udo's Revenge): its 21 speeds (the original's
+		// setting nearest to the speed kept for the original's code).
+		int const chosen = Library::Points && Library::Performance::Slider()
+			? Library::Performance::Select(Position(speed) + 1)
+			: 6 - Position(speed);
 		if (options.GameSpeed != chosen) { // +0x00, 0xA8EB60
 			int const mode = SessionClass::Instance.GameMode; // 0xA8B238
 			if (Game::IsActive && mode != 0 && mode != 5) { // 0xA8E9A0, compared with 1
@@ -209,6 +224,11 @@ std::intptr_t OPENYR_CALLBACK GameControlsDialog::Procedure(void * dialog, unsig
 		int label = 0;
 		int table = 0;
 		if (slider == Platform::Get_Dialog_Item(dialog, 0x529)) {
+			if (Library::Points && Library::Performance::Slider()) {
+				// LIBRARY Performance: the speed's number ("21 MAX").
+				Speed_Label(dialog, static_cast<int>(position));
+				return 0;
+			}
 			label = 0x671;
 			table = 0;
 		} else if (slider == Platform::Get_Dialog_Item(dialog, 0x52A)) {
@@ -242,12 +262,20 @@ std::intptr_t OPENYR_CALLBACK GameControlsDialog::Procedure(void * dialog, unsig
 
 	case 0x497: { // the dialog prepared
 		void * const speed = Platform::Get_Dialog_Item(dialog, 0x529);
-		if (SessionClass::Instance.GameMode == 0 && !Game::SpeedControl) { // 0xA8B238, 0xA8EDDC
+		// LIBRARY Performance (Udo's Revenge): its slider, 21 speeds, in a
+		// campaign too.
+		bool const levels = Library::Points && Library::Performance::Slider();
+		if (!levels && SessionClass::Instance.GameMode == 0 && !Game::SpeedControl) { // 0xA8B238, 0xA8EDDC
 			Platform::Show_Window(speed, 0);
 			Platform::Show_Window(Platform::Get_Dialog_Item(dialog, 0x714), 0);
 			Platform::Show_Window(Platform::Get_Dialog_Item(dialog, 0x671), 0);
 		} else if (speed != nullptr) {
-			Prepare_Slider(speed, 6, 6 - options.GameSpeed); // +0x00
+			if (levels) {
+				Prepare_Slider(speed, 20, Library::Performance::Level() - 1);
+				Speed_Label(dialog, Library::Performance::Level() - 1);
+			} else {
+				Prepare_Slider(speed, 6, 6 - options.GameSpeed); // +0x00
+			}
 		}
 		if (SessionClass::Instance.MultiplayerObserver != 0) { // +0x300, 0xA8B538
 			// Quirk kept: the same three hidden twice over.

@@ -7,6 +7,7 @@
 #include "library/alpha5.h"
 #include "library/alpha7.h"
 #include "library/gamma1.h"
+#include "library/performance.h"
 #include "library/library.h"
 
 #include "platform/wprintf.h"
@@ -607,8 +608,10 @@ std::intptr_t SkirmishDialog::Prepare(void * dialog, std::uintptr_t wParam, std:
 	session.Config.UnitCount = options.UnitCount; // 0xA8B270 from 0xA8B3D4
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	if (void * const speed = Platform::Get_Dialog_Item(dialog, 0x529)) {
-		Platform::Send_Message(speed, 0x406, 1, Range(0, 6)); // TBM_SETRANGE
-		Platform::Send_Message(speed, 0x405, 1, 6 - session.Config.GameSpeed); // TBM_SETPOS
+		// LIBRARY Performance (Udo's Revenge): its 21 speeds.
+		bool const levels = Library::Points && Library::Performance::Chosen();
+		Platform::Send_Message(speed, 0x406, 1, levels ? Range(1, 21) : Range(0, 6)); // TBM_SETRANGE
+		Platform::Send_Message(speed, 0x405, 1, levels ? Library::Performance::Level() : 6 - session.Config.GameSpeed); // TBM_SETPOS
 	}
 	if (void * const money = Platform::Get_Dialog_Item(dialog, 0x511)) {
 		Platform::Send_Message(money, 0x406, 1, Range(rules->MinMoney, rules->MaxMoney)); // +0x1480, +0x1488
@@ -875,7 +878,11 @@ void Start_Or_Back(void * dialog, int id, int * answer)
 	// The sliders and the check boxes into the game's options and the
 	// skirmish options; the fixed switches.
 	if (void * const speed = Platform::Get_Dialog_Item(dialog, 0x529)) {
-		int const value = 6 - static_cast<int>(Platform::Send_Message(speed, 0x400, 0, 0)); // TBM_GETPOS
+		int const position = static_cast<int>(Platform::Send_Message(speed, 0x400, 0, 0)); // TBM_GETPOS
+		// LIBRARY Performance (Udo's Revenge): the speed chosen, and the
+		// original's setting nearest to it.
+		int const value = Library::Points && Library::Performance::Chosen() ? Library::Performance::Select(position)
+																			: 6 - position;
 		config.GameSpeed = value;                     // 0xA8B268
 		GameOptionsClass::Instance.GameSpeed = value; // 0xA8EB60
 	}

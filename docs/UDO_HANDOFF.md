@@ -3490,3 +3490,41 @@ passed 15 runs in a row natively. Nothing was checked in a game.
 
 **Port:** yes, if Udo's Revenge keeps LiveRules: the library file and its
 test.
+
+## 2026-12-20: Performance plugin connected
+
+**Files:** `src/game/gameoptionsclass.cpp` (Load_Settings and
+Save_Settings_To: `[Performance]`; GetAnimSpeed: the column through
+`Performance::Anim_Column`), `src/game/mainloop.cpp` (MainLoop:
+`Performance::Start_Frame`, the frame timer at 0 in a local game, the
+draw and interface gates; Frame_Wait: the plugin's slot after
+Wait_Blit), `src/graphics/surface.cpp` (XSurface::FillRectEx:
+`Performance::Fill16`), `src/ui/gamecontrolsdialog.cpp` (the speed
+slider 0 to 20, its labels, shown in a campaign too; Apply through
+`Performance::Select`), `src/ui/skirmishdialog.cpp` (the slider 1 to 21).
+Tests: `tests/performance_test.cpp` (the options load and save,
+GetAnimSpeed, FillRectEx's pixels). Docs: PLUGINS.md ("Performance"
+and its table row), LIBRARIES.md (a section), STATUS.md, README.md,
+RELEASE_NOTES.md, tools/setup/README-PLAY.txt.
+
+**What it changes (only with `Performance` chosen, skirmish and
+campaign):** this is Udo's Revenge's own speed code (desktop build 33,
+`src/udo/performance.*` and its calls in the main loop, the options, the
+sliders and the surfaces), moved behind the plugin check: `Udo::Enabled`
+became `Library::Performance::Chosen()`, `Udo::Local(mode)` became
+`Performance::Local()`, `[Udo]` in RA2MD.INI became `[Performance]`.
+Not ported: Udo's diagnostics (phases, timing windows, the speed sweep,
+the cursor batch, the list validation).
+
+**Judgement calls:** a recording draws every tick (as Udo's); the
+skirmish slider follows the plugin whenever it is chosen (Udo's
+`Enabled`), the in-game slider only in a local game.
+
+**Checked:** performance_test and 24 tests near the hooks (options,
+controls, skirmish, surfaces, main loop, animations) pass on native and
+win32. The main loop and the sliders are checked by reading, not run. Nothing
+was checked in a game.
+
+**Port:** Udo's Revenge has the original of this code; nothing to port
+back, except that its `[Udo]` settings keys differ from YR OS's
+`[Performance]`.
