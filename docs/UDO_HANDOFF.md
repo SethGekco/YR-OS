@@ -3148,3 +3148,24 @@ The "Fixes as NPExt's" Beta 6 row is marked built in part (no code).
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 26 (the EMP fixes)
+
+**Files:** `src/library/beta4emp.cpp` (Emp_Unpicked, Super_Powered,
+Emp_Low_Power; Radar=yes and power-drawing superweapon buildings as EMP
+targets), `beta4.h`. Hooks: `display/displayaction.cpp`
+(SelectBandObject), `game/typeselecting.cpp` (each CanBeSelectedNow
+test of type select), `house/houseclass.cpp` (the superweapon power
+test), `building/buildinganims.cpp` (UpdatePowerState's low-power
+animation). Test: `beta4_test` (TestBatch26).
+
+**What it changes:** Beta 6 only, as the LIBRARIES row says.
+
+**Judgement calls:** a click still selects an EMPed object (the row
+names band and type selection only); "frozen" PoweredSpecial animations
+are removed as in a blackout.
+
+**Checked:** 9 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

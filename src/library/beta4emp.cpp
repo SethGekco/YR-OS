@@ -113,8 +113,13 @@ bool Eligible(TechnoClass const * techno)
 	case AbstractType::Unit:
 	case AbstractType::Aircraft:
 		return !type->Organic;
-	case AbstractType::Building:
-		return static_cast<BuildingClass const *>(techno)->Type->Powered;
+	case AbstractType::Building: {
+		BuildingTypeClass const * const building = static_cast<BuildingClass const *>(techno)->Type;
+		// NPSE 2.0: a radar and a superweapon building drawing power too.
+		return building->Powered
+			|| (NPSE2() && (building->Radar
+				|| ((building->SuperWeapon != -1 || building->SuperWeapon2 != -1) && building->Power < 0)));
+	}
 	default:
 		return false;
 	}
@@ -323,6 +328,22 @@ void Reset_Emp()
 	EmpGeneral = EmpGeneralKeys{};
 	EmpTypes.clear();
 	EmpPower.clear();
+}
+
+bool Emp_Unpicked(ObjectClass const * object)
+{
+	return NPSE2() && object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+		&& static_cast<TechnoClass const *>(object)->IsUnderEMP();
+}
+
+bool Super_Powered(BuildingClass const * building)
+{
+	return building->HasPower && !(NPSE2() && building->IsUnderEMP());
+}
+
+bool Emp_Low_Power(BuildingClass const * building)
+{
+	return NPSE2() && building != nullptr && building->IsUnderEMP();
 }
 
 } // namespace Beta4

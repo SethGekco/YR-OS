@@ -22,6 +22,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/alpha7.h"
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
@@ -454,6 +455,8 @@ void DisplayClass::SelectBandObject(ObjectClass * object)
 	HouseClass * const owner = object->GetOwningHouse(); // slot 15
 	if (owner != nullptr && owner->IsControlledByCurrentPlayer() // 0x50B6F0
 		&& object->CanBeSelected() && object->CanBeSelectedNow() // slots 78, 79
+		// LIBRARY Beta6 (NPSE 2.0): not an EMPed object.
+		&& !(Library::Points && Library::Beta4::Emp_Unpicked(object))
 		&& !object->InLimbo // +0x81
 		&& object->Select()) { // slot 83
 		TechnoClass::MoveFeedback = false; // 0x822CF2

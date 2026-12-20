@@ -13,8 +13,8 @@
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
-// batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24) and
-// batch 25 (TestBatch25).
+// batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
+// batch 25 (TestBatch25) and batch 26 (TestBatch26).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2019,6 +2019,98 @@ void TestBatch25()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 26: NPSE 2.0's EMP fixes (selection, superweapon power, the
+// low-power animation, radar and superweapon buildings as targets).
+void TestBatch26()
+{
+	static HouseTypeClass sideType;
+	HouseClass & theirs = *new HouseClass; // kept
+	theirs.Type = &sideType;
+	theirs.ArrayIndex = 1;
+	WarheadTypeClass & pulse = *new WarheadTypeClass("B6PULSE"); // kept
+	pulse.EMEffect = true;
+	pulse.CellSpread = 3.0f;
+	pulse.PercentAtMax = 1.0f;
+	pulse.AffectsAllies = true;
+	for (double & verse : pulse.Verses) {
+		verse = 1.0;
+	}
+	BuildingTypeClass & radarType = *new BuildingTypeClass("B6RADAR"); // kept
+	BuildingTypeClass & superType = *new BuildingTypeClass("B6SUPER"); // kept
+	BuildingTypeClass & shedType = *new BuildingTypeClass("B6SHED");   // kept
+	for (BuildingTypeClass * type : {&radarType, &superType, &shedType}) {
+		type->Powered = false;
+		type->InvisibleInGame = true; // switched off without its anims
+	}
+	radarType.Radar = true;
+	superType.SuperWeapon = 0;
+	superType.Power = -50;
+	shedType.Power = -50; // no superweapon
+	UnitTypeClass & tankType = *new UnitTypeClass("B6EMPTANK"); // kept
+	int const x = 30 * 256 + 128;
+	CoordStruct const hit{x, x, 0};
+	FakeBuilding radar;
+	FakeBuilding super;
+	FakeBuilding shed;
+	radar.Type = &radarType;
+	super.Type = &superType;
+	shed.Type = &shedType;
+	for (FakeBuilding * building : {&radar, &super, &shed}) {
+		building->IsAlive = true;
+		building->InLimbo = false;
+		building->Health = 100;
+		building->Owner = &theirs;
+		building->Location = hit;
+	}
+	FakeUnit tank;
+	tank.Type = &tankType;
+	tank.Owner = &theirs;
+	CCINIClass rules;
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto zero = [&]() {
+		for (TechnoClass * techno : std::initializer_list<TechnoClass *>{&radar, &super, &shed, &tank}) {
+			techno->EMPLockRemaining = 0;
+		}
+	};
+
+	Library::Clear();
+	tank.EMPLockRemaining = 100;
+	super.HasPower = true;
+	super.EMPLockRemaining = 100;
+	Check("unchosen: an EMPed unit is band-selected as before", !Library::Beta4::Emp_Unpicked(&tank));
+	Check("unchosen: superweapon power as before", Library::Beta4::Super_Powered(&super));
+	Check("unchosen: no low-power animation", !Library::Beta4::Emp_Low_Power(&super));
+	zero();
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		bool const npse = id == Library::Id::Beta6;
+		zero();
+		theirs.PowerBlackoutTimer.Start(0);
+		Library::Beta4::Emp_Blast(hit, 100, nullptr, &pulse, nullptr);
+		Check("emp: a Radar=yes building", (radar.EMPLockRemaining > 0) == npse);
+		Check("emp: a superweapon building drawing power", (super.EMPLockRemaining > 0) == npse);
+		Check("emp: a building drawing power, no superweapon: not", shed.EMPLockRemaining == 0);
+		zero();
+		Check("not EMPed: band-selected", !Library::Beta4::Emp_Unpicked(&tank));
+		tank.EMPLockRemaining = 100;
+		Check("EMPed: left out of band selection", Library::Beta4::Emp_Unpicked(&tank) == npse);
+		super.HasPower = true;
+		Check("superweapon powered", Library::Beta4::Super_Powered(&super));
+		super.EMPLockRemaining = 100;
+		Check("EMPed: superweapon unpowered", Library::Beta4::Super_Powered(&super) == !npse);
+		Check("EMPed: the low-power animation", Library::Beta4::Emp_Low_Power(&super) == npse);
+		super.HasPower = false;
+		Check("unpowered: unpowered", !Library::Beta4::Super_Powered(&super));
+		zero();
+	}
+	Library::Clear();
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2248,6 +2340,7 @@ int main()
 	TestBatch23();
 	TestBatch24();
 	TestBatch25();
+	TestBatch26();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

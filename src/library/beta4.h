@@ -489,6 +489,17 @@ void Read_Npse_Projectile(BulletTypeClass const * type, INIClass * ini);
 bool Shrapnel_Allowed(BulletClass const * bullet);
 bool Active_Attack(TechnoClass const * techno);
 
+// Batch 26 (beta4emp.cpp; NPSE 2.0 only). An EMPed object is left out of
+// band selection and type selection (a click still selects it). An EMPed
+// building counts as unpowered for its superweapons, so their timers stop
+// (only IsPowered=yes ones, gamemd's test); its PoweredSpecial animations
+// give way to the LowPower one as in a blackout. Radar=yes buildings and
+// superweapon buildings with a negative Power= are EMP targets besides
+// Powered=yes ones.
+bool Emp_Unpicked(ObjectClass const * object);
+bool Super_Powered(BuildingClass const * building);
+bool Emp_Low_Power(BuildingClass const * building);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

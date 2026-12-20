@@ -390,7 +390,9 @@ void BuildingClass::UpdatePowerState()
 	}
 	// The PoweredSpecial animations stop only during a blackout (the
 	// owner's PowerBlackoutTimer, inlined, has time left) or a drain.
-	if (Owner->PowerBlackoutTimer.GetTimeLeft() == 0 && !Owner->IsBeingDrained) { // +0x2A4, +0x577B
+	// LIBRARY Beta6 (NPSE 2.0): an EMPed building's too.
+	if (Owner->PowerBlackoutTimer.GetTimeLeft() == 0 && !Owner->IsBeingDrained // +0x2A4, +0x577B
+		&& !(Library::Points && Library::Beta4::Emp_Low_Power(this))) {
 		return;
 	}
 	PlayAnimOfSlot(BuildingAnimSlot::LowPower, Damaged(this), false, 0);

@@ -1,5 +1,6 @@
 #include "game/typeselecting.h"
 
+#include "library/beta4.h"
 #include "library/gamma11.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -249,7 +250,8 @@ bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const
 		if (!named) {
 			continue;
 		}
-		if (techno->CanBeSelectedNow()) { // slot 79
+		// LIBRARY Beta6 (NPSE 2.0): not an EMPed one (here and below).
+		if (techno->CanBeSelectedNow() && !(Library::Points && Library::Beta4::Emp_Unpicked(techno))) { // slot 79
 			return true;
 		}
 		if (techno->WhatAmI() == AbstractType::Building // slot 11
@@ -278,7 +280,7 @@ bool IsSelectableNamed(ObjectClass * object, char const * id)
 	if (std::strcmp(type->ID, id) != 0) { // +0x24; in line
 		return false;
 	}
-	return object->CanBeSelectedNow(); // slot 79
+	return object->CanBeSelectedNow() && !(Library::Points && Library::Beta4::Emp_Unpicked(object)); // slot 79
 }
 
 namespace {
@@ -497,7 +499,7 @@ bool IsSelectableCombatant(TechnoClass * techno)
 		return false;
 	}
 	return techno->GetTechnoType()->IsSelectableCombatant // slot 33; +0xDBC
-		&& techno->CanBeSelectedNow(); // slot 79
+		&& techno->CanBeSelectedNow() && !(Library::Points && Library::Beta4::Emp_Unpicked(techno)); // slot 79
 }
 
 // gamemd 0x732280 Game::CombatantSelect(bool) (?)
@@ -536,7 +538,8 @@ void CombatantSelect(bool shiftUp)
 			TechnoClass * const techno = found->Items[i];
 			// IsSelectableCombatant's three questions in line.
 			if (techno->WhatAmI() != AbstractType::Building && techno->GetTechnoType()->IsSelectableCombatant
-				&& techno->CanBeSelectedNow() && !techno->IsSelected) { // slots 11, 33, 79; +0xDBC, +0x83
+				&& techno->CanBeSelectedNow() && !(Library::Points && Library::Beta4::Emp_Unpicked(techno))
+				&& !techno->IsSelected) { // slots 11, 33, 79; +0xDBC, +0x83
 				unselected = true;
 				break;
 			}
@@ -1101,7 +1104,8 @@ void ValueNav(bool shiftUp)
 	for (int i = 0; i < listed; ++i) {
 		ObjectClass * const object = list->Items[i];
 		char const * const id = object->GetType()->ID; // slot 34 asked first
-		if (name != nullptr && std::strcmp(id, name) == 0 && object->CanBeSelectedNow()) { // slot 79
+		if (name != nullptr && std::strcmp(id, name) == 0 && object->CanBeSelectedNow()
+			&& !(Library::Points && Library::Beta4::Emp_Unpicked(object))) { // slot 79
 			object->Select(); // slot 83
 		}
 	}

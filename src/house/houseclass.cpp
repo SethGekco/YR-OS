@@ -2710,7 +2710,8 @@ void HouseClass::UpdateSuperWeaponsUnavailable()
 					if (upgrade != nullptr && (upgrade->SuperWeapon == index || upgrade->SuperWeapon2 == index)) { // +0x16F0, +0x16F4
 						available = true;
 						if (!powered) {
-							powered = building->HasPower; // +0x660
+							// LIBRARY Beta6 (NPSE 2.0): unpowered while EMPed (both).
+							powered = Library::Points ? Library::Beta4::Super_Powered(building) : building->HasPower; // +0x660
 						}
 					}
 				}
@@ -2719,7 +2720,7 @@ void HouseClass::UpdateSuperWeaponsUnavailable()
 					if (powered) {
 						break;
 					}
-					powered = building->HasPower;
+					powered = Library::Points ? Library::Beta4::Super_Powered(building) : building->HasPower;
 				}
 				if (powered && available) {
 					break;
