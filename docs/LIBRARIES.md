@@ -2471,7 +2471,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Extra range for chasing and pre-firing (0.5) | tags | planned |
 | Allow techno type considered as other type when recruiting techno for teams (0.5) | tags | planned |
 | Map Action 511 Undeploy Building to Waypoint, 609 Set Radar Mode, 610 Set house’s TeamDelays value (0.5) | tags | planned |
-| Toggle to exclude technos from base center calculations (0.5) | tags | planned |
+| Toggle to exclude technos from base center calculations (0.5) | tags | built 12-20 in part (delta6targeting.cpp Ignored_For_Center; HouseClass::RecalcCenter: from Delta 6, a building whose type has `IgnoreForBaseCenter=yes` is left out of its house's base centre and radius; tests/w10m_base_test.cpp). Not built: Phobos also leaves such technos out of the first base centre made from a house's starting units; no such calculation has been found in gamemd's code here, so only buildings are asked. Not checked in a game |
 | Weapons now support AttackFriendlies and AttackCursorOnFriendlies (0.5) | tags | planned |
 | Attack non-threatening structures extensions (0.5) | tags | planned |
 | Customize size for mind controlled unit (0.5) | tags | planned |
@@ -2494,7 +2494,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Weapon range finding in cylinder (0.5) | tags | planned |
 | Penetrates damage on transporter (0.5) | tags | planned |
 | Added amount limit of LimboKill (0.5) | tags | built 12-20 (delta3limbo.cpp Super_Launched: from Delta 6, `LimboKill.Counts=` caps how many buildings of the ID at the same place in `LimboKill.IDs=` go per firing, the first delivered first (modelled); a missing or negative count, all of them; tests/delta6small_test.cpp). Not checked in a game |
-| Customizations for techno type target scan/guard range (0.5) | tags | planned |
+| Customizations for techno type target scan/guard range (0.5) | tags | built 12-20 (delta6targeting.cpp Guard_Range, Max_Guard_Range; TechnoClass::GetGuardRange: from Delta 6, a TechnoType's `MaxGuardRange=` (16 cells) replaces gamemd's 16-cell cap after the doubling, and `AreaGuardRange=` (cells) is its GuardRange= while on the Area Guard mission; with a cap under 7 cells a patrol's scan is the cap (gamemd's 7-cell floor is asked first; modelled); tests/delta6targeting_test.cpp). Not checked in a game |
 | Spawns particle when spawns tiberium by terrain (0.5) | tags | planned |
 | Allow jumpjet climbing ignore building height (0.5) | tags | planned |
 | Allow draw SuperWeapon timer as percentage (0.5) | tags | planned |

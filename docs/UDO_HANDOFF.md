@@ -3619,3 +3619,29 @@ mirage's hooks are checked by reading. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) guard ranges and base centre exclusion
+
+**Files:** src/library/delta6targeting.cpp, delta6.h;
+src/techno/technoslots13.cpp (GetGuardRange); src/house/housezones.cpp
+(RecalcCenter's building filter); tests/delta6targeting_test.cpp,
+tests/w10m_base_test.cpp.
+
+**What:** read only when Delta 6 is chosen:
+- `MaxGuardRange=` (TechnoType, cells, 16): replaces GetGuardRange's
+  0x1000 cap (after the range is doubled).
+- `AreaGuardRange=` (TechnoType, cells): GuardRange= while the techno is
+  on Mission::Area_Guard.
+- `IgnoreForBaseCenter=` (TechnoType): RecalcCenter leaves buildings of
+  the type out of the centre and the radius.
+
+**Judgement calls:** a cap below 7 cells wins over gamemd's 7-cell
+patrol floor (the floor is checked first). Phobos also excludes such
+technos from the first base centre made from starting units; that
+calculation was not found in gamemd's code here, so it is not built.
+
+**Checked:** delta6targeting_test, w10m_base_test and the guard and
+threat tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 6 plugin files.

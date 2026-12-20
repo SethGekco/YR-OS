@@ -245,6 +245,14 @@ int Precise_Step_Cost(int cost, int strength, int step, double percent);
 int Mirage_Count(TechnoTypeClass const * type, int count);
 TerrainTypeClass * Mirage_Disguise(TechnoTypeClass const * type, int index, TerrainTypeClass * const * stock);
 bool Parasite_Removable(WarheadTypeClass const * warhead, TechnoClass const * parasite);
+// TechnoClass::GetGuardRange: Guard_Range, the techno's GuardRange= (`guardRange`)
+// or, on the Area Guard mission, its type's AreaGuardRange=;
+// Max_Guard_Range, its type's MaxGuardRange= in place of `cap` (0x1000).
+// HouseClass::RecalcCenter: Ignored_For_Center, a building whose type has
+// IgnoreForBaseCenter=yes. All as gamemd before Delta 6.
+int Guard_Range(TechnoClass const * techno, int guardRange);
+int Max_Guard_Range(TechnoClass const * techno, int cap);
+bool Ignored_For_Center(TechnoClass const * techno);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

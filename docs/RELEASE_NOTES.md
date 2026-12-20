@@ -29,6 +29,9 @@ the section of that version into the release's text on GitHub.
   `FixRepairStepCost=`, a vehicle's own `DefaultMirageDisguises=`, and
   `RemoveParasite.Allow=` / `.Disallow=`. Tested by unit tests only, not
   in a game.
+- Phobos 0.5 (`Delta6`): `MaxGuardRange=`, `AreaGuardRange=` and
+  `IgnoreForBaseCenter=` (buildings only; the first base centre from
+  starting units is not built). Tested by unit tests only, not in a game.
 
 ## 2026.12.20
 

@@ -24,12 +24,22 @@
 //   TechnoTypes): the parasites a removing warhead (Delta 4's
 //   RemoveParasite=, or healing) takes off; empty Allow= is every type not
 //   in Disallow=.
+// - [TechnoType] MaxGuardRange= (16 cells): the cap of the scan range
+//   (TechnoClass::GetGuardRange's 0x1000 leptons, after the doubling).
+//   AreaGuardRange= (cells; not given, GuardRange=): the GuardRange= of a
+//   techno on the Area Guard mission.
+// - [TechnoType] IgnoreForBaseCenter= (no): a building of the type does
+//   not count toward its house's base centre (HouseClass::RecalcCenter).
+//   Phobos also leaves such technos out of the first base centre made
+//   from a house's starting units; no such calculation is known in
+//   gamemd's code here, so only buildings are asked (modelled).
 
 #include "library/delta6.h"
 
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "mission/missioncontrolclass.h"
 #include "platform/stricmp.h"
 #include "techno/technoclass.h"
 #include "terraintype/terraintypeclass.h"
@@ -68,6 +78,21 @@ struct ParasiteKeys
 std::unordered_map<WeaponTypeClass const *, WeaponKeys> weapons;
 std::unordered_map<TechnoTypeClass const *, std::vector<TerrainTypeClass *>> mirages;
 std::unordered_map<WarheadTypeClass const *, ParasiteKeys> parasites;
+
+struct RangeKeys
+{
+	int MaxGuard = -1;  // MaxGuardRange=, leptons; -1 not given
+	int AreaGuard = -1; // AreaGuardRange=, leptons
+	bool IgnoreCenter = false; // IgnoreForBaseCenter=
+};
+
+std::unordered_map<TechnoTypeClass const *, RangeKeys> ranges;
+
+// A distance in cells as leptons, cut to a whole number (modelled).
+int Leptons(double cells)
+{
+	return static_cast<int>(cells * 256.0);
+}
 
 char * Trim(char * text)
 {
@@ -151,8 +176,24 @@ void Read_Targeting_Weapon(WeaponTypeClass * weapon, INIClass * ini)
 
 void Read_Targeting_Techno(TechnoTypeClass * type, INIClass * ini)
 {
-	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::UnitType
-		|| !ini->Exists(type->ID, "DefaultMirageDisguises")) {
+	if (!In_Series() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = type->ID;
+	if (ini->Exists(section, "MaxGuardRange") || ini->Exists(section, "AreaGuardRange")
+		|| ini->Exists(section, "IgnoreForBaseCenter")) {
+		RangeKeys & keys = ranges[type];
+		if (ini->Exists(section, "MaxGuardRange")) {
+			keys.MaxGuard = Leptons(ini->ReadDouble(section, "MaxGuardRange", 16.0));
+		}
+		if (ini->Exists(section, "AreaGuardRange")) {
+			char value[32];
+			keys.AreaGuard = ini->ReadString(section, "AreaGuardRange", "", value, sizeof(value)) > 0
+				? Leptons(ini->ReadDouble(section, "AreaGuardRange", 0.0)) : -1;
+		}
+		keys.IgnoreCenter = ini->ReadBool(section, "IgnoreForBaseCenter", keys.IgnoreCenter);
+	}
+	if (type->WhatAmI() != AbstractType::UnitType || !ini->Exists(type->ID, "DefaultMirageDisguises")) {
 		return;
 	}
 	std::vector<std::string> names;
@@ -262,6 +303,33 @@ bool Parasite_Removable(WarheadTypeClass const * warhead, TechnoClass const * pa
 	return !Listed(found->second.Disallow, type);
 }
 
+int Guard_Range(TechnoClass const * techno, int guardRange)
+{
+	if (!In_Series() || ranges.empty() || techno == nullptr || techno->CurrentMission != Mission::Area_Guard) {
+		return guardRange;
+	}
+	auto const found = ranges.find(techno->GetTechnoType());
+	return found != ranges.end() && found->second.AreaGuard >= 0 ? found->second.AreaGuard : guardRange;
+}
+
+int Max_Guard_Range(TechnoClass const * techno, int cap)
+{
+	if (!In_Series() || ranges.empty() || techno == nullptr) {
+		return cap;
+	}
+	auto const found = ranges.find(techno->GetTechnoType());
+	return found != ranges.end() && found->second.MaxGuard >= 0 ? found->second.MaxGuard : cap;
+}
+
+bool Ignored_For_Center(TechnoClass const * techno)
+{
+	if (!In_Series() || ranges.empty() || techno == nullptr) {
+		return false;
+	}
+	auto const found = ranges.find(techno->GetTechnoType());
+	return found != ranges.end() && found->second.IgnoreCenter;
+}
+
 void Reset_Targeting()
 {
 	canTargetHuman = true;
@@ -272,6 +340,7 @@ void Reset_Targeting()
 	weapons.clear();
 	mirages.clear();
 	parasites.clear();
+	ranges.clear();
 }
 
 } // namespace Delta6

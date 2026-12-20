@@ -587,6 +587,40 @@ void TestRecalcCenter()
 	Check("center: the other zones stay empty", house->ZoneInfos[2].Armor == 0 && house->ZoneInfos[3].Armor == 0
 		&& house->ZoneInfos[4].Armor == 0);
 
+	// LIBRARY Delta6 IgnoreForBaseCenter= (Phobos 0.5): a building of such
+	// a type left out (Delta 5: counted). Delta 4 and later leave out
+	// buildings off the map, so these stand on cells the test map's
+	// rectangle (4 by 11) holds.
+	{
+		BuildingTypeClass & aside = *new BuildingTypeClass("D6TASIDE"); // kept
+		aside.Cost = 1500;
+		Site near(&cheap, 5, 6);
+		Site far(&aside, 9, 8);
+		BuildingClass * mine[2] = {&near, &far};
+		house->Buildings.Items = mine;
+		house->Buildings.Capacity = 2;
+		house->Buildings.Count = 2;
+		CCINIClass ini;
+		ini.WriteString("D6TASIDE", "IgnoreForBaseCenter", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_Techno_Type(&aside, &ini);
+		house->RecalcCenter();
+		// X: (1408 + 2 x 2432) / 3 = 2090, cell 8; Y: (1664 + 2 x 2176) / 3
+		// = 2005, cell 7.
+		Check("center: Delta5, IgnoreForBaseCenter= not read", Same(house->BaseSpawnCell, 8, 7));
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Techno_Type(&aside, &ini);
+		house->RecalcCenter();
+		Check("center: IgnoreForBaseCenter=yes leaves it out", Same(house->BaseSpawnCell, 5, 6) && house->Radius == 0x200);
+		Library::Clear();
+		house->Buildings.Items = list;
+		house->Buildings.Capacity = 5;
+		house->Buildings.Count = 5;
+		house->RecalcCenter();
+	}
+
 	// A set BaseCenter is what the radius and the zones are measured from;
 	// the spawn cell is still worked out.
 	house->BaseCenter = CellStruct{3, 8};

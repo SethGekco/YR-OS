@@ -121,12 +121,14 @@ int TechnoClass::GetGuardRange(int mode) const
 	}
 	if (mode == 0) {
 		bool const engineer = IsEngineer(); // slot 204
-		if (GetTechnoType()->GuardRange != 0 && !engineer) { // slot 33; +0x5B8
-			return GetTechnoType()->GuardRange;
+		// LIBRARY Delta6 AreaGuardRange= (Phobos 0.5): on Area Guard.
+		if ((Library::Points ? Library::Delta6::Guard_Range(this, GetTechnoType()->GuardRange) : GetTechnoType()->GuardRange) != 0
+			&& !engineer) { // slot 33; +0x5B8
+			return Library::Points ? Library::Delta6::Guard_Range(this, GetTechnoType()->GuardRange) : GetTechnoType()->GuardRange;
 		}
 		return 0;
 	}
-	int range = GetTechnoType()->GuardRange;
+	int range = Library::Points ? Library::Delta6::Guard_Range(this, GetTechnoType()->GuardRange) : GetTechnoType()->GuardRange;
 	if (range == 0 && Library::Points && Library::Beta4::Open_Guard_Range(this, &range)) {
 		// LIBRARY Beta6 (NPSE 2.0): an open-topped transport's longest.
 	} else if (range == 0) {
@@ -139,20 +141,21 @@ int TechnoClass::GetGuardRange(int mode) const
 		}
 	}
 	range *= 2;
+	// LIBRARY Delta6 MaxGuardRange= (Phobos 0.5): the cap.
 	if (mode == 2) {
 		if (range < 0x700) {
 			return 0x700;
 		}
-		if (range > 0x1000) {
-			return 0x1000;
+		if (range > (Library::Points ? Library::Delta6::Max_Guard_Range(this, 0x1000) : 0x1000)) {
+			return Library::Points ? Library::Delta6::Max_Guard_Range(this, 0x1000) : 0x1000;
 		}
 		return range;
 	}
 	if (range < 0) {
 		return 0;
 	}
-	if (range > 0x1000) {
-		range = 0x1000;
+	if (range > (Library::Points ? Library::Delta6::Max_Guard_Range(this, 0x1000) : 0x1000)) {
+		range = Library::Points ? Library::Delta6::Max_Guard_Range(this, 0x1000) : 0x1000;
 	}
 	return range;
 }

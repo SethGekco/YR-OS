@@ -14,6 +14,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta6.h"
 #include "library/library.h"
+#include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -181,6 +182,34 @@ void TestParasites()
 	Library::Clear();
 }
 
+void TestGuardRange()
+{
+	UnitTypeClass & scout = *new UnitTypeClass("D6TSCOUT"); // kept
+	scout.GuardRange = 1280; // 5 cells
+	FakeUnit one;
+	one.Type = &scout;
+	one.CurrentMission = Mission::Area_Guard;
+	CCINIClass ini;
+	ini.WriteString("D6TSCOUT", "AreaGuardRange", "3");
+	ini.WriteString("D6TSCOUT", "MaxGuardRange", "4");
+	Read(Library::Id::Delta5, ini, {&scout});
+	CheckIs("Delta5: GuardRange= doubled", one.TechnoClass::GetGuardRange(1), 2560);
+	CheckIs("Delta5: mode 0, GuardRange=", one.TechnoClass::GetGuardRange(0), 1280);
+	Read(Library::Id::Delta6, ini, {&scout});
+	CheckIs("AreaGuardRange=3 on Area Guard: 3 cells, as mode 0", one.TechnoClass::GetGuardRange(0), 768);
+	CheckIs("doubled: 6 cells, over MaxGuardRange=4: 4 cells", one.TechnoClass::GetGuardRange(1), 1024);
+	one.CurrentMission = Mission::Guard;
+	CheckIs("on Guard: GuardRange=", one.TechnoClass::GetGuardRange(0), 1280);
+	CheckIs("on Guard: 10 cells capped at 4", one.TechnoClass::GetGuardRange(1), 1024);
+	CheckIs("patrol: the 4-cell cap (gamemd's 7-cell floor is asked first)", one.TechnoClass::GetGuardRange(2), 1024);
+	ini.WriteString("D6TSCOUT", "MaxGuardRange", "20");
+	Read(Library::Id::Delta6, ini, {&scout});
+	scout.GuardRange = 2560;
+	CheckIs("MaxGuardRange=20: 20 cells reach past gamemd's 16", one.TechnoClass::GetGuardRange(1), 5120);
+	scout.GuardRange = 1280;
+	Library::Clear();
+}
+
 void TestFullScan()
 {
 	CCINIClass ini;
@@ -203,6 +232,7 @@ int main()
 	TestMirage();
 	TestParasites();
 	TestFullScan();
+	TestGuardRange();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;
