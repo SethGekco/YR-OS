@@ -22,6 +22,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "kamikaze/kamikaze.h"
 #include "layer/logicclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/gamma10.h"
 #include "library/gamma3.h"
@@ -719,6 +720,13 @@ void ScenarioClass::Clear_Scenario()
 	}
 
 	MapClass::Instance.DestructCells();           // 0x565B00 on 0x87F7E8
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 (NPatch Extended's fix 79): no shake carried over.
+		if (Library::Beta4::Clear_Shake()) {
+			MapClass::Instance.ScreenShakeX = 0;
+			MapClass::Instance.ScreenShakeY = 0;
+		}
+	}
 	MapClass::Instance.ZoneConnections.Clear();   // +0x50; DynamicVectorClass::Clear in line
 	TagClass::DeleteAll();                        // 0x6E5570
 	for (int i = 0; i < GlobalVariableCount; ++i) { // 0x29 apart, below 0x802

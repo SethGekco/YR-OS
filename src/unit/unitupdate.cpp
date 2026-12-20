@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/beta4.h"
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
@@ -344,6 +345,10 @@ void UnitClass::UpdateVisceroid()
 void UnitClass::Explode()
 {
 	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 [AudioVisual] ShakeScreen= (NPSE 2.0): vehicles too.
+		Library::Beta4::Destroyed_Shake(this);
+	}
 	if (Type->Explosion.Count > 0) { // +0x72C (Items +0x730, Count +0x73C)
 		unsigned const pick = static_cast<unsigned>(random.Random()) % static_cast<unsigned>(Type->Explosion.Count);
 		AnimTypeClass * anim = Type->Explosion.Items[pick];

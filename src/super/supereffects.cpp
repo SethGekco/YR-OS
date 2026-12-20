@@ -5,6 +5,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/alpha6.h"
+#include "library/beta4.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "super/lightningstorm.h"
@@ -455,6 +456,8 @@ void LightningStorm::Strike2(CoordStruct coords)
 	MapClass::DamageArea(where, damage, nullptr, rules->LightningWarhead, true, Owner); // 0x489280; 0xA9FACC
 	if constexpr (Library::Points) {
 		Library::Gamma2::Lightning_Damage(false);
+		// LIBRARY Beta4 (NPatch Extended): the warhead's shake.
+		Library::Beta4::Warhead_Shake(rules->LightningWarhead, where);
 	}
 	// The strike changed the cell when its building, its nearest techno
 	// or its level is another now; otherwise bare ground decides.
@@ -808,6 +811,10 @@ void PsyDom::Fire()
 		// Quirk kept: the damage is dealt in the name of the lightning storm's
 		// house (0xA9FACC), not the dominator's (0xA9FAC8).
 		map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true, LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 (NPatch Extended): the warhead's shake.
+			Library::Beta4::Warhead_Shake(rules->DominatorWarhead, centre);
+		}
 	}
 
 	// The capture: the cells within DominatorCaptureRange (at most 10) of

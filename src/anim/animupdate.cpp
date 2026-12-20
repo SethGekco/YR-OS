@@ -322,6 +322,8 @@ void AnimClass::Update()
 			}
 			if constexpr (Library::Points) {
 				Library::Gamma4::Anim_Damage(nullptr);
+				// LIBRARY Beta4 (NPatch Extended): the warhead's shake.
+				Library::Beta4::Warhead_Shake(warhead, *GetCoords(&buffer));
 			}
 			if (!IsAlive) {
 				return;

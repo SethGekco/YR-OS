@@ -4,6 +4,7 @@
 #include "library/alpha4.h"
 #include "library/alpha5.h"
 #include "library/alpha8.h"
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -662,6 +663,11 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			unsigned const pick = static_cast<unsigned>(static_cast<unsigned short>(unknown_short_3C8))
 				% static_cast<unsigned>(weapon->Report.Count); // +0x3C8, unsigned
 			VocClass::PlayAt(weapon->Report.Items[pick], flh); // +0xC0; 0x7509E0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 WeaponShake* (NPatch Extended), FireShake*
+			// (NPSE 2.0).
+			Library::Beta4::Fire_Shake(this, weapon);
 		}
 		if (flash != nullptr) {
 			AnimClass * const anim = GameNew<AnimClass>(flash, flh, 0, 1, 0x600u, 0, false); // operator new(0x1C8); 0x421EA0

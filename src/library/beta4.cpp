@@ -9,19 +9,25 @@
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "library/alpha5.h"
 #include "library/gamma1.h"
 #include "library/library.h"
+#include "map/mapclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "spawn/spawnmanagerclass.h"
+#include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
+#include <cmath>
 #include <unordered_map>
 #include <vector>
 
@@ -37,6 +43,7 @@ struct GeneralKeys
 	int PrismDelayVeteran = 45;
 	int PrismDelayElite = 45;
 	double MindRatio = 0.0;
+	int Shake[4] = {0, 0, 0, 0}; // NPSE 2.0's [General] ShakeXlo=, ShakeXhi=, ShakeYlo=, ShakeYhi=
 };
 GeneralKeys General;
 
@@ -58,6 +65,10 @@ struct WarheadKeys
 	bool SuppressInfantry = false;
 	bool SuppressVehicles = false;
 	bool SparesEnemies = false; // DoesntAffectEnemies=
+	bool LocalShake = false;    // IsLocalShake=
+	int WeaponShake[4] = {0, 0, 0, 0}; // NPExt's WeaponShakeXlo= to WeaponShakeYhi=
+	int FireShake[4] = {0, 0, 0, 0};   // NPSE 2.0's FireShakeXlo= to FireShakeYhi=
+	bool FireLocal = false;            // NPSE 2.0's FireLocalShake=
 };
 std::unordered_map<WarheadTypeClass const *, WarheadKeys> Warheads;
 
@@ -144,6 +155,12 @@ void Read_General(CCINIClass * ini)
 	General.PrismDelayVeteran = ini->ReadInteger("General", "PrismSupportDelayVeteran", General.PrismDelayVeteran);
 	General.PrismDelayElite = ini->ReadInteger("General", "PrismSupportDelayElite", General.PrismDelayElite);
 	General.MindRatio = ini->ReadDouble("General", "MindControllerGainExperienceRatio", General.MindRatio);
+	if (NPSE2()) {
+		static char const * const names[] = {"ShakeXlo", "ShakeXhi", "ShakeYlo", "ShakeYhi"};
+		for (int i = 0; i < 4; ++i) {
+			General.Shake[i] = ini->ReadInteger("General", names[i], General.Shake[i]);
+		}
+	}
 }
 
 void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
@@ -187,7 +204,8 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 	}
 	char const * const section = warhead->ID;
 	static char const * const keys[] = {"SuppressesInfantryDeathWeapon", "SuppressesVehiclesDeathWeapon",
-		"DoesntAffectEnemies"};
+		"DoesntAffectEnemies", "IsLocalShake", "WeaponShakeXlo", "WeaponShakeXhi", "WeaponShakeYlo", "WeaponShakeYhi",
+		"FireShakeXlo", "FireShakeXhi", "FireShakeYlo", "FireShakeYhi", "FireLocalShake"};
 	bool any = false;
 	for (char const * key : keys) {
 		any = any || Given(ini, section, key);
@@ -201,6 +219,20 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		own.SuppressVehicles = ini->ReadBool(section, "SuppressesVehiclesDeathWeapon", own.SuppressVehicles);
 	}
 	own.SparesEnemies = ini->ReadBool(section, "DoesntAffectEnemies", own.SparesEnemies);
+	own.LocalShake = ini->ReadBool(section, "IsLocalShake", own.LocalShake);
+	static char const * const weaponShakes[] = {"WeaponShakeXlo", "WeaponShakeXhi", "WeaponShakeYlo", "WeaponShakeYhi"};
+	static char const * const fireShakes[] = {"FireShakeXlo", "FireShakeXhi", "FireShakeYlo", "FireShakeYhi"};
+	for (int i = 0; i < 4; ++i) {
+		if (In_Series()) {
+			own.WeaponShake[i] = ini->ReadInteger(section, weaponShakes[i], own.WeaponShake[i]);
+		}
+		if (NPSE2()) {
+			own.FireShake[i] = ini->ReadInteger(section, fireShakes[i], own.FireShake[i]);
+		}
+	}
+	if (NPSE2()) {
+		own.FireLocal = ini->ReadBool(section, "FireLocalShake", own.FireLocal);
+	}
 }
 
 WarheadTypeClass * Anim_Warhead(AnimTypeClass const * type, WarheadTypeClass * fallback)
@@ -370,6 +402,101 @@ bool Prism_Cannot_Support(BuildingClass const * tower)
 double Verses_Threshold(double exact, double stock)
 {
 	return Fix(67) ? exact : stock;
+}
+
+namespace {
+
+// Whether `coords` show in the tactical view.
+bool In_View(CoordStruct const & coords)
+{
+	if (TacticalClass::Instance == nullptr) {
+		return false;
+	}
+	Point2D client{0, 0};
+	TacticalClass::Instance->CoordsToClient(&coords, &client);
+	RectangleStruct const & view = DSurface::ViewBounds;
+	return client.X >= 0 && client.Y >= 0 && client.X < view.Width && client.Y < view.Height;
+}
+
+// Shakes the screen by a range lo..hi on each axis, as BulletClass::
+// Detonate does (an axis with both 0 is left alone).
+void Shake(int const (&range)[4])
+{
+	if (range[0] != 0 || range[1] != 0) {
+		MapClass::Instance.ScreenShakeX = Randomizer::Global.RandomRanged(range[0], range[1]);
+	}
+	if (range[2] != 0 || range[3] != 0) {
+		MapClass::Instance.ScreenShakeY = Randomizer::Global.RandomRanged(range[2], range[3]);
+	}
+}
+
+} // namespace
+
+bool Shake_Here(WarheadTypeClass const * warhead, CoordStruct const & coords)
+{
+	WarheadKeys const * const keys = Line() ? Keys_Of(warhead) : nullptr;
+	return keys == nullptr || !keys->LocalShake || In_View(coords);
+}
+
+void Warhead_Shake(WarheadTypeClass const * warhead, CoordStruct const & coords)
+{
+	if (!Line() || warhead == nullptr || !Shake_Here(warhead, coords)) {
+		return;
+	}
+	int const range[4] = {warhead->ShakeXlo, warhead->ShakeXhi, warhead->ShakeYlo, warhead->ShakeYhi};
+	Shake(range);
+}
+
+void Fire_Shake(TechnoClass const * firer, WeaponTypeClass const * weapon)
+{
+	if (!Line() || firer == nullptr || weapon == nullptr) {
+		return;
+	}
+	WarheadKeys const * const keys = Keys_Of(weapon->Warhead);
+	if (keys == nullptr) {
+		return;
+	}
+	CoordStruct const at = firer->Location;
+	if (In_Series()) {
+		if (In_View(at)) {
+			Shake(keys->WeaponShake);
+		}
+	} else if (!keys->FireLocal || In_View(at)) {
+		Shake(keys->FireShake);
+	}
+}
+
+void Destroyed_Shake(TechnoClass const * victim)
+{
+	if (!Line() || victim == nullptr) {
+		return;
+	}
+	TechnoTypeClass const * const type = victim->GetTechnoType();
+	int const threshold = RulesClass::Instance->ShakeScreen;
+	if (type == nullptr || threshold <= 0 || !In_View(victim->Location)) {
+		return;
+	}
+	AbstractType const kind = victim->WhatAmI();
+	if (In_Series()) {
+		if (kind != AbstractType::Building || type->Strength <= threshold) {
+			return;
+		}
+		double const size = 3.0 * std::log2(static_cast<double>(type->Strength))
+			- 2.0 * std::log2(static_cast<double>(threshold));
+		int const pixels = static_cast<int>(size);
+		if (pixels > 0) {
+			MapClass::Instance.ScreenShakeY = pixels;
+		}
+		return;
+	}
+	if ((kind == AbstractType::Building || kind == AbstractType::Unit) && type->Strength >= threshold) {
+		Shake(General.Shake);
+	}
+}
+
+bool Clear_Shake()
+{
+	return Fix(79);
 }
 
 int Prism_Support_Modifier(int read, bool present)

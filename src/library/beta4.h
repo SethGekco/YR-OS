@@ -23,6 +23,7 @@ class TechnoTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 
+#include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
 namespace Library {
@@ -160,6 +161,33 @@ bool Prism_Cannot_Support(BuildingClass const * tower);
 // (gamemd compares with the float 0.01f and 0.02f, so exactly 1% still
 // retaliates and 2% still acquires). `stock` is gamemd's threshold.
 double Verses_Threshold(double exact, double stock);
+
+// 10, the screen shake (Beta 4 to 6). Each sets MapClass's
+// ScreenShakeX/Y, which the screen settles back to 0 (gamemd's detonation
+// shake).
+// - Shake_Here: a warhead's IsLocalShake= (no): shakes only when `coords`
+//   are in view (BulletClass::Detonate, with Phobos's ShakeIsLocal=).
+// - Warhead_Shake: a warhead's ShakeXlo= to ShakeYhi= where it lands
+//   without a bullet: the Lightning Storm's and the Psychic Dominator's
+//   (LightningStorm::Strike2, PsyDom::Update), an animation's damage.
+// - Fire_Shake (TechnoClass::Fire after the shot): NPExt's warhead
+//   WeaponShakeXlo= to WeaponShakeYhi=, local (the firer in view); NPSE
+//   2.0's FireShakeXlo= to FireShakeYhi=, global unless FireLocalShake=.
+// - Destroyed_Shake: NPExt: a building destroyed in view whose Strength=
+//   is above [AudioVisual] ShakeScreen= shakes the screen up and down by
+//   3 log2(Strength) - 2 log2(ShakeScreen) pixels (0 or less none; the
+//   axis is modelled: the manual gives the size only). NPSE 2.0: a
+//   building or vehicle with Strength= at least ShakeScreen= by [General]
+//   ShakeXlo= to ShakeYhi= (0 none). BuildingClass's and UnitClass's
+//   deaths.
+bool Shake_Here(WarheadTypeClass const * warhead, CoordStruct const & coords);
+void Warhead_Shake(WarheadTypeClass const * warhead, CoordStruct const & coords);
+void Fire_Shake(TechnoClass const * firer, WeaponTypeClass const * weapon);
+void Destroyed_Shake(TechnoClass const * victim);
+
+// Fix 79 (Beta 4, 5; ScenarioClass::Clear_Scenario): the screen shake
+// does not carry into the next game.
+bool Clear_Shake();
 
 // Forgets every key read (Library::Clear).
 void Reset();

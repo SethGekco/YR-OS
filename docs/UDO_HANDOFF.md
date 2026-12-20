@@ -2687,3 +2687,34 @@ the two describe the same fix. Fix 27 left open (no failing case).
 checked in a game.
 
 **Port:** yes; small conditions in existing library functions.
+
+## 2026-12-20: NPatch Extended batch 4 (screen shake)
+
+**Files:** `src/library/beta4.h`/`.cpp`. Hooks:
+`bullet/bulletdetonate.cpp` (IsLocalShake=), `super/supereffects.cpp`
+(Lightning Storm, Psychic Dominator), `anim/animupdate.cpp` (animation
+damage), `techno/technoweapon.cpp` (after the shot),
+`building/buildingdestroy.cpp`, `unit/unitupdate.cpp` (UnitClass::
+Explode), `scenario/scenariosave.cpp` (Clear_Scenario). Test:
+`beta4_test` (TestBatch4).
+
+**What it changes:** the screen shakes (MapClass ScreenShakeX/Y, as a
+detonation's):
+- Beta 4, 5 (NPExt): a building destroyed in view with Strength= above
+  [AudioVisual] ShakeScreen= shakes down by 3 log2(Strength) - 2
+  log2(ShakeScreen) pixels; warhead WeaponShakeXlo=..YHi= when its weapon
+  fires in view; fix 79 clears the shake between games.
+- Beta 4 to 6: warhead IsLocalShake= (only in view); the Lightning Storm,
+  Psychic Dominator and animation-damage warheads' ShakeX/Y keys.
+- Beta 6 (NPSE 2.0): a building or vehicle with Strength= at least
+  ShakeScreen= shakes by [General] ShakeXlo= to ShakeYhi=; warhead
+  FireShakeXlo= to FireShakeYhi= (FireLocalShake=) when fired.
+
+**Judgement calls:** the NPExt building shake is vertical (the manual
+gives only its size); random values from gamemd's global (unsynced)
+generator, as the detonation shake.
+
+**Checked:** 12 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

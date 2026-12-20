@@ -10,6 +10,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -561,6 +562,11 @@ void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurviv
 	} else {
 		int volatile const shake = cost / RulesClass::Instance->ShakeScreen; // idiv +0x5C8 (0x8871E0)
 		(void)shake;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 [AudioVisual] ShakeScreen= (NPatch Extended, NPSE
+		// 2.0): the shake made.
+		Library::Beta4::Destroyed_Shake(this);
 	}
 
 	// The C4 timer: at once for a building being sold or one that

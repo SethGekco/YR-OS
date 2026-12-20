@@ -5,7 +5,8 @@
 // aircraft and their carrier). The hooks (TechnoClass::Cloak and Uncloak,
 // GattlingRateUp, BuildingClass::FireLaser, UnitClass's constructor,
 // RegisterDestruction) are checked by the code review. Then batch 2
-// (TestBatch2) and batch 3 (TestBatch3).
+// (TestBatch2) batch 3 (TestBatch3) and
+// batch 4 (TestBatch4).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -15,6 +16,7 @@
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -24,7 +26,9 @@
 #include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
+#include "map/mapclass.h"
 #include "spawn/spawnmanagerclass.h"
+#include "tactical/tacticalclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -287,6 +291,118 @@ void TestBatch3()
 	Library::Clear();
 }
 
+// Batch 4: the screen shake (10) and fix 79.
+void TestBatch4()
+{
+	static TacticalClass tactical;
+	TacticalClass * const savedTactical = TacticalClass::Instance;
+	RectangleStruct const savedView = DSurface::ViewBounds;
+	WarheadTypeClass & rumble = *new WarheadTypeClass("B4RUMBLE"); // kept
+	rumble.ShakeXlo = 4;
+	rumble.ShakeXhi = 4;
+	rumble.ShakeYlo = 6;
+	rumble.ShakeYhi = 6;
+	WarheadTypeClass & localHead = *new WarheadTypeClass("B4NEAR"); // kept
+	localHead.ShakeYlo = 3;
+	localHead.ShakeYhi = 3;
+	WeaponTypeClass & cannon = *new WeaponTypeClass("B4CANNON"); // kept
+	cannon.Warhead = &rumble;
+	BuildingTypeClass & keep = *new BuildingTypeClass("B4KEEP"); // kept
+	keep.Strength = 4096;
+	UnitTypeClass & truck = *new UnitTypeClass("B4TRUCK"); // kept
+	truck.Strength = 4096;
+	CCINIClass rules;
+	rules.WriteString("B4NEAR", "IsLocalShake", "yes");
+	rules.WriteString("B4RUMBLE", "WeaponShakeXlo", "2");
+	rules.WriteString("B4RUMBLE", "WeaponShakeXhi", "2");
+	rules.WriteString("B4RUMBLE", "FireShakeYlo", "7");
+	rules.WriteString("B4RUMBLE", "FireShakeYhi", "7");
+	rules.WriteString("General", "ShakeXlo", "1");
+	rules.WriteString("General", "ShakeXhi", "1");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto read = [&]() {
+		Library::Read_General(&rules);
+		Library::Read_Warhead_Type(&rumble, &rules);
+		Library::Read_Warhead_Type(&localHead, &rules);
+	};
+	int const savedThreshold = RulesClass::Instance->ShakeScreen;
+	RulesClass::Instance->ShakeScreen = 64;
+	CoordStruct const at{2560, 2560, 0};
+	FakeBuilding fort;
+	fort.Type = &keep;
+	fort.Location = at;
+	FakeUnit van;
+	van.Type = &truck;
+	van.Location = at;
+	auto reset = []() {
+		MapClass::Instance.ScreenShakeX = 0;
+		MapClass::Instance.ScreenShakeY = 0;
+	};
+	auto shaken = [](int x, int y) {
+		return MapClass::Instance.ScreenShakeX == x && MapClass::Instance.ScreenShakeY == y;
+	};
+	auto view = [&](bool shown) {
+		TacticalClass::Instance = shown ? &tactical : nullptr;
+		DSurface::ViewBounds = RectangleStruct{0, 0, 20000, 20000};
+		tactical.TacticalPos = Point2D{-10000, 0};
+	};
+
+	view(true);
+	Library::Clear();
+	read();
+	reset();
+	Library::Beta4::Warhead_Shake(&rumble, at);
+	Library::Beta4::Fire_Shake(&van, &cannon);
+	Library::Beta4::Destroyed_Shake(&fort);
+	Check("unchosen: no shake", shaken(0, 0) && Library::Beta4::Shake_Here(&localHead, at) && !Library::Beta4::Clear_Shake());
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		read();
+		bool const npext = id != Library::Id::Beta6;
+		view(false);
+		reset();
+		Library::Beta4::Warhead_Shake(&rumble, at);
+		Check("super weapon warhead: its shake", shaken(4, 6));
+		reset();
+		Library::Beta4::Warhead_Shake(&localHead, at);
+		Check("local, not in view: none", shaken(0, 0) && !Library::Beta4::Shake_Here(&localHead, at));
+		reset();
+		Library::Beta4::Destroyed_Shake(&fort);
+		Check("destroyed out of view: none", shaken(0, 0));
+		view(true);
+		Check("local, in view: shakes", Library::Beta4::Shake_Here(&localHead, at));
+		reset();
+		Library::Beta4::Fire_Shake(&van, &cannon);
+		Check("fired: NPExt's local weapon shake, NPSE 2.0's fire shake", npext ? shaken(2, 0) : shaken(0, 7));
+		reset();
+		Library::Beta4::Destroyed_Shake(&fort);
+		Check("destroyed building: NPExt's 3 log2 12 - 2 log2 6, NPSE 2.0's [General]", npext ? shaken(0, 24) : shaken(1, 0));
+		reset();
+		Library::Beta4::Destroyed_Shake(&van);
+		Check("destroyed vehicle: NPSE 2.0's only", npext ? shaken(0, 0) : shaken(1, 0));
+		RulesClass::Instance->ShakeScreen = 0;
+		reset();
+		Library::Beta4::Destroyed_Shake(&fort);
+		Check("ShakeScreen 0: none", shaken(0, 0));
+		RulesClass::Instance->ShakeScreen = 64;
+		keep.Strength = 64;
+		reset();
+		Library::Beta4::Destroyed_Shake(&fort);
+		Check("Strength at ShakeScreen: NPSE 2.0's only", npext ? shaken(0, 0) : shaken(1, 0));
+		keep.Strength = 4096;
+		Check("fix 79: NPExt's", Library::Beta4::Clear_Shake() == npext);
+	}
+	reset();
+	Library::Clear();
+	RulesClass::Instance->ShakeScreen = savedThreshold;
+	CCINIClass::INI_Rules = saved;
+	TacticalClass::Instance = savedTactical;
+	DSurface::ViewBounds = savedView;
+}
+
 } // namespace
 
 int main()
@@ -493,6 +609,7 @@ int main()
 
 	TestBatch2();
 	TestBatch3();
+	TestBatch4();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;
