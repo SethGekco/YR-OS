@@ -3,7 +3,10 @@
 //
 // [BuildingType] FactoryPlant.AllowTypes=, FactoryPlant.DisallowTypes=
 // (lists of TechnoTypes): which types a FactoryPlant=yes building's cost
-// bonuses reach (Gamma 8's FactoryPlant.Multiplier= still applies after).
+// bonuses reach (Gamma 8's FactoryPlant.Multiplier= still applies after);
+// Delta 6 (Phobos 0.5): FactoryPlant.MaxCount= (-1), no more plants of the
+// type than that count toward a bonus, the house's first ones in its
+// FactoryPlants list (modelled); below 0 no limit.
 // ExcludeFromMultipleFactoryBonus= (no): a factory that does not count
 // toward [General] MultipleFactory= (modelled: the house's factories of
 // the kind less its excluded ones on the map). Adjacent.Allowed=,
@@ -20,6 +23,7 @@
 // (Ares' AllowParallelAIQueues=no stops them all before this is asked).
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -46,6 +50,7 @@ struct BuildingKeys
 {
 	std::vector<std::string> PlantAllow;    // FactoryPlant.AllowTypes=
 	std::vector<std::string> PlantDisallow; // FactoryPlant.DisallowTypes=
+	int PlantMax = -1;                      // FactoryPlant.MaxCount= (Delta 6)
 	bool Excluded = false;                  // ExcludeFromMultipleFactoryBonus=
 	std::vector<std::string> AdjacentAllow;    // Adjacent.Allowed=
 	std::vector<std::string> AdjacentDisallow; // Adjacent.Disallowed=
@@ -160,6 +165,7 @@ double Plant_Cost(HouseClass const * house, TechnoTypeClass const * type)
 	}
 	// The products stored as floats, as CalculateCostMultipliers does.
 	float multiplier = 1.0f;
+	std::unordered_map<TechnoTypeClass const *, int> counted; // FactoryPlant.MaxCount= (Delta 6)
 	for (int index = 0; index < house->FactoryPlants.Count; ++index) {
 		BuildingClass const * const plant = house->FactoryPlants.Items[index];
 		if (plant == nullptr || plant->Type == nullptr) {
@@ -167,6 +173,9 @@ double Plant_Cost(HouseClass const * house, TechnoTypeClass const * type)
 		}
 		BuildingKeys const * const keys = Keys_Of(plant->Type);
 		if (keys != nullptr && !Allowed(keys->PlantAllow, keys->PlantDisallow, type)) {
+			continue;
+		}
+		if (keys != nullptr && keys->PlantMax >= 0 && counted[plant->Type]++ >= keys->PlantMax) {
 			continue;
 		}
 		multiplier = FPU::Chop_To_Float(FPU::Chop_Multiply(Plant_Bonus_Of(plant->Type, type), multiplier));
@@ -222,7 +231,7 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	static char const * const names[] = {"FactoryPlant.AllowTypes", "FactoryPlant.DisallowTypes",
 		"ExcludeFromMultipleFactoryBonus", "Adjacent.Allowed", "Adjacent.Disallowed", "NoBuildAreaOnBuildup"};
-	bool any = buildings.count(type) != 0;
+	bool any = buildings.count(type) != 0 || Delta6::Given(ini, section, "FactoryPlant.MaxCount");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -232,6 +241,10 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	BuildingKeys & keys = buildings[type];
 	Read_List(ini, section, "FactoryPlant.AllowTypes", &keys.PlantAllow);
 	Read_List(ini, section, "FactoryPlant.DisallowTypes", &keys.PlantDisallow);
+	if (Delta_Series() >= 6) {
+		// LIBRARY Delta6 (Phobos 0.5).
+		keys.PlantMax = ini->ReadInteger(section, "FactoryPlant.MaxCount", keys.PlantMax);
+	}
 	keys.Excluded = ini->ReadBool(section, "ExcludeFromMultipleFactoryBonus", keys.Excluded);
 	Read_List(ini, section, "Adjacent.Allowed", &keys.AdjacentAllow);
 	Read_List(ini, section, "Adjacent.Disallowed", &keys.AdjacentDisallow);
@@ -239,7 +252,8 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	plantLists = false;
 	exclusions = false;
 	for (auto const & entry : buildings) {
-		plantLists = plantLists || !entry.second.PlantAllow.empty() || !entry.second.PlantDisallow.empty();
+		plantLists = plantLists || !entry.second.PlantAllow.empty() || !entry.second.PlantDisallow.empty()
+			|| entry.second.PlantMax >= 0;
 		exclusions = exclusions || entry.second.Excluded;
 	}
 }

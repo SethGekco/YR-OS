@@ -402,6 +402,26 @@ void TestBerserk()
 	damage = 40;
 	state = Hit(depot, damage, true, nullptr, psychic, &fx->them);
 	Check("berserk: not a building", state == DamageState::Unaffected && !depot.Berzerk && depot.Health == 300);
+	// LIBRARY Delta6 [CombatDamage] AllowBerzerkOnAllies=yes (Phobos 0.5):
+	// an ally's drives as well.
+	CCINIClass ini;
+	ini.WriteString("CombatDamage", "AllowBerzerkOnAllies", "yes");
+	Tank fourth;
+	Ready(fourth, 200);
+	Library::Clear();
+	Library::Select(Library::Id::Delta5);
+	Library::Read_General(&ini);
+	damage = 40;
+	state = Hit(fourth, damage, true, nullptr, psychic, &fx->me);
+	Check("berserk: Delta5, an ally's still unaffected", state == DamageState::Unaffected && !fourth.Berzerk);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&ini);
+	damage = 40;
+	state = Hit(fourth, damage, true, nullptr, psychic, &fx->me);
+	Check("berserk: AllowBerzerkOnAllies=yes, an ally's drives", state == DamageState::Unchanged && fourth.Berzerk
+		&& fourth.BerzerkDurationLeft == 20 && fourth.Health == 200);
+	Library::Clear();
 }
 
 // The death weapon's detonations: the flashes BulletClass::Detonate

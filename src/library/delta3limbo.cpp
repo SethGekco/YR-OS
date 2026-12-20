@@ -5,7 +5,9 @@
 // without its own takes the last given), LimboKill.Affects= (self;
 // Delta 4, Phobos 0.4: LimboKill.Affected=),
 // LimboKill.IDs=; AutoDeath= of the buildings delivered (0.3.0.1); their
-// power in campaigns (0.3.0.1); delta3.h.
+// power in campaigns (0.3.0.1); Delta 6 (Phobos 0.5): LimboKill.Counts=
+// (numbers; at most that many of the ID at the same place go, the first
+// delivered first; none there or below 0, all); delta3.h.
 //
 // A delivered building is made for the house and kept out of the map
 // (InLimbo): the house counts it as one it has (RegisterGain, its
@@ -33,11 +35,13 @@
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace Library {
@@ -72,13 +76,17 @@ struct LimboKeys
 	std::vector<std::vector<int>> Weights;    // LimboDelivery.RandomWeightsN=
 	int KillHouses = HousesOwner;             // LimboKill.Affects=
 	std::vector<int> KillIDs;                 // LimboKill.IDs=
+	std::vector<int> KillCounts;              // LimboKill.Counts= (Delta 6)
 };
 
 struct Delivered
 {
 	HouseClass * House = nullptr;
 	int ID = -1;
+	unsigned Order = 0; // the delivery's place in the game's
 };
+
+unsigned deliveries = 0; // the deliveries made, for Delivered::Order
 
 std::unordered_map<SuperWeaponTypeClass const *, LimboKeys> supers;
 std::unordered_map<BuildingClass const *, Delivered> delivered;
@@ -176,6 +184,7 @@ void Deliver(LimboKeys const & keys, std::size_t index, HouseClass * house)
 	}
 	Delivered & entry = delivered[building];
 	entry.House = house;
+	entry.Order = ++deliveries;
 	entry.ID = index < keys.IDs.size() ? keys.IDs[index] : -1;
 	// Known to its own player, so campaigns count its power (0.3.0.1).
 	building->DiscoveredByCurrentPlayer = true;
@@ -249,7 +258,7 @@ void Read_Limbo_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 	static char const * const names[] = {"LimboDelivery.Types", "LimboDelivery.IDs", "LimboDelivery.RollChances",
 		"LimboDelivery.RandomWeights", "LimboDelivery.RandomWeights0", "LimboKill.Affects", "LimboKill.Affected",
 		"LimboKill.IDs"};
-	bool any = Delta6::Given(ini, section, "LimboKill.AffectsHouse");
+	bool any = Delta6::Given(ini, section, "LimboKill.AffectsHouse") || Delta6::Given(ini, section, "LimboKill.Counts");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -294,6 +303,10 @@ void Read_Limbo_Keys(SuperWeaponTypeClass const * type, INIClass * ini)
 		}
 	}
 	Numbers(ini, section, "LimboKill.IDs", &keys.KillIDs);
+	if (Delta_Series() >= 6) {
+		// LIBRARY Delta6 (Phobos 0.5): how many of each ID go.
+		Numbers(ini, section, "LimboKill.Counts", &keys.KillCounts);
+	}
 }
 
 // SuperClass::Launch: the buildings delivered to the firing house (each
@@ -336,17 +349,35 @@ void Super_Launched(SuperClass * super)
 	if (keys.KillIDs.empty() || house == nullptr) {
 		return;
 	}
-	std::vector<BuildingClass *> doomed;
+	// LimboKill.Counts= (Delta 6): at most the count at an ID's place in
+	// LimboKill.IDs= of that ID's buildings go; no count there, all of
+	// them. Which ones when there are more: the delivered buildings in
+	// their order of delivery (modelled).
+	std::vector<std::pair<BuildingClass *, int>> candidates;
 	for (auto const & [building, entry] : delivered) {
 		if (entry.ID == -1 || !House_Affected(keys.KillHouses, house, entry.House)) {
 			continue;
 		}
-		for (int const id : keys.KillIDs) {
-			if (id == entry.ID) {
-				doomed.push_back(const_cast<BuildingClass *>(building));
+		for (std::size_t place = 0; place < keys.KillIDs.size(); ++place) {
+			if (keys.KillIDs[place] == entry.ID) {
+				candidates.emplace_back(const_cast<BuildingClass *>(building), static_cast<int>(place));
 				break;
 			}
 		}
+	}
+	std::sort(candidates.begin(), candidates.end(),
+		[](std::pair<BuildingClass *, int> const & a, std::pair<BuildingClass *, int> const & b) {
+			return delivered.at(a.first).Order < delivered.at(b.first).Order;
+		});
+	std::vector<int> taken(keys.KillIDs.size(), 0);
+	std::vector<BuildingClass *> doomed;
+	for (auto const & [building, place] : candidates) {
+		std::size_t const at = static_cast<std::size_t>(place);
+		if (at < keys.KillCounts.size() && keys.KillCounts[at] >= 0 && taken[at] >= keys.KillCounts[at]) {
+			continue;
+		}
+		++taken[at];
+		doomed.push_back(building);
 	}
 	for (BuildingClass * const building : doomed) {
 		Remove(building);
@@ -411,6 +442,7 @@ void Reset_Limbo()
 {
 	supers.clear();
 	delivered.clear();
+	deliveries = 0;
 }
 
 void Read_Rolls(INIClass * ini, char const * section, char const * prefix, Rolls * rolls)

@@ -282,7 +282,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		if (warhead->Psychedelic) { // +0x16D
 			// Berserk instead of damage; the damage is left as it was when
 			// nothing happens.
-			if (Owner->IsAlliedWith(static_cast<HouseClass const *>(attackingHouse))) {
+			// LIBRARY Delta6 [CombatDamage] AllowBerzerkOnAllies= (Phobos 0.5).
+			if (Owner->IsAlliedWith(static_cast<HouseClass const *>(attackingHouse))
+				&& !(Library::Points && Library::Delta6::Berzerk_Allies())) {
 				return DamageState::Unaffected;
 			}
 			// LIBRARY Gamma10 PSIONICSIMMUNE (Ares 0.E), Gamma11

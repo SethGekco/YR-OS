@@ -3546,3 +3546,40 @@ not play tick for tick like the original at the same speed. The sliders,
 the mouse and the keys were not tried.
 
 **Port:** nothing to port.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) small keys on earlier features
+
+**Files:** src/library/delta3buildings.cpp, delta3limbo.cpp,
+delta4production.cpp, delta6.h, delta6keys.cpp, delta6paradrop.cpp;
+src/techno/technodeath.cpp (the Psychedelic ally check);
+src/aircraft/aircraftslots.cpp (Mission_ParaDropOverfly's return);
+tests/delta6small_test.cpp (new), tests/w12u_receivedamage_test.cpp.
+
+**What:** six Phobos 0.5 keys, read only when Delta 6 is chosen:
+- `PowerPlantEnhancer.MaxCount=` (-1) and `FactoryPlant.MaxCount=` (-1):
+  at most that many buildings of the type count; the house's first ones
+  in its list count.
+- `[CombatDamage] AllowBerzerkOnAllies=` (no): a Psychedelic= warhead
+  drives an ally's unit berserk too. gamemd's ReceiveDamage returns
+  Unaffected for an ally; the hook adds `&& !Berzerk_Allies()` there.
+- `ParadropDelay=`, `ParadropEndDelay=` ([General] and per AircraftType,
+  5): Mission_ParaDropOverfly returns this delay after a drop in place of
+  its 5; the end delay is used when the plane is empty after the drop.
+- `[General] DefaultToGuardArea=` (no): a TechnoType that never gives
+  its own `DefaultToGuardArea=` takes it.
+- `LimboKill.Counts=`: per ID, how many delivered buildings go per
+  firing, the first delivered first.
+
+**Judgement calls:** which buildings count when there are more than
+MaxCount (the first in the house's list) and which LimboKill takes (the
+first delivered) are not documented by Phobos. A negative
+ParadropEndDelay= (Phobos: fly straight off the map) is not built: it
+counts as 1.
+
+**Checked:** delta6small_test and the tests near the hooks
+(w12u_receivedamage, delta3buildings, delta3limbo, delta4, delta6fixes,
+and six aircraft and mission tests that run Mission_ParaDropOverfly)
+pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 6 plugin files.

@@ -21,6 +21,12 @@
 // - [VoxelAnim] Trailer.SpawnDelay= (2): a debris piece's trailer on the
 //   frames that are a multiple of it (VoxelAnimClass::Update; gamemd's
 //   every other frame); below 1 counts as 1 (modelled).
+// - [CombatDamage] AllowBerzerkOnAllies= (no): yes, a Psychedelic=
+//   warhead sends an ally's techno berserk too (TechnoClass::ReceiveDamage
+//   returns for an ally in gamemd).
+// - [General] DefaultToGuardArea= (no): the default of a TechnoType's
+//   DefaultToGuardArea= where its own sections never give it (modelled:
+//   set as each type is read, after [General]).
 // The output and the damage are whole numbers, the plant's cut (modelled).
 
 #include "library/delta6.h"
@@ -44,6 +50,9 @@ namespace Delta6 {
 namespace {
 
 bool CraterTiberium = true; // [General] AnimCraterDestroyTiberium=
+bool BerzerkAllies = false; // [CombatDamage] AllowBerzerkOnAllies=
+bool GuardArea = false;     // [General] DefaultToGuardArea=
+std::unordered_set<TechnoTypeClass const *> guardGiven; // DefaultToGuardArea= given in a section of the type's
 std::unordered_set<TechnoTypeClass const *> quiet;
 std::unordered_map<TechnoTypeClass const *, double> plantFactor;
 std::unordered_map<AnimTypeClass const *, bool> craters;
@@ -66,12 +75,24 @@ void Read_Keys_Rules(CCINIClass * ini)
 		return;
 	}
 	CraterTiberium = ini->ReadBool("General", "AnimCraterDestroyTiberium", CraterTiberium);
+	BerzerkAllies = ini->ReadBool("CombatDamage", "AllowBerzerkOnAllies", BerzerkAllies);
+	GuardArea = ini->ReadBool("General", "DefaultToGuardArea", GuardArea);
+}
+
+bool Berzerk_Allies()
+{
+	return In_Series() && BerzerkAllies;
 }
 
 void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
+	}
+	if (ini->Exists(type->ID, "DefaultToGuardArea")) {
+		guardGiven.insert(type);
+	} else if (guardGiven.count(type) == 0) {
+		type->DefaultToGuardArea = GuardArea;
 	}
 	if (Given_Spawns(ini, type->ID)) {
 		initialSpawns[type] = ini->ReadInteger(type->ID, "InitialSpawnsNumber", -1);
@@ -186,6 +207,9 @@ int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage)
 void Reset_Keys()
 {
 	CraterTiberium = true;
+	BerzerkAllies = false;
+	GuardArea = false;
+	guardGiven.clear();
 	quiet.clear();
 	plantFactor.clear();
 	craters.clear();

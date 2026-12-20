@@ -4,9 +4,14 @@
 // not while under EMP); Powered.KillSpawns= (no); [General]
 // Storage.TiberiumIndex= (-1; Ares 0.5's Refinery.UseStorage= storage);
 // [GlobalControls] ForbidParallelAIQueues.Infantry=, .Vehicle=, .Navy=,
-// .Aircraft=, .Building= (no); delta3.h.
+// .Aircraft=, .Building= (no); delta3.h. Delta 6 (Phobos 0.5):
+// PowerPlantEnhancer.MaxCount= (-1): no more enhancers of the type than
+// that count for a plant, the house's first ones in its building list
+// (modelled); below 0 no limit.
 
 #include "library/delta3.h"
+#include "library/delta6.h"
+#include "library/library.h"
 
 #include "aircraft/aircraftclass.h"
 #include "building/buildingclass.h"
@@ -36,6 +41,7 @@ struct BuildingKeys
 	std::vector<BuildingTypeClass const *> Plants; // PowerPlantEnhancer.PowerPlants=
 	int Amount = 0;                                // PowerPlantEnhancer.Amount=
 	double Factor = 1.0;                           // PowerPlantEnhancer.Factor=
+	int MaxCount = -1;                             // PowerPlantEnhancer.MaxCount= (Delta 6)
 	bool KillSpawns = false;                       // Powered.KillSpawns=
 };
 
@@ -90,7 +96,7 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	static char const * const names[] = {"PowerPlantEnhancer.PowerPlants", "PowerPlantEnhancer.Amount",
 		"PowerPlantEnhancer.Factor", "Powered.KillSpawns"};
-	bool any = false;
+	bool any = Delta6::Given(ini, section, "PowerPlantEnhancer.MaxCount");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -98,6 +104,10 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 		return;
 	}
 	BuildingKeys & keys = buildings[type];
+	if (Delta_Series() >= 6) {
+		// LIBRARY Delta6 (Phobos 0.5).
+		keys.MaxCount = ini->ReadInteger(section, "PowerPlantEnhancer.MaxCount", keys.MaxCount);
+	}
 	if (ini->Exists(section, "PowerPlantEnhancer.PowerPlants")) {
 		char value[0x800];
 		ini->ReadString(section, "PowerPlantEnhancer.PowerPlants", "", value, sizeof(value));
@@ -143,6 +153,7 @@ int Enhanced_Power(BuildingClass const * building, int output)
 	double factor = 1.0;
 	int amount = 0;
 	bool enhanced = false;
+	std::unordered_map<TechnoTypeClass const *, int> counted; // MaxCount= (Delta 6)
 	for (int i = 0; i < house->Buildings.Count; ++i) {
 		BuildingClass const * const other = house->Buildings.Items[i];
 		if (other == nullptr || !Enhances(other)) {
@@ -150,6 +161,9 @@ int Enhanced_Power(BuildingClass const * building, int output)
 		}
 		BuildingKeys const * const keys = Keys_Of(other->Type);
 		if (keys == nullptr || std::find(keys->Plants.begin(), keys->Plants.end(), building->Type) == keys->Plants.end()) {
+			continue;
+		}
+		if (keys->MaxCount >= 0 && counted[other->Type]++ >= keys->MaxCount) {
 			continue;
 		}
 		factor *= keys->Factor;

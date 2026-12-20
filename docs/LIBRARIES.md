@@ -2481,19 +2481,19 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Vehicle Deployment Enhancement (0.5) | tags | planned |
 | ProductionAnim is now available for Factory=InfantryType as well as non-ConstructionYard=true Factory=BuildingType buildings (0.5) | tags | planned |
 | Extra settings for Adjacent.Disallowed (0.5) | tags | planned |
-| Allow customizing how many times FactoryPlant bonuses can be applied from a BuildingType (0.5) | tags | planned |
-| Maximum amount for power plant enhancer (0.5) | tags | planned |
+| Allow customizing how many times FactoryPlant bonuses can be applied from a BuildingType (0.5) | tags | built 12-20 (delta4production.cpp Plant_Cost: from Delta 6, `FactoryPlant.MaxCount=` (-1) caps how many plants of the type give their bonus; the house's first ones in its FactoryPlants list count (modelled); below 0 no cap; Delta 4's AllowTypes/DisallowTypes still pick the types; tests/delta6small_test.cpp). Not checked in a game |
+| Maximum amount for power plant enhancer (0.5) | tags | built 12-20 (delta3buildings.cpp Enhanced_Power: from Delta 6, `PowerPlantEnhancer.MaxCount=` (-1) caps how many enhancers of the type boost a plant; the house's first ones in its building list count, one under EMP or in limbo not counted (modelled); below 0 no cap; tests/delta6small_test.cpp). Not checked in a game |
 | Return warhead (0.5) | tags | planned |
-| AllowBerzerkOnAllies (0.5) | tags | planned |
+| AllowBerzerkOnAllies (0.5) | tags | built 12-20 (delta6keys.cpp Berzerk_Allies; TechnoClass::ReceiveDamage: from Delta 6, `[CombatDamage] AllowBerzerkOnAllies=yes` lets a Psychedelic= warhead send an ally's unit berserk instead of leaving it unaffected; tests/w12u_receivedamage_test.cpp). Whether the weapon may target an ally at all is still the warhead's AffectsAllies= and the usual fire checks. Not checked in a game |
 | Customize whether weapon can be used to targeting ironcurtained technos or not (0.5) | tags | planned |
 | Customizable disk drain logic (0.5) | tags | planned |
 | Customizable paradropped unit missions (0.5) | tags | built 12-19 (with the AIParadropMission= migration row above) |
-| Customizable paradrop delay (0.5) | tags | planned |
+| Customizable paradrop delay (0.5) | tags | built 12-20 in part (delta6paradrop.cpp Paradrop_Delay; AircraftClass::Mission_ParaDropOverfly's 5: from Delta 6, `[General]` and an AircraftType's `ParadropDelay=` and `ParadropEndDelay=` (5), the end delay after the drop that empties the plane; tests/delta6small_test.cpp). Not built: a negative `ParadropEndDelay=` flying the plane straight off the map; here any value below 1 counts as 1 and the plane turns home as usual. Not checked in a game |
 | Option to scale PowerSurplus setting if enabled to current power drain with PowerSurplus.ScaleToDrainAmount (0.5) | tags | planned |
-| Global default value for DefaultToGuardArea (0.5) | tags | planned |
+| Global default value for DefaultToGuardArea (0.5) | tags | built 12-20 (delta6keys.cpp Read_Keys_Techno: from Delta 6, `[General] DefaultToGuardArea=` (no) is the value of a TechnoType that never gives its own; [General] is read before the types, and a map's [General] reaches the types that never gave it; tests/delta6small_test.cpp). The other three keys on that page are separate rows. Not checked in a game |
 | Weapon range finding in cylinder (0.5) | tags | planned |
 | Penetrates damage on transporter (0.5) | tags | planned |
-| Added amount limit of LimboKill (0.5) | tags | planned |
+| Added amount limit of LimboKill (0.5) | tags | built 12-20 (delta3limbo.cpp Super_Launched: from Delta 6, `LimboKill.Counts=` caps how many buildings of the ID at the same place in `LimboKill.IDs=` go per firing, the first delivered first (modelled); a missing or negative count, all of them; tests/delta6small_test.cpp). Not checked in a game |
 | Customizations for techno type target scan/guard range (0.5) | tags | planned |
 | Spawns particle when spawns tiberium by terrain (0.5) | tags | planned |
 | Allow jumpjet climbing ignore building height (0.5) | tags | planned |

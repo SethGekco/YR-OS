@@ -1,0 +1,305 @@
+// Library Delta 6 (Phobos 0.5): small keys on earlier features.
+// PowerPlantEnhancer.MaxCount= through BuildingClass::GetPowerOutput,
+// FactoryPlant.MaxCount= through Delta4::Plant_Cost, LimboKill.Counts=
+// through Delta3::Super_Launched, ParadropDelay= and ParadropEndDelay=
+// (Delta6::Paradrop_Delay; the hook in Mission_ParaDropOverfly is checked
+// by the code review) and the [General] DefaultToGuardArea= default.
+// AllowBerzerkOnAllies= is checked in w12u_receivedamage_test.
+
+#include "w12n_common.h"
+#include "fakes.h"
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta3.h"
+#include "library/delta4.h"
+#include "library/delta6.h"
+#include "library/library.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <initializer_list>
+#include <vector>
+
+using namespace W12n;
+
+namespace Library {
+namespace Delta3 {
+extern BuildingClass * (*Limbo_Make)(BuildingTypeClass *, HouseClass *);
+extern void (*Limbo_Gone)(BuildingClass *);
+} // namespace Delta3
+} // namespace Library
+
+namespace {
+
+void Read(Library::Id id, CCINIClass & ini, std::initializer_list<TechnoTypeClass *> types,
+	std::initializer_list<SuperWeaponTypeClass *> supers = {})
+{
+	Library::Clear();
+	Library::Select(id);
+	Library::Read_General(&ini);
+	for (TechnoTypeClass * type : types) {
+		Library::Read_Techno_Type(type, &ini);
+	}
+	for (SuperWeaponTypeClass * type : supers) {
+		Library::Read_Super_Weapon_Type(type, &ini);
+	}
+}
+
+FakeBuilding & Building(BuildingTypeClass & type, HouseClass & house)
+{
+	FakeBuilding & building = *new FakeBuilding; // kept
+	building.Type = &type;
+	building.Owner = &house;
+	building.IsAlive = true;
+	building.InLimbo = false;
+	building.Health = type.Strength;
+	building.HasPower = true;
+	house.Buildings.AddItem(&building);
+	return building;
+}
+
+void TestEnhancerMax()
+{
+	BuildingTypeClass & plant = *new BuildingTypeClass("D6SPLANT"); // kept
+	plant.Strength = 1000;
+	plant.Power = 100;
+	BuildingTypeClass & booster = *new BuildingTypeClass("D6SBOOST"); // kept
+	booster.Strength = 500;
+	BuildingTypeClass & free = *new BuildingTypeClass("D6SFREE"); // kept
+	free.Strength = 500;
+	CCINIClass ini;
+	ini.WriteString("D6SBOOST", "PowerPlantEnhancer.PowerPlants", "D6SPLANT");
+	ini.WriteString("D6SBOOST", "PowerPlantEnhancer.Amount", "10");
+	ini.WriteString("D6SBOOST", "PowerPlantEnhancer.Factor", "1.5");
+	ini.WriteString("D6SBOOST", "PowerPlantEnhancer.MaxCount", "1");
+	ini.WriteString("D6SFREE", "PowerPlantEnhancer.PowerPlants", "D6SPLANT");
+	ini.WriteString("D6SFREE", "PowerPlantEnhancer.Amount", "5");
+	auto const types = {static_cast<TechnoTypeClass *>(&plant), static_cast<TechnoTypeClass *>(&booster),
+		static_cast<TechnoTypeClass *>(&free)};
+	HouseClass & house = *new HouseClass; // kept
+	FakeBuilding & generator = Building(plant, house);
+	FakeBuilding & first = Building(booster, house);
+	FakeBuilding & second = Building(booster, house);
+
+	Read(Library::Id::Delta5, ini, types);
+	CheckIs("Delta5: MaxCount= not read, both: 100 x 1.5 x 1.5 + 20", generator.BuildingClass::GetPowerOutput(), 245);
+	Read(Library::Id::Delta6, ini, types);
+	CheckIs("MaxCount=1: one of the two: 100 x 1.5 + 10", generator.BuildingClass::GetPowerOutput(), 160);
+	first.EMPLockRemaining = 50;
+	CheckIs("the first under EMP: the second counts", generator.BuildingClass::GetPowerOutput(), 160);
+	first.EMPLockRemaining = 0;
+	FakeBuilding & third = Building(free, house);
+	FakeBuilding & fourth = Building(free, house);
+	CheckIs("another type without MaxCount=: both of it as well", generator.BuildingClass::GetPowerOutput(), 170);
+
+	Library::Clear();
+	for (FakeBuilding * building : {&generator, &first, &second, &third, &fourth}) {
+		building->InLimbo = true;
+	}
+	house.Buildings.Clear();
+}
+
+void TestPlantMax()
+{
+	BuildingTypeClass & lab = *new BuildingTypeClass("D6SLAB"); // kept
+	lab.UnitsCostBonus = 0.5f;
+	UnitTypeClass & tank = *new UnitTypeClass("D6STANK"); // kept
+	CCINIClass ini;
+	ini.WriteString("D6SLAB", "FactoryPlant.MaxCount", "1");
+	auto const types = {static_cast<TechnoTypeClass *>(&lab), static_cast<TechnoTypeClass *>(&tank)};
+	HouseTypeClass & country = *new HouseTypeClass("D6SLAND"); // kept
+	HouseClass & house = *new HouseClass; // kept
+	house.Type = &country;
+	FakeBuilding one;
+	one.Type = &lab;
+	FakeBuilding two;
+	two.Type = &lab;
+	house.FactoryPlants.AddItem(&one);
+	house.FactoryPlants.AddItem(&two);
+	house.CalculateCostMultipliers();
+
+	Read(Library::Id::Delta5, ini, types);
+	Check("Delta5: both plants (gamemd's 0.25)", Library::Delta4::Plant_Cost(&house, &tank) == 0.25);
+	Read(Library::Id::Delta6, ini, types);
+	Check("FactoryPlant.MaxCount=1: one plant", Library::Delta4::Plant_Cost(&house, &tank) == 0.5);
+	ini.WriteString("D6SLAB", "FactoryPlant.MaxCount", "0");
+	Read(Library::Id::Delta6, ini, types);
+	Check("MaxCount=0: none", Library::Delta4::Plant_Cost(&house, &tank) == 1.0);
+	ini.WriteString("D6SLAB", "FactoryPlant.MaxCount", "-1");
+	Read(Library::Id::Delta6, ini, types);
+	Check("MaxCount=-1: no limit", Library::Delta4::Plant_Cost(&house, &tank) == 0.25);
+
+	Library::Clear();
+	house.FactoryPlants.Clear();
+}
+
+std::vector<BuildingClass *> made;
+std::vector<BuildingClass *> gone;
+
+BuildingClass * Make(BuildingTypeClass * type, HouseClass * house)
+{
+	FakeBuilding * const building = new FakeBuilding; // kept
+	building->Type = type;
+	building->Owner = house;
+	building->IsAlive = true;
+	building->InLimbo = true;
+	building->IsOnMap = false;
+	building->Health = type->Strength;
+	house->AddTracking(building);
+	made.push_back(building);
+	return building;
+}
+
+void Gone(BuildingClass * building)
+{
+	building->Owner->RemoveTracking(building);
+	building->IsAlive = false;
+	gone.push_back(building);
+}
+
+bool Went(BuildingClass const * building)
+{
+	return std::find(gone.begin(), gone.end(), building) != gone.end();
+}
+
+void TestKillCounts()
+{
+	BuildingTypeClass & hut = *new BuildingTypeClass("D6SHUT"); // kept
+	hut.Strength = 100;
+	SuperWeaponTypeClass & deliver = *new SuperWeaponTypeClass("D6SDELIVER"); // kept
+	SuperWeaponTypeClass & kill = *new SuperWeaponTypeClass("D6SKILL");       // kept
+	CCINIClass ini;
+	ini.WriteString("D6SDELIVER", "LimboDelivery.Types", "D6SHUT, D6SHUT, D6SHUT, D6SHUT, D6SHUT");
+	ini.WriteString("D6SDELIVER", "LimboDelivery.IDs", "4, 4, 4, 5, 5");
+	ini.WriteString("D6SKILL", "LimboKill.IDs", "4, 5");
+	ini.WriteString("D6SKILL", "LimboKill.Counts", "2");
+	auto const types = {static_cast<TechnoTypeClass *>(&hut)};
+	auto const supers = {&deliver, &kill};
+	HouseTypeClass & land = *new HouseTypeClass("D6SLIMBO"); // kept
+	HouseClass & own = *new HouseClass; // kept
+	own.Type = &land;
+	own.ArrayIndex = 0;
+	SuperClass & giver = *new SuperClass(&deliver, &own); // kept
+	SuperClass & killer = *new SuperClass(&kill, &own);   // kept
+	auto const make = Library::Delta3::Limbo_Make;
+	auto const go = Library::Delta3::Limbo_Gone;
+	Library::Delta3::Limbo_Make = &Make;
+	Library::Delta3::Limbo_Gone = &Gone;
+
+	Read(Library::Id::Delta5, ini, types, supers);
+	Library::Delta3::Super_Launched(&giver);
+	Library::Delta3::Super_Launched(&killer);
+	Check("Delta5: Counts= not read, every one goes", made.size() == 5 && gone.size() == 5);
+
+	Read(Library::Id::Delta6, ini, types, supers);
+	made.clear();
+	gone.clear();
+	Library::Delta3::Super_Launched(&giver);
+	Check("five delivered", made.size() == 5 && Library::Delta3::Limbo_Count(&own, 4) == 3);
+	Library::Delta3::Super_Launched(&killer);
+	Check("Counts=2: two of ID 4, the first delivered", Went(made[0]) && Went(made[1]) && !Went(made[2])
+		&& Library::Delta3::Limbo_Count(&own, 4) == 1);
+	Check("no count for ID 5: both", Went(made[3]) && Went(made[4]) && Library::Delta3::Limbo_Count(&own, 5) == 0);
+	Library::Delta3::Super_Launched(&killer);
+	Check("again: the last of ID 4", Went(made[2]) && Library::Delta3::Limbo_Count(&own, 4) == 0);
+
+	Library::Clear();
+	Library::Delta3::Limbo_Make = make;
+	Library::Delta3::Limbo_Gone = go;
+	own.Buildings.Clear();
+	made.clear();
+	gone.clear();
+}
+
+void TestParadropDelay()
+{
+	AircraftTypeClass & quick = *new AircraftTypeClass("D6SQUICK"); // kept
+	AircraftTypeClass & plain = *new AircraftTypeClass("D6SPLAIN"); // kept
+	AircraftTypeClass & odd = *new AircraftTypeClass("D6SODD");     // kept
+	CCINIClass ini;
+	auto const types = {static_cast<TechnoTypeClass *>(&quick), static_cast<TechnoTypeClass *>(&plain),
+		static_cast<TechnoTypeClass *>(&odd)};
+	FakeAircraft quickOne;
+	quickOne.Type = &quick;
+	FakeAircraft plainOne;
+	plainOne.Type = &plain;
+	FakeAircraft oddOne;
+	oddOne.Type = &odd;
+
+	Read(Library::Id::Delta6, ini, types);
+	Check("nothing given: 5 and 5", Library::Delta6::Paradrop_Delay(&plainOne, false, 5) == 5
+		&& Library::Delta6::Paradrop_Delay(&plainOne, true, 5) == 5);
+	ini.WriteString("General", "ParadropDelay", "3");
+	ini.WriteString("General", "ParadropEndDelay", "9");
+	ini.WriteString("D6SQUICK", "ParadropDelay", "2");
+	ini.WriteString("D6SODD", "ParadropDelay", "-4");
+	ini.WriteString("D6SODD", "ParadropEndDelay", "-1");
+	Read(Library::Id::Delta5, ini, types);
+	Check("Delta5: gamemd's 5", Library::Delta6::Paradrop_Delay(&quickOne, false, 5) == 5
+		&& Library::Delta6::Paradrop_Delay(&quickOne, true, 5) == 5);
+	Read(Library::Id::Delta6, ini, types);
+	Check("[General]: 3 between, 9 at the end", Library::Delta6::Paradrop_Delay(&plainOne, false, 5) == 3
+		&& Library::Delta6::Paradrop_Delay(&plainOne, true, 5) == 9);
+	Check("the type's own 2, its end delay [General]'s", Library::Delta6::Paradrop_Delay(&quickOne, false, 5) == 2
+		&& Library::Delta6::Paradrop_Delay(&quickOne, true, 5) == 9);
+	Check("negative: 1 (the straight flight not built)", Library::Delta6::Paradrop_Delay(&oddOne, false, 5) == 1
+		&& Library::Delta6::Paradrop_Delay(&oddOne, true, 5) == 1);
+	Library::Clear();
+}
+
+void TestGuardDefault()
+{
+	UnitTypeClass & loose = *new UnitTypeClass("D6SLOOSE"); // kept
+	UnitTypeClass & firm = *new UnitTypeClass("D6SFIRM");   // kept
+	CCINIClass ini;
+	ini.WriteString("General", "DefaultToGuardArea", "yes");
+	ini.WriteString("D6SFIRM", "DefaultToGuardArea", "no");
+	auto const types = {static_cast<TechnoTypeClass *>(&loose), static_cast<TechnoTypeClass *>(&firm)};
+
+	loose.DefaultToGuardArea = false;
+	firm.DefaultToGuardArea = false;
+	Read(Library::Id::Delta5, ini, types);
+	Check("Delta5: no default", !loose.DefaultToGuardArea);
+	Read(Library::Id::Delta6, ini, types);
+	Check("[General] DefaultToGuardArea=yes: a type without its own", loose.DefaultToGuardArea);
+	Check("a type's own no stays", !firm.DefaultToGuardArea);
+	// A map's [General] after the rules: the type that never gave it
+	// follows; the one that did keeps its own.
+	CCINIClass map;
+	map.WriteString("General", "DefaultToGuardArea", "no");
+	firm.DefaultToGuardArea = true; // as the type's own read would leave a yes
+	Library::Read_General(&map);
+	Library::Read_Techno_Type(&loose, &map);
+	Library::Read_Techno_Type(&firm, &map);
+	Check("the map's no: the type without its own follows", !loose.DefaultToGuardArea);
+	Check("the type with its own keeps it", firm.DefaultToGuardArea);
+	Library::Clear();
+	loose.DefaultToGuardArea = false;
+	firm.DefaultToGuardArea = false;
+}
+
+} // namespace
+
+int main()
+{
+	static World world;
+	TestEnhancerMax();
+	TestPlantMax();
+	TestKillCounts();
+	TestParadropDelay();
+	TestGuardDefault();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

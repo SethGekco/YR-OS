@@ -15,6 +15,7 @@
 #include "library/alpha3.h"
 #include "library/beta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma3.h"
@@ -380,7 +381,8 @@ int AircraftClass::Mission_ParaDropOverfly()
 			if (MapClass::Instance.IsWithinUsableArea(here)) { // 0x5785F0
 				Drop_Paratrooper(); // 0x415C60
 			}
-			return 5;
+			// LIBRARY Delta6 ParadropDelay=, ParadropEndDelay= (Phobos 0.5).
+			return Library::Points ? Library::Delta6::Paradrop_Delay(this, Passengers.FirstPassenger == nullptr, 5) : 5;
 		}
 		IsLocked = false;
 		if (NumParadropsLeft > 0) { // +0x6D3

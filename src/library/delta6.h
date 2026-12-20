@@ -77,6 +77,11 @@ void Read_Paradrop_Techno(TechnoTypeClass * type, INIClass * ini);
 // AircraftClass::Drop_Paratrooper: the mission the dropped techno is
 // given (a Mission value); -1 before Delta 6.
 int Paradrop_Mission(FootClass const * foot);
+// AircraftClass::Mission_ParaDropOverfly after a drop: the frames to wait,
+// ParadropEndDelay= when `last` (the plane is empty), else ParadropDelay=,
+// the aircraft type's or [General]'s (5), at least 1; `gamemd` before
+// Delta 6.
+int Paradrop_Delay(TechnoClass const * aircraft, bool last, int gamemd);
 
 // A simple deployer's DeployDir= (delta6deploy.cpp; a VehicleType's, read
 // by Read_Techno_Type): Deploy_Facing, the facing it turns to (0 to 224 in
@@ -187,6 +192,11 @@ int Initial_Spawns(TechnoClass const * owner, int count);
 bool Quiet_Damage(TechnoClass const * techno);
 int Plant_Output(BuildingClass const * building, int output, int gamemd);
 bool Crater_Destroys(AnimTypeClass const * type);
+// [CombatDamage] AllowBerzerkOnAllies= (no; delta6keys.cpp): a
+// Psychedelic= warhead's berserk reaches allies (TechnoClass::
+// ReceiveDamage); false before Delta 6. The [General] DefaultToGuardArea=
+// default is set by Read_Keys_Techno.
+bool Berzerk_Allies();
 int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage);
 
 // A techno the current player sees as its disguise, and that disguise an
