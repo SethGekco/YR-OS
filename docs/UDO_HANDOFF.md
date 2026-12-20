@@ -2493,3 +2493,33 @@ its factory buildings of that kind are under EMP.
 checked in a game.
 
 **Port:** yes, with Delta 6, where Ares's InitialPayload is ported.
+
+### Delta 6: ProneSpeed and DamagedSpeed (2026-12-19)
+
+**Files:**
+- `src/library/delta6speed.cpp` (new), `src/library/delta6.h`,
+  `src/library/delta6.cpp`, `src/library/library.cpp` (reads and reset).
+- `src/infantry/infantryclass.cpp` (`InfantryClass::GetCurrentSpeed`,
+  0x521D80).
+- `src/locomotion/drivetrack.h` (`Start_Next_Track`, Drive and Ship).
+- `tests/delta6fixes_test.cpp`, `tests/w12l_infantryslots_test.cpp`.
+- `docs/LIBRARIES.md`.
+
+**What it changes in the game (Delta 6 only):**
+- `[General] ProneSpeed.Crawls=` (0.67), `ProneSpeed.NoCrawls=` (1.5) and
+  an InfantryType's own `ProneSpeed=` multiply a prone soldier's speed.
+  The product is truncated, so a Crawls= soldier of speed 10 crawls at 6;
+  gamemd takes a third off and gives 7.
+- `[General] DamagedSpeed=` (0.75) and a TechnoType's own `DamagedSpeed=`
+  replace gamemd's 0.75 slowdown of Drive and Ship locomotors at yellow
+  health or below. Values above 1 count as 1.
+- A key given empty counts as not given.
+
+**Judgement call:** truncating the prone product (the page gives only the
+multipliers).
+
+**Checked:** `delta6fixes_test`, `w12l_infantryslots_test` and
+`w12m_drivetrack_test` pass on native and win32. Nothing was checked in a
+game.
+
+**Port:** yes, with Delta 6. New library file plus two engine call sites.

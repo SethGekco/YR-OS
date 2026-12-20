@@ -9,6 +9,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -1473,7 +1474,9 @@ bool Start_Next_Track(L & loco, bool & stop, bool retry, bool straight, TrackGlo
 		factor = 0.5;
 	}
 	if (!(foot->GetHealthPercentage() > RulesClass::Instance->ConditionYellow)) { // 0x5F5C60; +0x1700
-		factor = FPU::Chop_Multiply(factor, DamagedSpeed);
+		// LIBRARY Delta6 DamagedSpeed= (Phobos 0.5).
+		factor = FPU::Chop_Multiply(factor, Library::Points
+			? Library::Delta6::Damaged_Speed(foot->GetTechnoType(), DamagedSpeed) : DamagedSpeed);
 	}
 	if (loco.TrackNumber < 0x40) {
 		loco.movementspeed_50 = factor;

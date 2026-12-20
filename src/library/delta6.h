@@ -16,6 +16,7 @@ class ObjectClass;
 class CellClass;
 class HouseClass;
 class INIClass;
+class InfantryTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
@@ -147,6 +148,18 @@ bool Hidden_Section(float x, float y, float z);
 void Read_Scatter_Rules(CCINIClass * ini);
 bool Prevent_Scatter_Default();
 
+// Prone and damaged speeds (delta6speed.cpp): [General]
+// ProneSpeed.Crawls= (0.67), ProneSpeed.NoCrawls= (1.5), DamagedSpeed=
+// (0.75), an InfantryType's ProneSpeed= and a TechnoType's DamagedSpeed=.
+// Prone_Speed, asked by InfantryClass::GetCurrentSpeed in Delta 6 only, is
+// a prone soldier's `speed` times its multiplier, cut to a whole number;
+// Damaged_Speed is a Drive or Ship locomotor's multiplier at yellow health
+// (at most 1), `gamemd` before Delta 6.
+void Read_Speed_Rules(CCINIClass * ini);
+void Read_Speed_Techno(TechnoTypeClass * type, INIClass * ini);
+int Prone_Speed(InfantryTypeClass const * type, int speed);
+double Damaged_Speed(TechnoTypeClass const * type, double gamemd);
+
 // A techno the current player sees as its disguise, and that disguise an
 // overlay or a terrain object (a tree): drawn with no Iron Curtain or air
 // strike light and no tint of its own (delta6fixes.cpp); false before
@@ -167,6 +180,7 @@ void Reset_Deploy();
 void Reset_Paradrop();
 void Reset_Projectiles();
 void Reset_Scatter();
+void Reset_Speed();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

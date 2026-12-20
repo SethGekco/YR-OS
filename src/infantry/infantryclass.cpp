@@ -1366,7 +1366,10 @@ int InfantryClass::GetCurrentSpeed() const
 {
 	int speed = FootClass::GetCurrentSpeed(); // 0x4DB1A0
 	if (Crawling) { // +0x6DB
-		if (Type->Crawls) { // +0xEBD
+		// LIBRARY Delta6 ProneSpeed= (Phobos 0.5): its multiplier.
+		if (Library::Points && Library::Delta6::In_Series()) {
+			speed = Library::Delta6::Prone_Speed(Type, speed);
+		} else if (Type->Crawls) { // +0xEBD
 			speed += speed / -3; // imul by 0x55555555: division by -3 toward zero
 		} else {
 			speed += speed / 2;

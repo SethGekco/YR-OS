@@ -493,6 +493,14 @@ void TestSmall(Things & t)
 	Check("speed: crawling, Crawls: a third less", t.Soldier.InfantryClass::GetCurrentSpeed() == base - base / 3);
 	t.Type.Crawls = false;
 	Check("speed: crawling, not Crawls: half again", t.Soldier.InfantryClass::GetCurrentSpeed() == base + base / 2);
+	// LIBRARY Delta6 ProneSpeed= (Phobos 0.5): 0.67 and 1.5 by default,
+	// the product cut.
+	Library::Select(Library::Id::Delta6);
+	t.Type.Crawls = true;
+	Check("speed: crawling, Crawls, delta6: 6", t.Soldier.InfantryClass::GetCurrentSpeed() == 6);
+	t.Type.Crawls = false;
+	Check("speed: crawling, not Crawls, delta6: 15", t.Soldier.InfantryClass::GetCurrentSpeed() == 15);
+	Library::Clear();
 	t.Soldier.Crawling = false;
 	Check("speed: a base that shows the truncation", base == 10);
 }

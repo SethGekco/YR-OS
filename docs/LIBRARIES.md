@@ -2162,8 +2162,8 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Airburst weapon firing/source coordinate and firing effect & offset customizations (0.5) | tags | planned |
 | AlternateFLH on-turret toggle (0.5) | tags | planned |
 | Fire weapon when Warhead kills something (0.5) | tags | planned |
-| Prone speed customization (0.5) | tags | planned |
-| Customize damaged speed ratio of drive/ship loco (0.5) | tags | planned |
+| Prone speed customization (0.5) | tags | built 12-19 (`[General] ProneSpeed.Crawls=` (0.67), `ProneSpeed.NoCrawls=` (1.5), `[InfantryType] ProneSpeed=` (the [General] one for its Crawls= when not given or empty); delta6speed.cpp Prone_Speed in InfantryClass::GetCurrentSpeed: a prone soldier's speed times it, cut to a whole number (modelled; speed 10 crawls at 6 where gamemd's third off gives 7); tests/delta6fixes_test.cpp, w12l_infantryslots_test.cpp) |
+| Customize damaged speed ratio of drive/ship loco (0.5) | tags | built 12-19 (`[General] DamagedSpeed=` (0.75), `[TechnoType] DamagedSpeed=`; delta6speed.cpp Damaged_Speed in DriveTrack's Start_Next_Track, Drive and Ship locomotors at yellow health or below, as gamemd's 0.75; above 1 counts as 1; tests/delta6fixes_test.cpp, w12m_drivetrack_test.cpp) |
 | Customize overpower logic (0.5) | tags | planned |
 | Promotion animation deglobalization (0.5) | tags | planned |
 | Enhanced reveal & gap warhead (0.5) | tags | planned |
