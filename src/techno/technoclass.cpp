@@ -1157,6 +1157,10 @@ CoordStruct * TechnoClass::GetAttackMoveCoords(CoordStruct * result) const
 // gamemd 0x70F070 TechnoClass::CanUseWaypoint() const
 bool TechnoClass::CanUseWaypoint() const
 {
+	// LIBRARY Delta6 BuildingWaypoints= (Phobos 0.5): buildings too.
+	if (Library::Points && Library::Delta6::Building_Waypoints(this)) {
+		return true;
+	}
 	return GetTechnoType()->CanUseWaypoint(); // slot 33, then the type's slot 40
 }
 

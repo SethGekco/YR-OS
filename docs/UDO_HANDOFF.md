@@ -4933,3 +4933,29 @@ Native and win32. Not in a game.
 **Port:** the Returns/Return_Roll/Return_From loop at the end of Udo's
 Revenge's per-techno warhead effects in BulletClass::Detonate's library
 step.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) building type select and waypoints
+
+**Files:** src/library/delta6select.cpp (new: Read_Select_Rules,
+Type_Selects_Building, Building_Waypoints, Reset_Select),
+src/library/delta6.h, src/library/delta6.cpp (reset),
+src/library/library.cpp (reader), src/game/typeselecting.cpp
+(IsOfNamedTypes), src/techno/technoclass.cpp (CanUseWaypoint);
+tests/w18u_typeselect_test.cpp. All under Library::Points.
+
+**What:** [General] BuildingTypeSelectable= (no): a building of a selected
+type passes IsOfNamedTypes when TechnoClass::CanBeSelectedNow (called
+non-virtually, skipping BuildingClass's IsVehicle gate) says yes, so the
+select-by-type key after a selection and the command bar button take it;
+only with a Gamma (Ares) series chosen too (the page: off without Ares).
+[General] BuildingWaypoints= (no): TechnoClass::CanUseWaypoint answers yes
+for a building, so planning mode accepts it (no "no buildings" warning).
+
+**Checked:** w18u_typeselect_test: Delta 5 none; Delta 6 without Ares not
+selectable, waypoints yes, a foot keeps its type's answer; Delta 6 with
+Ares the plain building passes, not a deactivated one, not one of another
+type. Native and win32; w15u_planselect_test still passes. Both gamemd
+files byte-match VC6 as before (CanUseWaypoint unchanged). Not in a game.
+
+**Port:** the IsOfNamedTypes test after gamemd's CanBeSelectedNow one, and
+the CanUseWaypoint override, in Udo's Revenge's same functions.

@@ -3,6 +3,7 @@
 #include "library/beta4.h"
 #include "library/gamma11.h"
 #include "library/gamma5.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "building/buildingclass.h"
@@ -257,6 +258,10 @@ bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const
 		}
 		// LIBRARY Beta6 (NPSE 2.0): not an EMPed one (here and below).
 		if (techno->CanBeSelectedNow() && !(Library::Points && Library::Beta4::Emp_Unpicked(techno))) { // slot 79
+			return true;
+		}
+		// LIBRARY Delta6 BuildingTypeSelectable= (Phobos 0.5): any building.
+		if (Library::Points && Library::Delta6::Type_Selects_Building(techno)) {
 			return true;
 		}
 		if (techno->WhatAmI() == AbstractType::Building // slot 11

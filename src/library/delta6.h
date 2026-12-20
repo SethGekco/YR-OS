@@ -626,6 +626,16 @@ bool Return_From(WarheadTypeClass const * warhead, TechnoClass * techno, TechnoC
 extern void (*Return_Detonation)(WarheadTypeClass * warhead, int damage, bool full, TechnoClass * at,
 	TechnoClass * from, HouseClass * house);
 void Reset_Return();
+
+// Buildings selected by type and given waypoints (delta6select.cpp):
+// [General] BuildingTypeSelectable= (with a Gamma series) and
+// BuildingWaypoints=. Type_Selects_Building: `techno`, a building of a
+// selected type, is taken by the type selection; Building_Waypoints:
+// `techno` is a building that may be given waypoints.
+void Read_Select_Rules(CCINIClass * ini);
+bool Type_Selects_Building(TechnoClass const * techno);
+bool Building_Waypoints(TechnoClass const * techno);
+void Reset_Select();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

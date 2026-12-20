@@ -23,6 +23,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/typeselecting.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
@@ -468,6 +470,49 @@ void TestTypeSelect()
 
 } // namespace
 
+// LIBRARY Delta6 BuildingTypeSelectable= (with an Ares series) and
+// BuildingWaypoints= (Phobos 0.5).
+void TestDelta6Buildings()
+{
+	Scene & s = *scene;
+	s.Fresh();
+	CCINIClass ini;
+	ini.WriteString("General", "BuildingTypeSelectable", "yes");
+	ini.WriteString("General", "BuildingWaypoints", "yes");
+	auto read = [&](std::initializer_list<Library::Id> ids) {
+		Library::Clear();
+		for (Library::Id id : ids) {
+			Library::Select(id);
+		}
+		Library::Read_General(&ini);
+	};
+	DynamicVectorClass<char const *> names;
+	names.AddItem("PLAIN");
+	s.plain.Selectable = false; // gamemd's answer for a building that is no vehicle
+	BuildingTypeClass * const plainType = static_cast<BuildingTypeClass *>(s.plain.Type);
+	bool const savedSelectable = plainType->Selectable;
+	plainType->Selectable = true; // Selectable= (yes for a real type)
+
+	read({Library::Id::Gamma12, Library::Id::Delta5});
+	Check("delta5: another building, not selectable", !Game::IsOfNamedTypes(&s.plain, names));
+	Check("delta5: no waypoints for a building", !s.plain.CanUseWaypoint());
+	read({Library::Id::Delta6});
+	Check("delta6 without Ares: still not", !Game::IsOfNamedTypes(&s.plain, names));
+	Check("delta6: waypoints for a building", s.plain.CanUseWaypoint());
+	Check("delta6: a foot keeps its type's answer", s.mine.CanUseWaypoint());
+	read({Library::Id::Gamma12, Library::Id::Delta6});
+	Check("delta6 with Ares: the building of the type", Game::IsOfNamedTypes(&s.plain, names));
+	s.plain.Deactivated = true;
+	Check("delta6 with Ares: not a deactivated one", !Game::IsOfNamedTypes(&s.plain, names));
+	s.plain.Deactivated = false;
+	names.Clear();
+	names.AddItem("OTHER");
+	Check("delta6 with Ares: not one of another type", !Game::IsOfNamedTypes(&s.plain, names));
+	Library::Clear();
+	plainType->Selectable = savedSelectable;
+	s.plain.Selectable = true;
+}
+
 int main()
 {
 	static World world;
@@ -478,6 +523,7 @@ int main()
 
 	TestHelpers();
 	TestTypeSelect();
+	TestDelta6Buildings();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

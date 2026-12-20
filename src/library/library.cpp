@@ -1291,6 +1291,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Damage_Rules(ini);
 			Delta6::Read_Alert_Rules(ini);
 			Delta6::Read_Return_Rules(ini);
+			Delta6::Read_Select_Rules(ini);
 			Delta6::Read_Harvest_Rules(ini);
 			Delta6::Read_Fall_Rules(ini);
 			Delta6::Read_Range_Rules(ini);
