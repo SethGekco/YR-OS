@@ -459,7 +459,17 @@ void Make_Room(CaptureManagerClass * manager, TechnoClass const * target);
 // Blowfish (the DLL's behaviour, checked against it), registered for this
 // run. True when it was (`classId` the cipher's, Delta 6 chosen).
 bool Blowfish_Builtin(ClassID const & classId);
+// Falling from a bridge (delta6fall.cpp): [CombatDamage]
+// FallingDownDamage= (1.0) and .AllowEMP= (yes), a TechnoType's own and
+// its FallingDownDamage.Water=: Fall_Damage gives the damage a landed bomb
+// takes for gamemd's (its health), Fall_Survived ends a techno's bomb that
+// lived through it.
+void Read_Fall_Rules(CCINIClass * ini);
+void Read_Fall_Techno(TechnoTypeClass * type, INIClass * ini);
+int Fall_Damage(ObjectClass * object, int gamemd);
+void Fall_Survived(ObjectClass * object);
 // Each file's state, emptied by Reset.
+void Reset_Fall();
 void Reset_Airstrike();
 void Reset_Deploy();
 void Reset_Paradrop();

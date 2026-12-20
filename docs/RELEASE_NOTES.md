@@ -124,6 +124,12 @@ the section of that version into the release's text on GitHub.
   no real beam has been seen glowing in a game yet.
 - The `Performance` helper threads no longer run a finished copy again
   when they are stopped and started (only the tests did that).
+- Phobos 0.5 (`Delta6`): `FallingDownDamage=`, `FallingDownDamage.Water=`
+  and `FallingDownDamage.AllowEMP=` ([CombatDamage] and a TechnoType's
+  own): the damage a unit takes when it lands after falling from a
+  bridge. `1.0` (the default) or `100%` is its whole Strength, as before;
+  `-50%` is half of the health it has left; `30` is 30 points. Tested by
+  unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `blowfish.dll` is no longer needed. When the
   game cannot make the DLL's cipher, YR OS uses its own copy of it, which
   gave the DLL's own answers for 142 keys and data. Run under Wine: a

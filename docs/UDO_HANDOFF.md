@@ -4444,3 +4444,33 @@ on Windows.
 start-up COM loop after its in-process DLL fallback. If Udo's Revenge
 always wants no DLL, call it unconditionally (the tables are pi's, no
 game data).
+
+## 2026-12-20: Delta 6 (Phobos 0.5) bridge falling damage
+
+**Files:** src/library/delta6fall.cpp (new: Read_Fall_Rules,
+Read_Fall_Techno, Fall_Damage, Fall_Survived, Reset_Fall),
+src/library/delta6.h, src/library/delta6.cpp (Reset), src/library/library.cpp
+(the two readers), src/object/objectupdate.cpp (ObjectClass::Update's
+landed bomb); tests/delta6fall_test.cpp. All under Library::Points.
+
+**What:** gamemd hands a dropped bomb (a foot on a bridge that collapses,
+one walking off a broken bridge, a hover pushed under water) its whole
+health as C4Warhead damage, defenses ignored, when it lands. With Delta 6
+a techno takes its type's FallingDownDamage= ([CombatDamage]'s, 1.0),
+or FallingDownDamage.Water= on a water cell (FallingDownDamage when not
+given). A value with %, a decimal point or an exponent is a share:
+positive of the type's Strength (1.0 kills as gamemd does), negative of
+the techno's health left; a whole number is points (Phobos's page says
+only "integer / percentage": modelled). FallingDownDamage.AllowEMP=
+([CombatDamage]'s, yes) no: under EMP gamemd's damage (modelled). A
+techno alive after it is no longer a bomb (IsABomb cleared, modelled), so
+a later death is not counted as a bomb's splash.
+
+**Checked:** delta6fall_test (left alone, 25%, 30, -50%, 0.5, water and
+its fallback, EMP allowed and not, [CombatDamage]'s keys, Delta 5 and not
+chosen: gamemd's), w14a_objectupdate_test, w20l_foot_update_test,
+w20l_inf_damage_test; native and win32. objectupdate.cpp byte-matches
+VC6 as before. Not in a game.
+
+**Port:** the file, and the two calls around the landed bomb's
+ReceiveDamage in Udo's Revenge's ObjectClass::Update.

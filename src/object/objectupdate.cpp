@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "game/globals.h"
+#include "library/delta6.h"
 #include "library/gamma9.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -93,7 +94,14 @@ void ObjectClass::Update()
 	// from [CombatDamage] C4Warhead, ignoring defenses.
 	if (IsABomb && Health > 0) { // +0x8F, +0x6C
 		int damage = Health;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 FallingDownDamage= (Phobos 0.5).
+			damage = Library::Delta6::Fall_Damage(this, damage);
+		}
 		ReceiveDamage(&damage, 0, rules.C4Warhead, nullptr, true, true, nullptr); // slot 91; +0xFA8
+		if constexpr (Library::Points) {
+			Library::Delta6::Fall_Survived(this);
+		}
 	}
 	// A burning infantry animation that lands runs on, and splashes into
 	// water.
