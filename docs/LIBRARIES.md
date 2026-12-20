@@ -2485,7 +2485,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Maximum amount for power plant enhancer (0.5) | tags | built 12-20 (delta3buildings.cpp Enhanced_Power: from Delta 6, `PowerPlantEnhancer.MaxCount=` (-1) caps how many enhancers of the type boost a plant; the house's first ones in its building list count, one under EMP or in limbo not counted (modelled); below 0 no cap; tests/delta6small_test.cpp). Not checked in a game |
 | Return warhead (0.5) | tags | planned |
 | AllowBerzerkOnAllies (0.5) | tags | built 12-20 (delta6keys.cpp Berzerk_Allies; TechnoClass::ReceiveDamage: from Delta 6, `[CombatDamage] AllowBerzerkOnAllies=yes` lets a Psychedelic= warhead send an ally's unit berserk instead of leaving it unaffected; tests/w12u_receivedamage_test.cpp). Whether the weapon may target an ally at all is still the warhead's AffectsAllies= and the usual fire checks. Not checked in a game |
-| Customize whether weapon can be used to targeting ironcurtained technos or not (0.5) | tags | planned |
+| Customize whether weapon can be used to targeting ironcurtained technos or not (0.5) | tags | built 12-20 (delta6targeting.cpp: Curtain_Blocks in TechnoClass::GetFireError, from Delta 6 `[CombatDamage] CanTarget.IronCurtained=` (yes, a human player's) and `CanTargetAI.IronCurtained=` (no, the computer's), a weapon's own `CanTarget.IronCurtained=` over them; Curtain_Skipped in TechnoClass::CanAutoTargetObject, `[CombatDamage]` and a weapon's `AutoTarget.IronCurtained=` (yes): no, a human player's unit does not pick an iron-curtained unit by itself; the computer is not asked; tests/delta6targeting_test.cpp). With NPatch Extended's fix 41 chosen as well, Delta 6's keys decide. Not checked in a game |
 | Customizable disk drain logic (0.5) | tags | planned |
 | Customizable paradropped unit missions (0.5) | tags | built 12-19 (with the AIParadropMission= migration row above) |
 | Customizable paradrop delay (0.5) | tags | built 12-20 in part (delta6paradrop.cpp Paradrop_Delay; AircraftClass::Mission_ParaDropOverfly's 5: from Delta 6, `[General]` and an AircraftType's `ParadropDelay=` and `ParadropEndDelay=` (5), the end delay after the drop that empties the plane; tests/delta6small_test.cpp). Not built: a negative `ParadropEndDelay=` flying the plane straight off the map; here any value below 1 counts as 1 and the plane turns home as usual. Not checked in a game |
@@ -2503,14 +2503,14 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Custom hover vehicles shutdown drowning death (0.5) | tags | planned |
 | SHP turret vehicles support the use of *tur.shp files (0.5) | tags | planned |
 | Implement CurleyShuffle for AircraftTypes (0.5) | tags | planned |
-| Customize which parasite can remove by warhead (0.5) | tags | planned |
+| Customize which parasite can remove by warhead (0.5) | tags | built 12-20 (delta6targeting.cpp Parasite_Removable; FootClass::ReceiveDamage: from Delta 6, a warhead's `RemoveParasite.Allow=` and `RemoveParasite.Disallow=` (TechnoTypes) pick which parasites a removing hit (Delta 4's `RemoveParasite=`, or healing) takes off; empty Allow= is every type not in Disallow=; tests/delta6targeting_test.cpp). Not checked in a game |
 | Add toggle of whether shield use ArmorMultiplier or not (0.5) | tags | planned |
-| Allow the use of more precise calculation of repair costs (0.5) | tags | planned |
-| Customize default mirage disguises per vehicletypes (0.5) | tags | planned |
+| Allow the use of more precise calculation of repair costs (0.5) | tags | built 12-20 (delta6targeting.cpp Precise_Step_Cost; TechnoTypeClass::GetRepairStepCost and Delta 4's repair keys: from Delta 6, `[General] FixRepairStepCost=yes` charges cost x RepairStep / Strength x RepairPercent per step instead of dividing by Strength / RepairStep cut to a whole number; the result cut to a whole number, at least 1 (modelled, as gamemd's); tests/delta6targeting_test.cpp). Not checked in a game |
+| Customize default mirage disguises per vehicletypes (0.5) | tags | built 12-20 (delta6targeting.cpp Mirage_Count, Mirage_Disguise; UnitClass's mirage update: from Delta 6, a VehicleType's `DefaultMirageDisguises=` (TerrainTypes) is its own list; not given or given empty, [General]'s (modelled); the same random pick as gamemd's over the list used; tests/delta6targeting_test.cpp). Not checked in a game |
 | Allow customize jumpjet properties on warhead (0.5) | tags | planned |
 | Customize effects range of power plant enhancer (0.5) | tags | planned |
 | Allow each side to customize the color when the proportion of working miners is higher than HarvesterCounter.ConditionYellow (0.5) | tags | planned |
-| Allow disable an over-optimization in targeting (0.5) | tags | planned |
+| Allow disable an over-optimization in targeting (0.5) | tags | built 12-20 (delta6targeting.cpp Full_Scan; TechnoClass::GreatestThreat: from Delta 6, `[General] DisableOveroptimizationInTargeting=yes` lets the ring search go on past a target found a quarter or half of the way out; tests/delta6targeting_test.cpp checks the key, the hook by reading). Not checked in a game |
 | Extra threat (0.5) | tags | planned |
 | Technos with Walk locomotor spawn wake like ship (0.5) | tags | planned |
 | Updateable firing anim (0.5) | tags | planned |

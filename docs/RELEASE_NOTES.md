@@ -23,6 +23,12 @@ the section of that version into the release's text on GitHub.
   `ParadropEndDelay=` (a negative end delay's straight flight off the map
   is not built), `[General] DefaultToGuardArea=` and `LimboKill.Counts=`.
   Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): iron-curtained targets
+  (`CanTarget.IronCurtained=`, `CanTargetAI.IronCurtained=`,
+  `AutoTarget.IronCurtained=`), `DisableOveroptimizationInTargeting=`,
+  `FixRepairStepCost=`, a vehicle's own `DefaultMirageDisguises=`, and
+  `RemoveParasite.Allow=` / `.Disallow=`. Tested by unit tests only, not
+  in a game.
 
 ## 2026.12.20
 

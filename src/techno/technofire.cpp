@@ -118,7 +118,11 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 			return ILLEGAL;
 		}
 		// LIBRARY Beta4 (NPatch Extended's fix 41): for human players too.
-		if ((!Owner->IsHumanPlayer || (Library::Points && Library::Beta4::Curtain_Untargetable()))
+		// LIBRARY Delta6 CanTarget.IronCurtained=, CanTargetAI.IronCurtained=
+		// (Phobos 0.5): the weapon's or [CombatDamage]'s say.
+		if ((Library::Points ? Library::Delta6::Curtain_Blocks(this, weaponIndex,
+								   !Owner->IsHumanPlayer || Library::Beta4::Curtain_Untargetable())
+							 : !Owner->IsHumanPlayer)
 			&& techno->IsIronCurtained()) { // +0x21C; +0x1EC; slot 88
 			return ILLEGAL;
 		}

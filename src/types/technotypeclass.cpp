@@ -1,6 +1,7 @@
 #include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "types/technotypeclass.h"
 #include "saveload/classids.h"
@@ -641,6 +642,14 @@ int TechnoTypeClass::GetRepairStepCost() const
 		// RepairStep 0); this pays the minimum, 1.
 		if (rules.RepairStep == 0 || Strength / rules.RepairStep == 0) {
 			return 1;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 [General] FixRepairStepCost= (Phobos 0.5): the
+		// quotient not cut.
+		int const precise = Library::Delta6::Precise_Step_Cost(cost, Strength, rules.RepairStep, rules.RepairPercent);
+		if (precise >= 0) {
+			return precise;
 		}
 	}
 	int const steps = Strength / rules.RepairStep; // +0xA0; rules +0x16CC

@@ -15,6 +15,7 @@
 // InfantryTypeClass answers no cost): whether a step costs money.
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -100,6 +101,11 @@ int Repair_Cost(TechnoClass const * techno, TechnoClass const * from, int stock)
 	RulesClass const * const rules = RulesClass::Instance;
 	int const step = keys->Step >= 0 ? keys->Step : type->GetRepairStep();
 	double const percent = keys->PercentSet ? keys->Percent : rules->RepairPercent;
+	// LIBRARY Delta6 [General] FixRepairStepCost= (Phobos 0.5).
+	int const precise = Delta6::Precise_Step_Cost(type->GetCost(), type->Strength, step, percent);
+	if (precise >= 0) {
+		return precise;
+	}
 	if (step <= 0 || type->Strength / step == 0) {
 		return 1;
 	}

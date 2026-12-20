@@ -7,6 +7,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -398,12 +399,17 @@ void UnitClass::UpdateDisguise()
 		// the index capped at the last. The original reads the entry before
 		// the list when it is empty; no disguise is taken then.
 		RulesClass const * const rules = RulesClass::Instance;
-		int const last = rules->DefaultMirageDisguises.Count - 1; // +0x1008
+		// LIBRARY Delta6 DefaultMirageDisguises= per VehicleType (Phobos
+		// 0.5): the vehicle's own list.
+		int const last = (Library::Points ? Library::Delta6::Mirage_Count(Type, rules->DefaultMirageDisguises.Count)
+										  : rules->DefaultMirageDisguises.Count) - 1; // +0x1008
 		int index = ScenarioClass::Instance->Random.RandomRanged(0, last); // 0xA8B230 +0x218; 0x65C7E0
 		if (index >= last) {
 			index = last;
 		}
-		ObjectTypeClass * const disguise = index >= 0 ? rules->DefaultMirageDisguises.Items[index] : nullptr; // +0xFFC
+		ObjectTypeClass * const disguise = index < 0 ? nullptr
+			: Library::Points ? Library::Delta6::Mirage_Disguise(Type, index, rules->DefaultMirageDisguises.Items)
+							  : rules->DefaultMirageDisguises.Items[index]; // +0xFFC
 		if (disguise != nullptr) {
 			Disguise = disguise;                            // +0x518
 			DisguisedAsHouse = nullptr;                     // +0x51C

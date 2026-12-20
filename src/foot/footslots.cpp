@@ -11,6 +11,7 @@
 #include "library/alpha5.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -337,8 +338,11 @@ DamageState FootClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	}
 	// Healing: 50 frames of suppression and the parasite leaves.
 	// LIBRARY Delta4 RemoveParasite= (Phobos 0.4): the warhead's say.
+	// LIBRARY Delta6 RemoveParasite.Allow=, .Disallow= (Phobos 0.5).
 	if (ParasiteEatingMe != nullptr
-		&& (Library::Points ? Library::Delta4::Removes_Parasite(warhead, *damage < 0) : *damage < 0)) {
+		&& (Library::Points ? Library::Delta4::Removes_Parasite(warhead, *damage < 0)
+				&& Library::Delta6::Parasite_Removable(warhead, ParasiteEatingMe)
+							: *damage < 0)) {
 		ParasiteEatingMe->ParasiteImUsing->SuppressionTimer.Start(50);
 		ParasiteEatingMe->ParasiteImUsing->ExitUnit();
 	}

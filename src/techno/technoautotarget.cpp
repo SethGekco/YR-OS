@@ -8,6 +8,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -100,6 +101,13 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	}
 	if (target->EstimatedHealth <= 0 && GetTechnoType()->VHPScan == VHPScanStrong) { // +0x70; slot 33; +0x394
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AutoTarget.IronCurtained= (Phobos 0.5): a human
+		// player's techno leaves an iron-curtained one alone.
+		if (Library::Delta6::Curtain_Skipped(this, weaponIndex, target)) {
+			return false;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.

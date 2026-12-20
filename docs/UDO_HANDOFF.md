@@ -3583,3 +3583,39 @@ pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) targeting, repair cost, mirage and parasite keys
+
+**Files:** src/library/delta6targeting.cpp (new), delta6.h, delta6.cpp,
+library.cpp (readers), delta4repair.cpp; src/techno/technofire.cpp
+(GetFireError's iron curtain check), technoautotarget.cpp
+(CanAutoTargetObject), technothreat.cpp (GreatestThreat's ring
+shortcut); src/types/technotypeclass.cpp (GetRepairStepCost);
+src/unit/unitstate.cpp (the mirage's disguise pick);
+src/foot/footslots.cpp (parasite removal);
+tests/delta6targeting_test.cpp (new).
+
+**What:** five Phobos 0.5 features, read only when Delta 6 is chosen:
+- `[CombatDamage] CanTarget.IronCurtained=` (yes, human players),
+  `CanTargetAI.IronCurtained=` (no, the computer) and a weapon's own
+  `CanTarget.IronCurtained=`: replace gamemd's "the computer never fires at
+  an iron-curtained unit". `AutoTarget.IronCurtained=` (yes; global and
+  per weapon): no, a human player's unit does not pick one by itself.
+- `[General] DisableOveroptimizationInTargeting=` (no): GreatestThreat
+  does not stop at a target found a quarter or half of the way out.
+- `[General] FixRepairStepCost=` (no): a repair step costs cost x
+  RepairStep / Strength x RepairPercent (truncated, at least 1).
+- A VehicleType's `DefaultMirageDisguises=`: its own list of trees.
+- A warhead's `RemoveParasite.Allow=` / `.Disallow=`: which parasites a
+  removing hit takes off.
+
+**Judgement calls:** with NPatch Extended's fix 41 (human players can't
+target curtained units either) chosen alongside, Delta 6's keys decide.
+An empty `DefaultMirageDisguises=` on a vehicle falls back to [General]'s.
+
+**Checked:** delta6targeting_test and the tests near the hooks pass on
+native and win32. GreatestThreat's, CanAutoTargetObject's and the
+mirage's hooks are checked by reading. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 6 plugin files.

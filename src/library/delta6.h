@@ -21,6 +21,8 @@ class INIClass;
 class InfantryTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
+class TerrainTypeClass;
+class WeaponTypeClass;
 class UnitClass;
 class VoxelAnimTypeClass;
 class WarheadTypeClass;
@@ -213,6 +215,36 @@ bool Scenery_Disguise(TechnoClass const * techno);
 void Barrel_Note(TechnoTypeClass const * type);
 void Barrel_Keep(TechnoTypeClass * type, INIClass * ini, char const * section);
 
+// Targeting, repair costs, mirage disguises and parasites
+// (delta6targeting.cpp): [CombatDamage] CanTarget.IronCurtained= (yes),
+// CanTargetAI.IronCurtained= (no), AutoTarget.IronCurtained= (yes) and a
+// weapon's own; [General] DisableOveroptimizationInTargeting= (no) and
+// FixRepairStepCost= (no); a VehicleType's DefaultMirageDisguises=; a
+// warhead's RemoveParasite.Allow= and .Disallow=.
+// - Curtain_Blocks (TechnoClass::GetFireError): whether the techno's
+//   weapon may not fire at an iron-curtained techno; `gamemd` before
+//   Delta 6.
+// - Curtain_Skipped (TechnoClass::CanAutoTargetObject): a human player's
+//   techno does not pick the iron-curtained `target` by itself.
+// - Full_Scan (TechnoClass::GreatestThreat): the search does not stop at
+//   a quarter or half of the way out.
+// - Precise_Step_Cost: a repair step's cost without the cut quotient, -1
+//   when FixRepairStepCost= is off (or before Delta 6).
+// - Mirage_Count and Mirage_Disguise (UnitClass's mirage): the vehicle's
+//   own list's size and entry, `count` and stock[index] without one.
+// - Parasite_Removable (FootClass::ReceiveDamage): whether the warhead
+//   takes this parasite off; true before Delta 6.
+void Read_Targeting_Rules(CCINIClass * ini);
+void Read_Targeting_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+void Read_Targeting_Techno(TechnoTypeClass * type, INIClass * ini);
+void Read_Targeting_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Curtain_Blocks(TechnoClass const * techno, int weaponIndex, bool gamemd);
+bool Curtain_Skipped(TechnoClass const * techno, int weaponIndex, TechnoClass const * target);
+bool Full_Scan();
+int Precise_Step_Cost(int cost, int strength, int step, double percent);
+int Mirage_Count(TechnoTypeClass const * type, int count);
+TerrainTypeClass * Mirage_Disguise(TechnoTypeClass const * type, int index, TerrainTypeClass * const * stock);
+bool Parasite_Removable(WarheadTypeClass const * warhead, TechnoClass const * parasite);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -221,6 +253,7 @@ void Reset_Projectiles();
 void Reset_Scatter();
 void Reset_Speed();
 void Reset_Keys();
+void Reset_Targeting();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

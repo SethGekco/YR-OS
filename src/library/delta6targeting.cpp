@@ -1,0 +1,278 @@
+// Library Delta 6 (Phobos 0.5): targeting, repair costs, mirage
+// disguises and parasites; delta6.h.
+//
+// - [CombatDamage] CanTarget.IronCurtained= (yes; a human player's),
+//   CanTargetAI.IronCurtained= (no; the computer's) and a weapon's own
+//   CanTarget.IronCurtained= (the [CombatDamage] one for its owner by
+//   default): whether the weapon may fire at an iron-curtained techno
+//   (TechnoClass::GetFireError; gamemd refuses the computer's only).
+// - [CombatDamage] AutoTarget.IronCurtained= (yes) and a weapon's own: no,
+//   a human player's techno does not pick an iron-curtained techno by
+//   itself (TechnoClass::CanAutoTargetObject); the computer is not asked.
+// - [General] DisableOveroptimizationInTargeting= (no): yes, the target
+//   search goes on past a target found a quarter or half of the way out
+//   (TechnoClass::GreatestThreat's rings).
+// - [General] FixRepairStepCost= (no): yes, a repair step costs the
+//   type's cost times RepairStep / Strength times RepairPercent, not
+//   divided by Strength / RepairStep cut to a whole number first
+//   (TechnoTypeClass::GetRepairStepCost and Delta 4's repair keys); cut to
+//   a whole number, at least 1 (modelled, as gamemd's).
+// - [VehicleType] DefaultMirageDisguises= (TerrainTypes): the vehicle's
+//   own list for its disguise (UnitClass's mirage update); not given or
+//   empty, [General]'s (modelled).
+// - [Warhead] RemoveParasite.Allow=, RemoveParasite.Disallow= (lists of
+//   TechnoTypes): the parasites a removing warhead (Delta 4's
+//   RemoveParasite=, or healing) takes off; empty Allow= is every type not
+//   in Disallow=.
+
+#include "library/delta6.h"
+
+#include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "ini/iniclass.h"
+#include "platform/stricmp.h"
+#include "techno/technoclass.h"
+#include "terraintype/terraintypeclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace Library {
+namespace Delta6 {
+
+namespace {
+
+bool canTargetHuman = true;  // [CombatDamage] CanTarget.IronCurtained=
+bool canTargetAI = false;    // [CombatDamage] CanTargetAI.IronCurtained=
+bool autoTarget = true;      // [CombatDamage] AutoTarget.IronCurtained=
+bool fullScan = false;       // [General] DisableOveroptimizationInTargeting=
+bool preciseRepair = false;  // [General] FixRepairStepCost=
+
+struct WeaponKeys
+{
+	int CanTarget = -1;  // CanTarget.IronCurtained=; -1 not given
+	int AutoTarget = -1; // AutoTarget.IronCurtained=
+};
+
+struct ParasiteKeys
+{
+	std::vector<std::string> Allow;    // RemoveParasite.Allow=
+	std::vector<std::string> Disallow; // RemoveParasite.Disallow=
+};
+
+std::unordered_map<WeaponTypeClass const *, WeaponKeys> weapons;
+std::unordered_map<TechnoTypeClass const *, std::vector<TerrainTypeClass *>> mirages;
+std::unordered_map<WarheadTypeClass const *, ParasiteKeys> parasites;
+
+char * Trim(char * text)
+{
+	while (*text == ' ' || *text == '\t') {
+		++text;
+	}
+	char * end = text + std::strlen(text);
+	while (end > text && (end[-1] == ' ' || end[-1] == '\t')) {
+		*--end = '\0';
+	}
+	return text;
+}
+
+// The words of a list key; false when it is not given.
+bool Words(INIClass * ini, char const * section, char const * key, std::vector<std::string> * words)
+{
+	if (!ini->Exists(section, key)) {
+		return false;
+	}
+	char value[0x800];
+	ini->ReadString(section, key, "", value, sizeof(value));
+	words->clear();
+	for (char * word = std::strtok(value, ","); word != nullptr; word = std::strtok(nullptr, ",")) {
+		char * const name = Trim(word);
+		if (*name != '\0' && Platform_Stricmp(name, "none") != 0) {
+			words->push_back(name);
+		}
+	}
+	return true;
+}
+
+bool Listed(std::vector<std::string> const & names, TechnoTypeClass const * type)
+{
+	for (std::string const & name : names) {
+		if (Platform_Stricmp(name.c_str(), type->ID) == 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+WeaponTypeClass const * Weapon_Of(TechnoClass const * techno, int weaponIndex)
+{
+	WeaponStruct * const slot = const_cast<TechnoClass *>(techno)->GetWeapon(weaponIndex);
+	return slot != nullptr ? slot->WeaponType : nullptr;
+}
+
+} // namespace
+
+void Read_Targeting_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	canTargetHuman = ini->ReadBool("CombatDamage", "CanTarget.IronCurtained", canTargetHuman);
+	canTargetAI = ini->ReadBool("CombatDamage", "CanTargetAI.IronCurtained", canTargetAI);
+	autoTarget = ini->ReadBool("CombatDamage", "AutoTarget.IronCurtained", autoTarget);
+	fullScan = ini->ReadBool("General", "DisableOveroptimizationInTargeting", fullScan);
+	preciseRepair = ini->ReadBool("General", "FixRepairStepCost", preciseRepair);
+}
+
+void Read_Targeting_Weapon(WeaponTypeClass * weapon, INIClass * ini)
+{
+	if (!In_Series() || weapon == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = weapon->ID;
+	bool const target = ini->Exists(section, "CanTarget.IronCurtained");
+	bool const automatic = ini->Exists(section, "AutoTarget.IronCurtained");
+	if (!target && !automatic) {
+		return;
+	}
+	WeaponKeys & keys = weapons[weapon];
+	if (target) {
+		keys.CanTarget = ini->ReadBool(section, "CanTarget.IronCurtained", keys.CanTarget == 1) ? 1 : 0;
+	}
+	if (automatic) {
+		keys.AutoTarget = ini->ReadBool(section, "AutoTarget.IronCurtained", keys.AutoTarget != 0) ? 1 : 0;
+	}
+}
+
+void Read_Targeting_Techno(TechnoTypeClass * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::UnitType
+		|| !ini->Exists(type->ID, "DefaultMirageDisguises")) {
+		return;
+	}
+	std::vector<std::string> names;
+	Words(ini, type->ID, "DefaultMirageDisguises", &names);
+	std::vector<TerrainTypeClass *> & list = mirages[type];
+	list.clear();
+	for (std::string const & name : names) {
+		TerrainTypeClass * const terrain = TerrainTypeClass::FindOrAllocate(name.c_str());
+		if (terrain != nullptr) {
+			list.push_back(terrain);
+		}
+	}
+	if (list.empty()) {
+		mirages.erase(type);
+	}
+}
+
+void Read_Targeting_Warhead(WarheadTypeClass * warhead, INIClass * ini)
+{
+	if (!In_Series() || warhead == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = warhead->ID;
+	if (!ini->Exists(section, "RemoveParasite.Allow") && !ini->Exists(section, "RemoveParasite.Disallow")) {
+		return;
+	}
+	ParasiteKeys & keys = parasites[warhead];
+	Words(ini, section, "RemoveParasite.Allow", &keys.Allow);
+	Words(ini, section, "RemoveParasite.Disallow", &keys.Disallow);
+}
+
+bool Curtain_Blocks(TechnoClass const * techno, int weaponIndex, bool gamemd)
+{
+	if (!In_Series() || techno == nullptr || techno->Owner == nullptr) {
+		return gamemd;
+	}
+	bool const human = techno->Owner->IsHumanPlayer;
+	bool allowed = human ? canTargetHuman : canTargetAI;
+	auto const found = weapons.find(Weapon_Of(techno, weaponIndex));
+	if (found != weapons.end() && found->second.CanTarget >= 0) {
+		allowed = found->second.CanTarget == 1;
+	}
+	return !allowed;
+}
+
+bool Curtain_Skipped(TechnoClass const * techno, int weaponIndex, TechnoClass const * target)
+{
+	if (!In_Series() || techno == nullptr || target == nullptr || techno->Owner == nullptr
+		|| !techno->Owner->IsHumanPlayer || !target->IsIronCurtained()) {
+		return false;
+	}
+	bool automatic = autoTarget;
+	auto const found = weapons.find(Weapon_Of(techno, weaponIndex));
+	if (found != weapons.end() && found->second.AutoTarget >= 0) {
+		automatic = found->second.AutoTarget == 1;
+	}
+	return !automatic;
+}
+
+bool Full_Scan()
+{
+	return In_Series() && fullScan;
+}
+
+int Precise_Step_Cost(int cost, int strength, int step, double percent)
+{
+	if (!In_Series() || !preciseRepair || strength <= 0 || step <= 0) {
+		return -1;
+	}
+	int const result = static_cast<int>(static_cast<double>(cost) * step / strength * percent);
+	return result > 1 ? result : 1;
+}
+
+int Mirage_Count(TechnoTypeClass const * type, int count)
+{
+	if (!In_Series() || mirages.empty()) {
+		return count;
+	}
+	auto const found = mirages.find(type);
+	return found != mirages.end() ? static_cast<int>(found->second.size()) : count;
+}
+
+TerrainTypeClass * Mirage_Disguise(TechnoTypeClass const * type, int index, TerrainTypeClass * const * stock)
+{
+	if (In_Series() && !mirages.empty()) {
+		auto const found = mirages.find(type);
+		if (found != mirages.end()) {
+			return index < static_cast<int>(found->second.size()) ? found->second[static_cast<std::size_t>(index)] : nullptr;
+		}
+	}
+	return stock[index];
+}
+
+bool Parasite_Removable(WarheadTypeClass const * warhead, TechnoClass const * parasite)
+{
+	if (!In_Series() || parasites.empty() || warhead == nullptr || parasite == nullptr) {
+		return true;
+	}
+	auto const found = parasites.find(warhead);
+	if (found == parasites.end()) {
+		return true;
+	}
+	TechnoTypeClass const * const type = parasite->GetTechnoType();
+	if (!found->second.Allow.empty() && !Listed(found->second.Allow, type)) {
+		return false;
+	}
+	return !Listed(found->second.Disallow, type);
+}
+
+void Reset_Targeting()
+{
+	canTargetHuman = true;
+	canTargetAI = false;
+	autoTarget = true;
+	fullScan = false;
+	preciseRepair = false;
+	weapons.clear();
+	mirages.clear();
+	parasites.clear();
+}
+
+} // namespace Delta6
+} // namespace Library

@@ -352,7 +352,10 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 		// A target found stops the search a quarter and half the way out;
 		// a wall cell (found in this ring before any target) is answered
 		// at the end of its ring even when a target came after it.
-		if (bestTarget != nullptr && (ring == rings / 4 || ring == rings / 2)) {
+		// LIBRARY Delta6 DisableOveroptimizationInTargeting= (Phobos 0.5):
+		// the search goes on.
+		if (bestTarget != nullptr && (ring == rings / 4 || ring == rings / 2)
+			&& !(Library::Points && Library::Delta6::Full_Scan())) {
 			return bestTarget;
 		}
 		if (bestWallCell.X != 0 || bestWallCell.Y != 0) { // 0xB0EA50

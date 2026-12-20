@@ -41,6 +41,7 @@ void Reset()
 	Reset_Scatter();
 	Reset_Speed();
 	Reset_Keys();
+	Reset_Targeting();
 }
 
 } // namespace Delta6
