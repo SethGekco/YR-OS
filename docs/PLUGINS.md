@@ -72,8 +72,8 @@ The names, and how complete each is (`docs/STATUS.md` has the counts,
 |---|---|---|
 | `Alpha1` to `Alpha8` | RockPatch, from 1.00 to 1.10 | every documented change built but one |
 | `Beta1` to `Beta3` | NPatch 1.00, SE and AE | every documented change built |
-| `Beta4`, `Beta5` | NPatch Extended (NPExt) on SE #0022 and on AE #0011 | in progress (manual found 12-20) |
-| `Beta6` | NPSE 2.0 (#208), from the three parts of its manual found | in progress |
+| `Beta4`, `Beta5` | NPatch Extended (NPExt) on SE #0022 and on AE #0011 | 104 of its 124 changes built (5 of them in part); the other 20 are not built, each with its reason |
+| `Beta6` | NPSE 2.0 (#208), from the three parts of its manual found | 28 of 31 changes built (7 in part), 3 not built |
 | `Gamma1` to `Gamma12`, `Gamma12A` | Ares, from 0.1 to 3.0p1 (`Gamma12A`: 3.0p1 as Antares rebuilds it) | all but 5 changes built |
 | `Delta1` to `Delta5` | Phobos, from 0.1 to 0.4.0.2 | all but 34 changes built |
 | `Delta6` | Phobos 0.5 (by its release branch until its stable) | in progress: 115 of about 510 changes |

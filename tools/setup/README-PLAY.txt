@@ -11,10 +11,41 @@ from the original, that is a bug in YR OS: please report it.
 Source code, plugin guide and bug reports:
 https://github.com/SethGekco/YR-OS
 
-You need your own copy of Yuri's Revenge. None of the game's files are in
-this download. YR OS uses your copy's archives, maps, sounds and art, and
-copies the original program's dialogs, icons and text from your gamemd.exe
-when you set it up.
+You need your own copy of Red Alert 2 with Yuri's Revenge, version 1.001.
+None of the game's files are in this download. YR OS uses your copy's
+archives, maps, sounds and art, and copies the original program's dialogs,
+icons and text from your gamemd.exe when you set it up. It never changes
+your files.
+
+Files YR OS reads from your game folder:
+
+  Required:          ra2md.mix, langmd.mix, ra2.mix, language.mix,
+                     multi.mix, multimd.mix, blowfish.dll
+  Setup only:        gamemd.exe (yros-setup copies its dialogs, icons
+                     and text; YR OS never runs it)
+  Campaign maps:     maps01.mix, maps02.mix, mapsmd03.mix
+  Music:             thememd.mix (or theme.mix without it)
+  Movies:            movmd03.mix, movies01.mix, movies02.mix, and
+                     binkw32.dll to play them (optional)
+  When present:      expandmd01.mix (the 1.001 patch), a mod's other
+                     expandmdNN.mix, ecacheNN.mix and elocalNN.mix,
+                     a loose ra2md.csf, and loose mod files (.ini,
+                     .shp, .vxl ...), all read as the original does
+  The disc:          the YR1 disc, or the stand-in (below)
+
+The game writes ra2md.ini (settings), keyboardmd.ini, saved games and
+screenshots into the same folder, as the original does.
+
+
+What has been tested
+--------------------
+
+Every function of the original program is rewritten and has a test, and
+whole AI skirmishes play out exactly like the original's. But YR OS has
+only ever run under Wine on Linux, never on real Windows, and has been
+played by one person, mostly in skirmishes. The plugins are tested one
+decision at a time, not side by side with the real extensions. The full
+list is in docs/STATUS.md and docs/HUMAN_TESTS.md in the source.
 
 
 Windows
@@ -67,8 +98,17 @@ named openyr-libraries.ini:
     1=Gamma12
     2=Delta4
 
-The plugin guide (docs/PLUGINS.md in the source) lists the names and
-explains how to make your own.
+  Alpha1 to Alpha8     RockPatch 1.00 to 1.10
+  Beta1 to Beta3       NPatch 1.00, SE and AE
+  Beta4, Beta5         NPatch Extended, on SE and on AE
+  Beta6                NPSE 2.0
+  Gamma1 to Gamma12    Ares 0.1 to 3.0p1 (Gamma12A: Antares)
+  Delta1 to Delta5     Phobos 0.1 to 0.4.0.2
+  Delta6               Phobos 0.5 (unfinished)
+  LiveRules            YR OS's own: reloads the mod's rules while you play
+
+The plugin guide (docs/PLUGINS.md in the source) explains how plugins
+work, what each covers and how to make your own.
 
 
 What does not work

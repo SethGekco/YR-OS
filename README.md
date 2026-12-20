@@ -22,21 +22,94 @@ issue.
 
 The [Releases](../../releases) page has a Windows build and a Linux build
 (the same program, with a Wine launcher). Each has a `README.txt` with
-the steps.
+the steps. The Windows build has never been run on real Windows, only
+under Wine: reports are very welcome.
 
-You need your own copy of Yuri's Revenge. This repository and its
-downloads contain none of the game's files: YR OS uses your copy's
-archives, and its setup copies the original program's dialogs, icons and
-text from your own `gamemd.exe` (`tools/setup/yros_setup.cpp`).
+### What you need from your own copy of the game
+
+You need your own copy of Red Alert 2 with Yuri's Revenge, updated to
+version 1.001 (the CD release with the patch, The First Decade, The
+Ultimate Collection on Origin or the EA app, or Steam). This repository
+and its downloads contain none of the game's files. YR OS reads these
+files from your game folder, the folder with `gamemd.exe` and
+`ra2md.mix` in it, and never changes them:
+
+| File | From | What for |
+|---|---|---|
+| `ra2md.mix` | Yuri's Revenge | **Required.** Yuri's Revenge's rules, art and sounds. |
+| `langmd.mix` | Yuri's Revenge | **Required.** Yuri's Revenge's text, voices and interface. |
+| `ra2.mix` | Red Alert 2 | **Required.** Red Alert 2's art and sounds, which Yuri's Revenge builds on. |
+| `language.mix` | Red Alert 2 | **Required.** Red Alert 2's text and voices. |
+| `multi.mix`, `multimd.mix` | both | **Required.** Skirmish and multiplayer maps and their data; the game opens `multi.mix` as it starts. |
+| `blowfish.dll` | Red Alert 2 | **Required.** The game reads its archives' keys through it, as the original does, and stops with an error without it. |
+| `gamemd.exe` (1.001) | Yuri's Revenge | **For setup only.** `yros-setup` copies the original program's dialogs, icons and text into `openyr.exe` once. YR OS never runs it. |
+| `maps01.mix`, `maps02.mix`, `mapsmd03.mix` | both | The campaign maps (Red Alert 2's, then Yuri's Revenge's). |
+| `thememd.mix` | Yuri's Revenge | The music. Without it the game plays Red Alert 2's `theme.mix`. |
+| `theme.mix` | Red Alert 2 | Red Alert 2's music, used when there is no `thememd.mix`. |
+| `movmd03.mix`, `movies01.mix`, `movies02.mix` | both | The movies: the intro, briefings and endings. The game runs without them. |
+| `binkw32.dll` | Red Alert 2 | Plays the movies. Without it there are no movies. |
+| `expandmd01.mix` | the 1.001 patch | The patch's own data, read when it is there, as the original does. Mods add `expandmdNN.mix`, `ecacheNN.mix` and `elocalNN.mix` files, which are read the same way. |
+| `ra2md.csf` | some copies | The text table as a loose file. It is used when it is there; otherwise the one in `langmd.mix` is. |
+| The disc | Yuri's Revenge | The game asks for its disc, as the original does. Without one (digital copies have none), mount the stand-in disc image in the Windows download; the Linux launcher makes its own. The stand-in holds none of the disc's contents. |
+
+Loose `.ini`, `.shp`, `.vxl` and other files of a mod in the game folder
+are read as the original reads them. The game writes `ra2md.ini` (its
+settings), `keyboardmd.ini`, saved games, screenshots and, with `-LOG`,
+`debug.log` into the same folder.
+
+## What works and what has been tested
+
+[docs/STATUS.md](docs/STATUS.md) has the details. In short:
+
+- **The whole program is rewritten.** All of the game's own functions
+  (19,321, 98% of the program's code) are C++ with a test each. The
+  remaining 641 are the compiler's runtime library, which YR OS takes
+  from its own compiler. A 30-minute AI skirmish played side by side with
+  the original from the same seed ends on the same frame, with the same
+  money, objects and random numbers on every frame.
+- **Played only under Wine, on one machine.** It has never run on real
+  Windows. One person has played it, mostly skirmishes with their own
+  mod. Campaigns, long games, LAN games and other mods have had little or
+  no play. [docs/HUMAN_TESTS.md](docs/HUMAN_TESTS.md) lists what still
+  needs a person.
+- **No online play and no extension DLLs.** CnCNet's client, Ares,
+  Phobos and other Syringe extensions load DLLs into the original
+  program; YR OS cannot load them. The plugins below replace the
+  extensions.
+- **Plugins are tested one decision at a time, not in games.** None has
+  been compared side by side with the real extension.
 
 ## Plugins
 
 YR OS has plugins (*libraries* in the code) that reproduce the INI tags
-and behavior of RockPatch, NPatch, Ares and Phobos, written from their
-public documentation. They are off unless a game folder turns them on.
-[docs/PLUGINS.md](docs/PLUGINS.md) explains how to use them and how to
-write your own; [docs/LIBRARIES.md](docs/LIBRARIES.md) lists what each
-covers.
+and behavior of community extensions, written from their public
+documentation, never from their code. They are built into the game and
+off until a game folder turns them on with a file named
+`openyr-libraries.ini`:
+
+```ini
+[Libraries]
+1=Gamma12
+2=Delta4
+```
+
+| Names | Reproduces | State |
+|---|---|---|
+| `Alpha1` to `Alpha8` | RockPatch 1.00 to 1.10 | every documented change built but one |
+| `Beta1` to `Beta3` | NPatch 1.00, SE and AE | every documented change built |
+| `Beta4`, `Beta5` | NPatch Extended, on SE and on AE | 104 of 124 changes built; 20 not built, each with its reason |
+| `Beta6` | NPSE 2.0 | 28 of 31 changes built, 3 not built |
+| `Gamma1` to `Gamma12`, `Gamma12A` | Ares 0.1 to 3.0p1, Antares | all but 5 changes built |
+| `Delta1` to `Delta5` | Phobos 0.1 to 0.4.0.2 | all but 34 changes built |
+| `Delta6` | Phobos 0.5 | in progress: 115 of about 510 changes built |
+| `LiveRules` | YR OS's own: change the mod while a game runs | built |
+
+Kratos is planned after Phobos 0.5.
+
+[docs/PLUGINS.md](docs/PLUGINS.md) explains how plugins work, how to turn
+them on and how to write your own, with a worked example.
+[docs/LIBRARIES.md](docs/LIBRARIES.md) lists every change of every plugin
+and its state.
 
 ## Building
 

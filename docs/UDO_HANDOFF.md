@@ -3399,3 +3399,19 @@ game; fix 33's notes contradict its row; fixes 2 and 22 belong to NPatch
 features no library builds. Beta 4, 5 and 6 have no planned rows left.
 
 **Port:** nothing to port.
+
+## 2026-12-20: release docs (game files, what is tested, plugins)
+
+**Files:** `README.md`, `docs/STATUS.md` (new), `docs/PLUGINS.md`,
+`tools/setup/README-PLAY.txt`. No code.
+
+**What it changes:** the README lists every file YR OS reads from the
+player's game folder (required, setup only, optional) with what each is
+for; README and STATUS.md say what works, what has been tested and how,
+and what has not (never run on real Windows, one player, no online play,
+no extension DLLs, plugins not compared with the real extensions). The
+plugin tables now include Beta 4 to 6 (NPatch Extended, NPSE 2.0) and
+LiveRules. STATUS.md's test results are filled in after the release gate.
+
+**Port:** the game-file list applies to Udo's Revenge as well, if it
+reads the same archives.
