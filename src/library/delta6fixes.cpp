@@ -112,6 +112,16 @@ void Barrel_Keep(TechnoTypeClass * type, INIClass * ini, char const * section)
 	}
 }
 
+bool Scenery_Disguise(TechnoClass const * techno)
+{
+	if (!In_Series() || techno->IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // slot 272
+		return false;
+	}
+	ObjectTypeClass const * const disguise = techno->GetDisguise(true); // slot 51
+	return disguise != nullptr
+		&& (disguise->WhatAmI() == AbstractType::OverlayType || disguise->WhatAmI() == AbstractType::TerrainType);
+}
+
 bool Amphibious_Enters(int zone)
 {
 	return In_Series() && (zone == 3 || zone == 4);

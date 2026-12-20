@@ -38,6 +38,7 @@
 #include "tactical/tacticalclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "unittype/unittypeclass.h"
+#include "library/library.h"
 
 #include <cstdio>
 #include <string>
@@ -366,6 +367,35 @@ void TestDrawObject(World & world)
 	Check("the iron curtain tint changes the light", curtained != 905);
 	draw(1, 10, 0, true, 900, 0);
 	Check("DrawObject: iron curtained light", Drew(spy, shape, {{&remap, 1, ax, ay, 0x6E00, 11, 0, curtained, tint}}));
+	{
+		// Seen as a tree: gamemd lights the tree as curtained; LIBRARY
+		// Delta6 (Phobos 0.5's fix) the tree's own light. Seen as a tank it
+		// is still curtained.
+		t.Clear = false;
+		t.DisguiseP = &tree;
+		t.DisguiseHouseP = &them;
+		int const treeCurtained = t.GetAirstrikeTintIntensity(t.GetInvulnerabilityTintIntensity(645));
+		Check("the iron curtain tint changes the tree's light", treeCurtained != 645);
+		draw(1, 10, 0, true, 900, 0);
+		Check("DrawObject: curtained, seen as a tree", Drew(spy, shape, {
+			{&cellLight, 1, ax, ay, 0x6E00, 11, 0, treeCurtained, tint}}));
+		Library::Select(Library::Id::Delta6);
+		draw(1, 10, 0, true, 900, 0);
+		Check("DrawObject: curtained, seen as a tree, delta6: the tree's light", Drew(spy, shape, {
+			{&cellLight, 1, ax, ay, 0x6E00, 11, 0, 645, tint}}));
+		t.DisguiseP = &overlay;
+		draw(1, 10, 0, true, 900, 0);
+		Check("DrawObject: curtained, seen as an overlay, delta6: its light", Drew(spy, shape, {
+			{&cellLight, 1, ax, ay, 0x6E00, 11, 0, 645, tint}}));
+		t.DisguiseP = &tank;
+		draw(1, 10, 0, true, 900, 0);
+		Check("DrawObject: curtained, seen as a tank, delta6: curtained", Drew(spy, shape, {
+			{&otherLight, 1, ax, ay, 0x6E00, 11, 0, curtained, tint}}));
+		Library::Clear();
+		t.DisguiseP = nullptr;
+		t.DisguiseHouseP = nullptr;
+		t.Clear = true;
+	}
 	t.Curtained = false;
 	draw(1, 10, 0, true, 900, 0);
 	Check("DrawObject: not curtained, the tint stage unread", Drew(spy, shape, {

@@ -129,6 +129,12 @@ bool Spawn_Home(TechnoClass const * owner, int dx, int dy);
 // (delta6fixes.cpp); false before Delta 6.
 bool Amphibious_Enters(int zone);
 
+// A techno the current player sees as its disguise, and that disguise an
+// overlay or a terrain object (a tree): drawn with no Iron Curtain or air
+// strike light and no tint of its own (delta6fixes.cpp); false before
+// Delta 6.
+bool Scenery_Disguise(TechnoClass const * techno);
+
 // TechnoTypeClass::LoadFromINI's barrel recoil: Barrel_Note, before the
 // turret's keys are read, notes which of the four barrel values differ
 // from the turret's (an earlier read's Barrel keys set them); Barrel_Keep,

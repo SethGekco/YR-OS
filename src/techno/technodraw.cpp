@@ -1,6 +1,7 @@
 #include "techno/technoclass.h"
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -266,15 +267,21 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 		flags = GetDisguiseFlags(flags); // slot 271
 	}
 	int light = GetFlashingIntensity(brightness); // slot 281
-	if (IsIronCurtained() // slot 88
-		|| (WhatAmI() == AbstractType::Building && Airstrike != nullptr // +0x294
-			&& Airstrike->Target == static_cast<ObjectClass const *>(this))) { // +0x50
+	if ((IsIronCurtained() // slot 88
+			|| (WhatAmI() == AbstractType::Building && Airstrike != nullptr // +0x294
+				&& Airstrike->Target == static_cast<ObjectClass const *>(this))) // +0x50
+		// LIBRARY Delta6 (Phobos 0.5's fix): not for one seen as a tree or
+		// an overlay (its disguise); gamemd lights the tree as curtained.
+		&& !(Library::Points && Library::Delta6::Scenery_Disguise(this))) {
 		light = GetAirstrikeTintIntensity(GetInvulnerabilityTintIntensity(light)); // 0x70E380, 0x70E4B0
 	}
 	if constexpr (Library::Points) {
-		// LIBRARY Delta4 Tint.Color=, Tint.Intensity= (Phobos 0.4).
-		light = Library::Delta4::Shape_Light(this, light);
-		tint = Library::Delta4::Shape_Tint(this, tint);
+		// LIBRARY Delta4 Tint.Color=, Tint.Intensity= (Phobos 0.4); in
+		// Delta 6 not for one seen as a tree or an overlay.
+		if (!Library::Delta6::Scenery_Disguise(this)) {
+			light = Library::Delta4::Shape_Light(this, light);
+			tint = Library::Delta4::Shape_Tint(this, tint);
+		}
 	}
 	CoordStruct coords;
 	GetCoords(&coords);

@@ -10,6 +10,7 @@
 #include "graphics/voxlib.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/gamma7.h"
@@ -275,9 +276,11 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 
 	int const intensity = GetFlashingIntensity(brightness); // slot 281
 	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's light and tint and
-	// the berzerk's tint, as a voxel vehicle's.
-	DrawObject(screen, location, bounds, Library::Points ? Library::Delta4::Effect_Light(this, intensity) : intensity,
-		Library::Points ? Library::Delta4::Effect_Tint(this, tint) : tint); // slot 343
+	// the berzerk's tint, as a voxel vehicle's; LIBRARY Delta6 (Phobos
+	// 0.5's fix): not when seen as a tree or an overlay (its disguise).
+	DrawObject(screen, location, bounds,
+		Library::Points && !Library::Delta6::Scenery_Disguise(this) ? Library::Delta4::Effect_Light(this, intensity) : intensity,
+		Library::Points && !Library::Delta6::Scenery_Disguise(this) ? Library::Delta4::Effect_Tint(this, tint) : tint); // slot 343
 	DSurface::Temp->FillRect(UnitClass::TerrainPaletteArea, 0); // slot 5; 0xB1CFC0
 	DSurface::Temp = screen;
 	TerrainPalette = false;

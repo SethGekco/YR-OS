@@ -2368,3 +2368,31 @@ answers its radio counts.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: a vehicle disguised as a tree is not lit as curtained (2026-12-19)
+
+**Files:**
+- `src/techno/technodraw.cpp` (`TechnoClass::DrawObject`, 0x705E00).
+- `src/unit/unitdrawshp.cpp` (`UnitClass::DrawAsSHP`, the Delta 4 light
+  and tint it passes on).
+- `src/library/delta6.h` and `src/library/delta6fixes.cpp` (new
+  `Scenery_Disguise`).
+- `tests/w27b07_drawobject_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code. A vehicle the player can't see clearly is drawn
+as its disguise. For an overlay or tree disguise that is the cell's
+palette and light. The Iron Curtain (and a building's own air strike)
+light change is applied afterwards anyway, so the "tree" glows.
+
+**What it changes in the game (Delta 6 only):** when the current player
+sees a techno as an overlay or terrain disguise, no Iron Curtain or air
+strike light is applied, and none of Delta 4's light or tint (custom
+`Tint.Color=`, the Iron Curtain's and berzerk's tints). Seen as another
+unit, or seen clearly, nothing changes.
+
+**Checked:** `w27b07_drawobject_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. Two engine files plus the Delta 6 helper.
