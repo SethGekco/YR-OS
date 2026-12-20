@@ -13,6 +13,16 @@ the section of that version into the release's text on GitHub.
   with 2026.12.20. The game plays out the same: an 8-player skirmish
   keeps the original's game state in every tick (`tools/lockstep.sh`).
   To build it yourself, see "Building" in the README.
+- `Performance` adds picture effects with the OpenGL renderer:
+  `Effects=` in `[Performance]` runs up to eight effects on the graphics
+  card each time the picture is shown. Seven are built in: `Sharpen`,
+  `Vibrance`, `Contrast`, `Bloom`, `FXAA`, `Scanlines`, `Vignette`. Any
+  other name is a shader of your own in `Shaders\<name>.glsl`.
+  `openyr-effects.log` says what ran and, for a shader that does not
+  compile, the compiler's message with your file's line numbers. See
+  "Effects" in `docs/PLUGINS.md`; `docs/shaders/Sepia.glsl` is an
+  example. Run under Wine with software OpenGL only, not yet on Windows
+  or a graphics card.
 - The freeze recorder (`OPENYR_RECORD=`, which the Linux launcher sets)
   also writes a dump when the game crashes: the exception, where it
   happened and every thread's stack. `OPENYR_RECORD_RATE=` (up to 1,000

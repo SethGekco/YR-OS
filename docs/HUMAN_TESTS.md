@@ -58,6 +58,14 @@ YR OS itself (every mod):
   optimization can still break something no check reached. Play a
   skirmish and a campaign mission, load a saved game, and watch for
   anything that the 2026.12.20 download did not do.
+- **Picture effects** (the commit "Add Performance picture effects",
+  12-20). With `Renderer=OpenGL` and, for example,
+  `Effects=Vibrance:40, Sharpen:30, Bloom:25, FXAA:50` in RA2MD.INI's
+  `[Performance]`, on Windows with a real graphics card: the picture
+  should change as the docs say, the game should run as fast as without
+  them, and `openyr-effects.log` should name the card. Try the example
+  `docs/shaders/Sepia.glsl` in a `Shaders` folder. Seen so far only
+  under Wine with software OpenGL.
 - **Freeze recorder** (2af8ac89). It proves itself only on a real
   freeze: the next time the picture freezes, the `Records` folder of
   the run should hold a dump. Ctrl+Shift+F12 makes one by hand; check

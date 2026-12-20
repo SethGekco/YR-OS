@@ -4683,3 +4683,45 @@ full crash dump; 200-a-second profiles of 8-player games (they found the
 costs the speed work removed). Under Wine only.
 
 **Port:** if Udo's Revenge has the recorder, the same changes.
+
+## 2026-12-20: Performance picture effects (Effects=)
+
+**Files:** src/library/performanceeffects.h and .cpp (new: Effects= read,
+the shaders' text, compiler line numbers), src/library/performancegpu.cpp
+and .h (the renderer runs them), tests/performanceeffects_test.cpp,
+tests/glsl_check.cmake and tests/CMakeLists.txt (glslangValidator, where
+installed, compiles every built-in shader and docs/shaders/*.glsl),
+docs/shaders/Sepia.glsl (an example for modders). Plugin code under the
+Performance library (Library::Points via the renderer, which is only in
+place with the plugin chosen and Renderer=OpenGL).
+
+**What:** `[Performance] Effects=` lists up to 8 effects, each
+`Name[:strength]` (0 to 100, 50). Built in: Sharpen, Vibrance, Contrast,
+Bloom, FXAA, Scanlines, Vignette. Another name is Shaders\<name>.glsl,
+the body of a GLSL 1.10 fragment shader; YR OS puts a prelude before it
+(uniforms Picture, PictureSize, TextureSize, OutputSize, Strength, Time;
+varying Coord, y down in every pass; vec3 Pixel(vec2 offset) held to the
+picture's edges). The renderer asks the driver for OpenGL 2.0's shader
+functions and the framebuffer objects (core or EXT names), compiles each
+effect (prelude and body as source strings 0 and 1), and each frame runs
+them in order: all but the last into two picture-sized framebuffer
+textures in turn (kept top row first, like the uploaded picture), the last
+onto the window's part, then the laser glow over it. With effects the
+picture texture is read blended (whole-pixel taps land on texel middles;
+FXAA's in-between taps blend). openyr-effects.log in the game's folder
+lists the card's OpenGL, each effect's state and why one was left out;
+Body_Line_Numbers turns Mesa's and others' string-0 line numbers past the
+prelude into the body's own. Anything missing (no GL 2.0, no FBOs, a
+framebuffer the driver cannot draw into) turns the effects off and the
+picture is shown as before.
+
+**Checked:** performanceeffects_test (reading, problems, line numbers in
+Mesa's, NVIDIA's and ERROR: forms, the sources) native and win32;
+performanceeffects_glsl (9 shaders compiled); the other Performance tests;
+under Wine with Mesa llvmpipe: five built-ins at once, Sepia from a file,
+a broken file, a missing one and a bad name logged, menus and battlefield
+pictures. Not on Windows or a real card.
+
+**Port:** the two files and the renderer's passes, if Udo's Revenge has
+the Performance plugin's OpenGL renderer; otherwise the shaders and the
+prelude stand alone for whatever renderer it has.

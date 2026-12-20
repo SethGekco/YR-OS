@@ -284,6 +284,80 @@ PreloadArchives=1024  ; MB of archives kept in memory; 0: none
 LaserGlow=40          ; 1 to 100; 0: none (OpenGL only)
 ```
 
+**Effects.** With the OpenGL renderer, `Effects=` has the graphics card
+run picture effects each time the screen is shown. List them in the
+order they should run, separated by commas. Each can have a strength
+from 0 to 100 after a colon; without one it is 50. Built in:
+
+| Effect | What it does |
+|---|---|
+| `Sharpen` | crisper edges |
+| `Vibrance` | dull colours stronger; strong colours and greys nearly as they are |
+| `Contrast` | darks darker and lights lighter, along a smooth curve |
+| `Bloom` | a soft light around bright things: fires, lights, explosions, beams |
+| `FXAA` | jagged edges smoothed (fast approximate anti-aliasing) |
+| `Scanlines` | every other row of pixels darker, as on an old screen |
+| `Vignette` | the corners darker than the middle |
+
+```ini
+[Performance]
+Renderer=OpenGL
+Effects=Vibrance:40, Sharpen:30, Bloom:25
+```
+
+The game's own drawing does not change: the effects work on the
+finished picture, menus and sidebar included, at the game's own size. They need OpenGL 2.0 and
+framebuffer objects, which every graphics card of the last fifteen years
+has. At most 8 run. An effect that cannot run is left out and the
+others still run. Each start with `Effects=` set writes
+`openyr-effects.log` in the game's folder. It holds the card's OpenGL
+version, what runs, and why an effect does not: a misspelt name, a
+missing file, or the compiler's message for a shader of your own.
+
+**Effects of your own.** A name in `Effects=` that is not a built-in
+effect is a file of yours: `Shaders\<name>.glsl` in the game's folder.
+The name may hold only letters, digits, `_` and `-`. The file is the body of a GLSL 1.10
+fragment shader (OpenGL 2.0's shading language): a `void main()` that
+sets `gl_FragColor`. YR OS puts this before it:
+
+```glsl
+#version 110
+uniform sampler2D Picture;   // the picture so far (the last effect's)
+uniform vec2 PictureSize;    // its size in game pixels, e.g. 1024 x 768
+uniform vec2 TextureSize;    // Picture's own size (a power of two, larger)
+uniform vec2 OutputSize;     // the pixels this effect makes
+uniform float Strength;      // the strength from Effects=, 0.0 to 1.0
+uniform float Time;          // seconds since the renderer started
+varying vec2 Coord;          // this pixel's place in Picture
+vec3 Pixel(vec2 offset);     // the colour `offset` game pixels from here
+                             // (y counts down), held to the picture's edge
+```
+
+An example, [docs/shaders/Sepia.glsl](shaders/Sepia.glsl), turns the
+picture brown like an old photograph. Copy it to `Shaders\Sepia.glsl` and
+set `Effects=Sepia:60`:
+
+```glsl
+void main()
+{
+	vec3 here = Pixel(vec2(0.0));
+	vec3 aged = vec3(dot(here, vec3(0.393, 0.769, 0.189)),
+		dot(here, vec3(0.349, 0.686, 0.168)),
+		dot(here, vec3(0.272, 0.534, 0.131)));
+	gl_FragColor = vec4(mix(here, clamp(aged, 0.0, 1.0), Strength), 1.0);
+}
+```
+
+At Strength 0 an effect should leave the picture as it is, as the
+built-in ones do. The compiler's line numbers in `openyr-effects.log`
+are your file's own (source string 1). `Time` moves only when the
+picture is shown, which in a game is up to `RenderFPS=` times a second.
+The file is read once, when the renderer starts, so after changing it
+restart the game. The built-in effects are written the same way
+(`src/library/performanceeffects.cpp`), and a modder can start from one
+of them. To check a shader without the game, put the prelude above
+and your file into one `.frag` file and run `glslangValidator` on it.
+
 Tested: unit tests, and under Wine (software OpenGL): the intro and
 menu movies, the menus, starting a skirmish with the mouse, the game's
 cursor. Not tested: Windows, a real graphics card, alt-tab, changing the
@@ -292,7 +366,13 @@ tests, and under Wine (690 MB read, the menus and a skirmish); load
 times not measured. The laser glow: unit tests (the game's own beams
 hand their lines over and draw exactly as without it), and under Wine
 with two test lines put in by a test build; no real beam has been seen
-glowing in a game yet.
+glowing in a game yet. The effects: unit tests (`Effects=` read; every
+built-in effect and the Sepia example compiled by `glslangValidator`, the
+reference GLSL compiler), and under Wine (software OpenGL): five built-in
+effects at once, the Sepia example from a `Shaders` folder, and a broken
+file, a missing one and a bad name each left out with its reason in the
+log, on the menus and the battlefield. Not tested: Windows, a real
+graphics card, what the effects cost a frame.
 
 ## 2. Making a library of your own
 

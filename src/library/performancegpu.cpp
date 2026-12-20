@@ -8,6 +8,7 @@
 #include "graphics/surface.h"
 #include "ini/iniclass.h"
 #include "library/performance.h"
+#include "library/performanceeffects.h"
 #include "library/performanceram.h"
 #include "platform/ddraw.h"
 #include "platform/ddrawmode.h"
@@ -20,7 +21,9 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -43,6 +46,7 @@ bool vsync = true;     // VSync=
 int threadsAsked = 0;  // Threads=
 bool installed = false;
 int laserGlow = 0;     // LaserGlow=, 0 to 100
+std::string effectsText; // Effects= (performanceeffects.h)
 
 // ---------------------------------------------------------------------
 // The helper threads: a fixed set, each taking its share of the rows of
@@ -730,6 +734,155 @@ LRESULT CALLBACK Picture_Window(HWND window, UINT message, WPARAM wParam, LPARAM
 
 char const PictureClass[] = "YROSPicture";
 
+// Effects= (performanceeffects.h) needs OpenGL 2.0's shaders and the
+// framebuffer objects (OpenGL 3.0, or the EXT extension before it), which
+// Windows' own opengl32.dll (OpenGL 1.1) leaves out: they are asked of the
+// graphics card's driver once the context is current.
+#ifndef GL_FRAGMENT_SHADER
+#define GL_FRAGMENT_SHADER 0x8B30
+#endif
+#ifndef GL_VERTEX_SHADER
+#define GL_VERTEX_SHADER 0x8B31
+#endif
+#ifndef GL_COMPILE_STATUS
+#define GL_COMPILE_STATUS 0x8B81
+#endif
+#ifndef GL_LINK_STATUS
+#define GL_LINK_STATUS 0x8B82
+#endif
+#ifndef GL_INFO_LOG_LENGTH
+#define GL_INFO_LOG_LENGTH 0x8B84
+#endif
+#ifndef GL_FRAMEBUFFER
+#define GL_FRAMEBUFFER 0x8D40
+#endif
+#ifndef GL_COLOR_ATTACHMENT0
+#define GL_COLOR_ATTACHMENT0 0x8CE0
+#endif
+#ifndef GL_FRAMEBUFFER_COMPLETE
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
+#endif
+
+struct Gl2
+{
+	GLuint(APIENTRY * CreateShader)(GLenum) = nullptr;
+	void(APIENTRY * ShaderSource)(GLuint, GLsizei, char const * const *, GLint const *) = nullptr;
+	void(APIENTRY * CompileShader)(GLuint) = nullptr;
+	void(APIENTRY * GetShaderiv)(GLuint, GLenum, GLint *) = nullptr;
+	void(APIENTRY * GetShaderInfoLog)(GLuint, GLsizei, GLsizei *, char *) = nullptr;
+	void(APIENTRY * DeleteShader)(GLuint) = nullptr;
+	GLuint(APIENTRY * CreateProgram)() = nullptr;
+	void(APIENTRY * AttachShader)(GLuint, GLuint) = nullptr;
+	void(APIENTRY * LinkProgram)(GLuint) = nullptr;
+	void(APIENTRY * GetProgramiv)(GLuint, GLenum, GLint *) = nullptr;
+	void(APIENTRY * GetProgramInfoLog)(GLuint, GLsizei, GLsizei *, char *) = nullptr;
+	void(APIENTRY * UseProgram)(GLuint) = nullptr;
+	void(APIENTRY * DeleteProgram)(GLuint) = nullptr;
+	GLint(APIENTRY * GetUniformLocation)(GLuint, char const *) = nullptr;
+	void(APIENTRY * Uniform1i)(GLint, GLint) = nullptr;
+	void(APIENTRY * Uniform1f)(GLint, GLfloat) = nullptr;
+	void(APIENTRY * Uniform2f)(GLint, GLfloat, GLfloat) = nullptr;
+	void(APIENTRY * GenFramebuffers)(GLsizei, GLuint *) = nullptr;
+	void(APIENTRY * BindFramebuffer)(GLenum, GLuint) = nullptr;
+	void(APIENTRY * FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint) = nullptr;
+	GLenum(APIENTRY * CheckFramebufferStatus)(GLenum) = nullptr;
+	void(APIENTRY * DeleteFramebuffers)(GLsizei, GLuint const *) = nullptr;
+};
+
+// `name` (or `other`) from the driver; some answer 1, 2, 3 or -1 for one
+// they do not have.
+template <class Function>
+bool Gl_Function(Function & function, char const * name, char const * other = nullptr)
+{
+	auto const missing = [](PROC found) {
+		std::intptr_t const value = reinterpret_cast<std::intptr_t>(found);
+		return value == 0 || value == 1 || value == 2 || value == 3 || value == -1;
+	};
+	PROC found = wglGetProcAddress(name);
+	if (missing(found) && other != nullptr) {
+		found = wglGetProcAddress(other);
+	}
+	if (missing(found)) {
+		function = nullptr;
+		return false;
+	}
+	static_assert(sizeof(function) == sizeof(found), "function pointers");
+	std::memcpy(&function, &found, sizeof(function));
+	return true;
+}
+
+bool Load_Gl2(Gl2 & gl)
+{
+	bool ok = true;
+	ok = Gl_Function(gl.CreateShader, "glCreateShader") && ok;
+	ok = Gl_Function(gl.ShaderSource, "glShaderSource") && ok;
+	ok = Gl_Function(gl.CompileShader, "glCompileShader") && ok;
+	ok = Gl_Function(gl.GetShaderiv, "glGetShaderiv") && ok;
+	ok = Gl_Function(gl.GetShaderInfoLog, "glGetShaderInfoLog") && ok;
+	ok = Gl_Function(gl.DeleteShader, "glDeleteShader") && ok;
+	ok = Gl_Function(gl.CreateProgram, "glCreateProgram") && ok;
+	ok = Gl_Function(gl.AttachShader, "glAttachShader") && ok;
+	ok = Gl_Function(gl.LinkProgram, "glLinkProgram") && ok;
+	ok = Gl_Function(gl.GetProgramiv, "glGetProgramiv") && ok;
+	ok = Gl_Function(gl.GetProgramInfoLog, "glGetProgramInfoLog") && ok;
+	ok = Gl_Function(gl.UseProgram, "glUseProgram") && ok;
+	ok = Gl_Function(gl.DeleteProgram, "glDeleteProgram") && ok;
+	ok = Gl_Function(gl.GetUniformLocation, "glGetUniformLocation") && ok;
+	ok = Gl_Function(gl.Uniform1i, "glUniform1i") && ok;
+	ok = Gl_Function(gl.Uniform1f, "glUniform1f") && ok;
+	ok = Gl_Function(gl.Uniform2f, "glUniform2f") && ok;
+	ok = Gl_Function(gl.GenFramebuffers, "glGenFramebuffers", "glGenFramebuffersEXT") && ok;
+	ok = Gl_Function(gl.BindFramebuffer, "glBindFramebuffer", "glBindFramebufferEXT") && ok;
+	ok = Gl_Function(gl.FramebufferTexture2D, "glFramebufferTexture2D", "glFramebufferTexture2DEXT") && ok;
+	ok = Gl_Function(gl.CheckFramebufferStatus, "glCheckFramebufferStatus", "glCheckFramebufferStatusEXT") && ok;
+	ok = Gl_Function(gl.DeleteFramebuffers, "glDeleteFramebuffers", "glDeleteFramebuffersEXT") && ok;
+	return ok;
+}
+
+// A file's text (a shader of one's own), at most 256 KB.
+bool Read_Text(std::string const & path, std::string & text)
+{
+	std::FILE * const file = std::fopen(path.c_str(), "rb");
+	if (file == nullptr) {
+		return false;
+	}
+	text.clear();
+	char block[4096];
+	std::size_t got = 0;
+	while ((got = std::fread(block, 1, sizeof(block), file)) > 0 && text.size() < 256 * 1024) {
+		text.append(block, got);
+	}
+	std::fclose(file);
+	return true;
+}
+
+// openyr-effects.log in the game's folder: written anew at each start
+// with Effects= set, a later problem added at its end.
+void Effects_Log(std::vector<std::string> const & lines, bool fresh)
+{
+	std::FILE * const file = std::fopen("openyr-effects.log", fresh ? "w" : "a");
+	if (file == nullptr) {
+		return;
+	}
+	for (std::string const & line : lines) {
+		std::fprintf(file, "%s\n", line.c_str());
+	}
+	std::fclose(file);
+}
+
+// One effect ready to run: its program and where its uniforms are.
+struct Effect_Pass
+{
+	std::string Name;
+	float Strength = 0.5f;
+	GLuint Program = 0;
+	GLint PictureSize = -1;
+	GLint TextureSize = -1;
+	GLint OutputSize = -1;
+	GLint StrengthAt = -1;
+	GLint TimeAt = -1;
+};
+
 class Renderer
 {
 public:
@@ -848,7 +1001,259 @@ private:
 		glEnable(GL_TEXTURE_2D);
 		glDisable(GL_DEPTH_TEST);
 		glDisable(GL_LIGHTING);
+		started = std::chrono::steady_clock::now();
+		Set_Up_Effects();
 		return true;
+	}
+
+	// A shader from `first` and `second` (null: none) source strings; 0
+	// with the compiler's message in `message` when it does not compile.
+	GLuint Compile(GLenum kind, char const * first, char const * second, std::string & message)
+	{
+		GLuint const shader = gl.CreateShader(kind);
+		if (shader == 0) {
+			message = "no shader object";
+			return 0;
+		}
+		char const * const parts[2] = {first, second};
+		gl.ShaderSource(shader, second != nullptr ? 2 : 1, parts, nullptr);
+		gl.CompileShader(shader);
+		GLint compiled = 0;
+		gl.GetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+		if (compiled == 0) {
+			GLint length = 0;
+			gl.GetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+			std::string text(static_cast<std::size_t>(std::max<GLint>(length, 1)), '\0');
+			gl.GetShaderInfoLog(shader, static_cast<GLsizei>(text.size()), nullptr, text.data());
+			message = text.c_str();
+			gl.DeleteShader(shader);
+			return 0;
+		}
+		return shader;
+	}
+
+	// Effects=: each effect compiled and linked with the vertex shader,
+	// the log written (performanceeffects.h). Nothing when it is not set.
+	void Set_Up_Effects()
+	{
+		passes.clear();
+		if (effectsText.empty()) {
+			return;
+		}
+		std::vector<std::string> log;
+		char const * const version = reinterpret_cast<char const *>(glGetString(GL_VERSION));
+		char const * const card = reinterpret_cast<char const *>(glGetString(GL_RENDERER));
+		log.push_back(std::string("OpenGL ") + (version != nullptr ? version : "(unknown)") + " on "
+			+ (card != nullptr ? card : "(unknown)"));
+		log.push_back("Effects=" + effectsText);
+		std::vector<std::string> problems;
+		std::vector<Effect_Request> asked = Parse_Effects(effectsText.c_str(), &problems);
+		log.insert(log.end(), problems.begin(), problems.end());
+		gl2 = !asked.empty() && Load_Gl2(gl);
+		if (!asked.empty() && !gl2) {
+			log.push_back("This OpenGL has no shaders or no framebuffer objects (OpenGL 2.0 and 3.0, or their "
+						  "extensions): no effects.");
+			asked.clear();
+		}
+		GLuint vertex = 0;
+		if (!asked.empty()) {
+			std::string message;
+			vertex = Compile(GL_VERTEX_SHADER, Vertex_Source(), nullptr, message);
+			if (vertex == 0) {
+				log.push_back("The vertex shader did not compile: no effects. " + message);
+				asked.clear();
+			}
+		}
+		for (Effect_Request const & effect : asked) {
+			std::string body = effect.Body;
+			std::string where = "built in";
+			if (!effect.BuiltIn) {
+				where = Effect_File(effect.Name);
+				if (!Read_Text(where, body)) {
+					log.push_back(effect.Name + ": no built-in effect has this name and there is no " + where
+						+ "; left out.");
+					continue;
+				}
+			}
+			std::string message;
+			GLuint const fragment = Compile(GL_FRAGMENT_SHADER, Effect_Prelude(), body.c_str(), message);
+			if (fragment == 0) {
+				log.push_back(effect.Name + " (" + where + ") did not compile; left out. The compiler said "
+					+ "(source string 1 is " + (effect.BuiltIn ? "the effect" : "the file") + ", its lines counted from 1):");
+				log.push_back(Body_Line_Numbers(message));
+				continue;
+			}
+			GLuint const program = gl.CreateProgram();
+			gl.AttachShader(program, vertex);
+			gl.AttachShader(program, fragment);
+			gl.LinkProgram(program);
+			gl.DeleteShader(fragment);
+			GLint linked = 0;
+			gl.GetProgramiv(program, GL_LINK_STATUS, &linked);
+			if (linked == 0) {
+				GLint length = 0;
+				gl.GetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+				std::string text(static_cast<std::size_t>(std::max<GLint>(length, 1)), '\0');
+				gl.GetProgramInfoLog(program, static_cast<GLsizei>(text.size()), nullptr, text.data());
+				log.push_back(effect.Name + " (" + where + ") did not link; left out: " + text.c_str());
+				gl.DeleteProgram(program);
+				continue;
+			}
+			Effect_Pass pass;
+			pass.Name = effect.Name;
+			pass.Strength = static_cast<float>(effect.Strength) / 100.0f;
+			pass.Program = program;
+			pass.PictureSize = gl.GetUniformLocation(program, "PictureSize");
+			pass.TextureSize = gl.GetUniformLocation(program, "TextureSize");
+			pass.OutputSize = gl.GetUniformLocation(program, "OutputSize");
+			pass.StrengthAt = gl.GetUniformLocation(program, "Strength");
+			pass.TimeAt = gl.GetUniformLocation(program, "Time");
+			gl.UseProgram(program);
+			gl.Uniform1i(gl.GetUniformLocation(program, "Picture"), 0);
+			passes.push_back(pass);
+			log.push_back(effect.Name + " (" + where + "), strength " + std::to_string(effect.Strength) + ": on");
+		}
+		if (vertex != 0) {
+			gl.DeleteShader(vertex); // kept while the programs hold it
+		}
+		if (gl2) {
+			gl.UseProgram(0);
+		}
+		if (!passes.empty()) {
+			// Read blended: an effect's whole-pixel places fall on texel
+			// middles (the same colours), FXAA's in-between ones blend.
+			glBindTexture(GL_TEXTURE_2D, texture);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+			if (passes.size() > 1) {
+				gl.GenFramebuffers(2, frames);
+				glGenTextures(2, targets);
+			}
+		}
+		log.push_back(passes.empty() ? "No effect runs." : std::to_string(passes.size()) + " effects run, in this order.");
+		Effects_Log(log, true);
+	}
+
+	// The two pictures the passes before the last draw into, as large as
+	// the texture; false (and the effects off, said in the log) when the
+	// driver cannot draw into them.
+	bool Effect_Targets(int width, int height)
+	{
+		if (passes.size() < 2) {
+			return true;
+		}
+		int const textureW = Power_Of_Two(width);
+		int const textureH = Power_Of_Two(height);
+		if (textureW == targetsWidth && textureH == targetsHeight) {
+			return true;
+		}
+		for (int index = 0; index < 2; ++index) {
+			glBindTexture(GL_TEXTURE_2D, targets[index]);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, textureW, textureH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+			gl.BindFramebuffer(GL_FRAMEBUFFER, frames[index]);
+			gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, targets[index], 0);
+			GLenum const status = gl.CheckFramebufferStatus(GL_FRAMEBUFFER);
+			gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+			if (status != GL_FRAMEBUFFER_COMPLETE) {
+				Effects_Log({"The driver cannot draw into a " + std::to_string(textureW) + " x " + std::to_string(textureH)
+								+ " picture (framebuffer status " + std::to_string(status) + "): effects off."},
+					false);
+				Drop_Effects();
+				glBindTexture(GL_TEXTURE_2D, texture);
+				return false;
+			}
+		}
+		glBindTexture(GL_TEXTURE_2D, texture);
+		targetsWidth = textureW;
+		targetsHeight = textureH;
+		return true;
+	}
+
+	// The effects let go (the picture shown plainly again).
+	void Drop_Effects()
+	{
+		if (!gl2) {
+			return;
+		}
+		gl.UseProgram(0);
+		for (Effect_Pass const & pass : passes) {
+			gl.DeleteProgram(pass.Program);
+		}
+		passes.clear();
+		if (frames[0] != 0) {
+			gl.DeleteFramebuffers(2, frames);
+			frames[0] = frames[1] = 0;
+		}
+		if (targets[0] != 0) {
+			glDeleteTextures(2, targets);
+			targets[0] = targets[1] = 0;
+		}
+		targetsWidth = targetsHeight = 0;
+		if (texture != 0) {
+			glBindTexture(GL_TEXTURE_2D, texture);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+		}
+	}
+
+	// The effects in order, each reading the last one's picture; the ones
+	// before the last draw into the targets (the picture kept as the
+	// texture has it, its top row first), the last on the window's part
+	// `left`, `bottom`, `shownWidth` x `shownHeight` (the picture's top
+	// row at the top).
+	void Run_Effects(int width, int height, int left, int bottom, int shownWidth, int shownHeight)
+	{
+		float const u = static_cast<float>(width) / Power_Of_Two(width);
+		float const v = static_cast<float>(height) / Power_Of_Two(height);
+		float const seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - started).count();
+		GLuint input = texture;
+		for (std::size_t index = 0; index < passes.size(); ++index) {
+			Effect_Pass const & pass = passes[index];
+			bool const last = index + 1 == passes.size();
+			if (last) {
+				gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+				glViewport(left, bottom, shownWidth, shownHeight);
+			} else {
+				gl.BindFramebuffer(GL_FRAMEBUFFER, frames[index % 2]);
+				glViewport(0, 0, width, height);
+			}
+			glBindTexture(GL_TEXTURE_2D, input);
+			gl.UseProgram(pass.Program);
+			gl.Uniform2f(pass.PictureSize, static_cast<float>(width), static_cast<float>(height));
+			gl.Uniform2f(pass.TextureSize, static_cast<float>(Power_Of_Two(width)), static_cast<float>(Power_Of_Two(height)));
+			gl.Uniform2f(pass.OutputSize, static_cast<float>(last ? shownWidth : width),
+				static_cast<float>(last ? shownHeight : height));
+			gl.Uniform1f(pass.StrengthAt, pass.Strength);
+			gl.Uniform1f(pass.TimeAt, seconds);
+			glBegin(GL_QUADS);
+			if (last) {
+				glTexCoord2f(0.0f, v);
+				glVertex2f(-1.0f, -1.0f);
+				glTexCoord2f(u, v);
+				glVertex2f(1.0f, -1.0f);
+				glTexCoord2f(u, 0.0f);
+				glVertex2f(1.0f, 1.0f);
+				glTexCoord2f(0.0f, 0.0f);
+				glVertex2f(-1.0f, 1.0f);
+			} else {
+				glTexCoord2f(0.0f, 0.0f);
+				glVertex2f(-1.0f, -1.0f);
+				glTexCoord2f(u, 0.0f);
+				glVertex2f(1.0f, -1.0f);
+				glTexCoord2f(u, v);
+				glVertex2f(1.0f, 1.0f);
+				glTexCoord2f(0.0f, v);
+				glVertex2f(-1.0f, 1.0f);
+			}
+			glEnd();
+			input = targets[index % 2];
+		}
+		gl.UseProgram(0);
+		glBindTexture(GL_TEXTURE_2D, texture);
 	}
 
 	static int Power_Of_Two(int value)
@@ -898,23 +1303,28 @@ private:
 		glViewport(0, 0, clientWidth, clientHeight);
 		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 		glClear(GL_COLOR_BUFFER_BIT);
-		glViewport(x, clientHeight - y - shownHeight, shownWidth, shownHeight);
 		glMatrixMode(GL_PROJECTION);
 		glLoadIdentity();
 		glMatrixMode(GL_MODELVIEW);
 		glLoadIdentity();
-		float const u = static_cast<float>(width) / Power_Of_Two(width);
-		float const v = static_cast<float>(height) / Power_Of_Two(height);
-		glBegin(GL_QUADS);
-		glTexCoord2f(0.0f, v);
-		glVertex2f(-1.0f, -1.0f);
-		glTexCoord2f(u, v);
-		glVertex2f(1.0f, -1.0f);
-		glTexCoord2f(u, 0.0f);
-		glVertex2f(1.0f, 1.0f);
-		glTexCoord2f(0.0f, 0.0f);
-		glVertex2f(-1.0f, 1.0f);
-		glEnd();
+		if (!passes.empty() && Effect_Targets(width, height)) {
+			// Effects= (performanceeffects.h).
+			Run_Effects(width, height, x, clientHeight - y - shownHeight, shownWidth, shownHeight);
+		} else {
+			glViewport(x, clientHeight - y - shownHeight, shownWidth, shownHeight);
+			float const u = static_cast<float>(width) / Power_Of_Two(width);
+			float const v = static_cast<float>(height) / Power_Of_Two(height);
+			glBegin(GL_QUADS);
+			glTexCoord2f(0.0f, v);
+			glVertex2f(-1.0f, -1.0f);
+			glTexCoord2f(u, v);
+			glVertex2f(1.0f, -1.0f);
+			glTexCoord2f(u, 0.0f);
+			glVertex2f(1.0f, 1.0f);
+			glTexCoord2f(0.0f, 0.0f);
+			glVertex2f(-1.0f, 1.0f);
+			glEnd();
+		}
 		Draw_Glow(width, height, scale, x, clientHeight - y - shownHeight);
 		SwapBuffers(dc);
 	}
@@ -1011,9 +1421,12 @@ private:
 			}
 		}
 		if (context != nullptr) {
+			Drop_Effects();
 			if (texture != 0) {
 				glDeleteTextures(1, &texture);
+				texture = 0;
 			}
+			textureWidth = textureHeight = 0;
 			wglMakeCurrent(nullptr, nullptr);
 			wglDeleteContext(context);
 			context = nullptr;
@@ -1028,6 +1441,15 @@ private:
 	int textureWidth = 0;
 	int textureHeight = 0;
 	std::vector<std::uint16_t> staging;
+	// Effects=.
+	Gl2 gl;
+	bool gl2 = false;
+	std::vector<Effect_Pass> passes;
+	GLuint frames[2] = {};
+	GLuint targets[2] = {};
+	int targetsWidth = 0;
+	int targetsHeight = 0;
+	std::chrono::steady_clock::time_point started;
 	std::thread thread;
 	std::mutex guard;
 	std::condition_variable wake;
@@ -1293,6 +1715,9 @@ void Video_Settings(INIClass & ini)
 	vsync = ini.ReadBool("Performance", "VSync", true);
 	threadsAsked = std::clamp(ini.ReadInteger("Performance", "Threads", 0), 0, 16);
 	laserGlow = std::clamp(ini.ReadInteger("Performance", "LaserGlow", 0), 0, 100);
+	char effects[512] = {};
+	ini.ReadString("Performance", "Effects", "", effects, sizeof(effects));
+	effectsText = effects;
 	// PreloadArchives= (performanceram.cpp).
 	Ram_Settings(ini);
 	if (!Chosen()) {
@@ -1354,6 +1779,7 @@ void Gpu_Shutdown()
 	vsync = true;
 	threadsAsked = 0;
 	laserGlow = 0;
+	effectsText.clear();
 	{
 		std::lock_guard<std::mutex> hold(glowGuard);
 		glowSurface = nullptr;

@@ -25,3 +25,12 @@ foreach(source ${OPENYR_TESTS})
     endif()
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
+
+# The Performance plugin's shaders (performanceeffects.cpp) compiled by the
+# reference GLSL compiler, where it is installed (glsl_check.cmake).
+find_program(OPENYR_GLSLANG glslangValidator)
+if(OPENYR_GLSLANG AND NOT WIN32)
+    add_test(NAME performanceeffects_glsl
+        COMMAND ${CMAKE_COMMAND} -DTEST=$<TARGET_FILE:performanceeffects_test> -DGLSLANG=${OPENYR_GLSLANG}
+            -DDIR=${CMAKE_CURRENT_BINARY_DIR}/performanceeffects_glsl -P ${CMAKE_CURRENT_SOURCE_DIR}/glsl_check.cmake)
+endif()

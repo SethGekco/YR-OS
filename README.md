@@ -103,7 +103,7 @@ off until a game folder turns them on with a file named
 | `Delta1` to `Delta5` | Phobos 0.1 to 0.4.0.2 | all but 34 changes built |
 | `Delta6` | Phobos 0.5 | in progress: 115 of about 510 changes built |
 | `LiveRules` | YR OS's own: change the mod while a game runs | built |
-| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, paced drawing; an OpenGL renderer and helper threads; archives kept in memory; a glow on laser beams | built (speeds: skirmish and campaign; the renderer: full screen, run under Wine only; the beam glow not yet seen on a real beam) |
+| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, paced drawing; an OpenGL renderer and helper threads; archives kept in memory; a glow on laser beams; picture effects on the graphics card, built in or your own shaders | built (speeds: skirmish and campaign; the renderer and its effects: full screen, run under Wine only; the beam glow not yet seen on a real beam) |
 
 Kratos is planned after Phobos 0.5.
 

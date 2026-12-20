@@ -24,7 +24,8 @@
 //   with it), within the battlefield. The beams are still the game's own
 //   (the same lines, behind the same buildings); only the glow is added,
 //   over everything on the battlefield. 0: none. PreloadArchives= is
-//   performanceram.h's.
+//   performanceram.h's; Effects= (the card's picture effects, built in or
+//   a modder's own shaders) is performanceeffects.h's.
 
 #include "runtime/structures.h"
 

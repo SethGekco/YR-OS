@@ -1,0 +1,36 @@
+# The Performance plugin's shaders through the reference GLSL compiler:
+# performanceeffects_test --write DIR writes them, glslangValidator compiles
+# each. Run by ctest (tests/CMakeLists.txt) where glslangValidator is
+# installed: cmake -DTEST=... -DGLSLANG=... -DDIR=... -P glsl_check.cmake
+file(REMOVE_RECURSE ${DIR})
+file(MAKE_DIRECTORY ${DIR})
+execute_process(COMMAND ${TEST} --write ${DIR} RESULT_VARIABLE written)
+if(NOT written EQUAL 0)
+    message(FATAL_ERROR "performanceeffects_test --write failed")
+endif()
+# The examples for modders (docs/shaders), each after the prelude as the
+# renderer compiles it.
+file(READ ${DIR}/prelude.glsl prelude)
+file(GLOB examples ${CMAKE_CURRENT_LIST_DIR}/../docs/shaders/*.glsl)
+foreach(example ${examples})
+    get_filename_component(name ${example} NAME_WE)
+    file(READ ${example} body)
+    file(WRITE ${DIR}/example-${name}.frag "${prelude}${body}")
+endforeach()
+file(GLOB shaders ${DIR}/*.frag ${DIR}/*.vert)
+list(LENGTH shaders count)
+if(count LESS 8)
+    message(FATAL_ERROR "only ${count} shaders written")
+endif()
+set(failed 0)
+foreach(shader ${shaders})
+    execute_process(COMMAND ${GLSLANG} ${shader} RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE output)
+    if(NOT result EQUAL 0)
+        message("${shader}:\n${output}")
+        math(EXPR failed "${failed} + 1")
+    endif()
+endforeach()
+if(failed GREATER 0)
+    message(FATAL_ERROR "${failed} of ${count} shaders did not compile")
+endif()
+message("${count} shaders compiled")
