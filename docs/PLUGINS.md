@@ -358,6 +358,58 @@ restart the game. The built-in effects are written the same way
 of them. To check a shader without the game, put the prelude above
 and your file into one `.frag` file and run `glslangValidator` on it.
 
+**World effects.** With the OpenGL renderer the graphics card can add
+to the battlefield what the game does not draw. `WorldEffects=` (0 to
+100) turns them all on at that strength; each key below takes its own
+strength (0 for off) over it:
+
+| Key | What it adds |
+|---|---|
+| `Exhaust=` | engine smoke behind driving vehicles; flames and trails behind aircraft, jumpjets and Rocketeers; rocket and missile flames |
+| `Steam=` | white vapour trails behind rockets and missiles; spray behind ships and hovercraft on water |
+| `HeatHaze=` | shimmering air over flames, engines, thrusters, burning wrecks and explosions |
+| `Smoke=` | damaged vehicles and buildings smoke (flames too when red); explosions leave a column of smoke; wrecks burn for a few seconds |
+| `Dust=` | dust behind vehicles on bare ground (snow on snow maps, sand on desert ones), under low jumpjets, and from explosions on the ground |
+| `Debris=` | a flash, sparks and pieces from every explosion; destroyed vehicles and aircraft burst into pieces |
+| `Particles=` | the game's own smoke, gas, fire and spark particles get a soft cloud or a glow around them |
+| `Leaves=` | trees shed leaves in the wind (snow from the branches on snow maps) |
+| `Clouds=` | cloud shadows drifting over the ground with the wind |
+| `SunRays=` | warm shafts of light from the top left, through the gaps between the clouds when there are clouds |
+
+`Weather=` is `None`, `Auto` (snow on a snow map, a storm while a
+lightning storm rages; the default with `WorldEffects=`), `Rain`,
+`Snow`, `Hail` or `Storm` (heavy rain, strong wind, a darker sky), with
+`WeatherStrength=` (0 to 100, 50) for how much. `Wind=` (0 to 100, 30)
+is how hard the wind blows and `WindDirection=` its way: `Auto` (it
+turns slowly) or degrees clockwise from the top of the screen (90 blows
+to the right). Rain, snow, smoke, dust, leaves and the clouds drift with
+it. The moon has no wind, weather or leaves.
+
+```ini
+[Performance]
+Renderer=OpenGL
+WorldEffects=60       ; everything at 60
+Clouds=0              ; but no cloud shadows
+Weather=Rain
+WindDirection=90
+Effects=Bloom:30      ; flames, flashes and sparks glow
+```
+
+Only the picture changes. The effects read where units, projectiles,
+trees and explosions are and never change the game; they draw their own
+random numbers, never the game's, so every machine plays the same game
+and online games stay in step whatever each player has set. Nothing
+shows for what you cannot see: under the shroud or the fog, or an enemy
+that is cloaked or disguised. Your own cloaked units give nothing off
+either. Rain, snow and hail fall only over ground you have explored, and
+rain lightens dark ground and darkens light ground so it shows on both. The world effects are drawn into the picture before `Effects=`
+run, so `Bloom` makes flames, flashes and sparks glow. Heat haze, cloud
+shadows and sun rays need OpenGL 2.0 and framebuffer objects; without
+them the smoke, dust, sparks, leaves and weather are drawn over the
+picture and the rest is left out. At most 9,000 of the effects' own
+particles are alive at once. `openyr-effects.log` lists the settings
+and what runs.
+
 Tested: unit tests, and under Wine (software OpenGL): the intro and
 menu movies, the menus, starting a skirmish with the mouse, the game's
 cursor. Not tested: Windows, a real graphics card, alt-tab, changing the
@@ -372,7 +424,17 @@ reference GLSL compiler), and under Wine (software OpenGL): five built-in
 effects at once, the Sepia example from a `Shaders` folder, and a broken
 file, a missing one and a bad name each left out with its reason in the
 log, on the menus and the battlefield. Not tested: Windows, a real
-graphics card, what the effects cost a frame.
+graphics card, what the effects cost a frame. The world effects: unit
+tests (the settings read; smoke, flames, trails, spray, dust, leaves,
+debris and the weather from made-up units, trees and explosions; the
+weather kept off unexplored ground; the sprites carried onto the shown
+picture, stretched, covered by a menu and timed out; the world pass
+compiled by `glslangValidator`), and under Wine (software OpenGL) in an
+8-player skirmish on a snow map with `WorldEffects=` 70 to 100: rain
+over explored ground only, engine smoke, a force-fired explosion's
+flash, sparks, pieces and smoke, cloud shadows. Not tested: Windows, a
+real graphics card, what they cost a frame, snow, hail, leaves, wakes,
+aircraft and rockets in a game, a whole game.
 
 ## 2. Making a library of your own
 

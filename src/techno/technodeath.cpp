@@ -29,6 +29,7 @@
 #include "library/gamma7.h"
 #include "library/gamma9.h"
 #include "library/library.h"
+#include "library/performanceworld.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -409,6 +410,11 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			Library::Delta6::Kill_Weapons(this, attacker, warhead, attackingHouse);
 			// LIBRARY Delta4 ExpireWeapon.TriggerOn=death (Phobos 0.4).
 			Library::Delta4::Attached_Died(this);
+			// LIBRARY Performance (YR OS's own) Debris=, Smoke=: the wreck
+			// bursts and burns (the picture only).
+			if (WhatAmI() == AbstractType::Unit || WhatAmI() == AbstractType::Aircraft) {
+				Library::Performance::World_Wreck(this);
+			}
 		}
 		if (SlaveManager != nullptr) { // +0x2D8
 			// LIBRARY Beta4 fix 94 (NPatch Extended): the attacking house.

@@ -23,6 +23,16 @@ the section of that version into the release's text on GitHub.
   "Effects" in `docs/PLUGINS.md`; `docs/shaders/Sepia.glsl` is an
   example. Run under Wine with software OpenGL only, not yet on Windows
   or a graphics card.
+- `Performance` adds world effects with the OpenGL renderer:
+  `WorldEffects=` (0 to 100) in `[Performance]` has the graphics card
+  draw engine smoke, rocket and jet flames and trails, steam, heat haze,
+  smoke from damaged units and burning wrecks, dust, explosion flashes,
+  sparks and pieces, glowing game particles, leaves blowing off trees,
+  cloud shadows and sun rays, with rain, snow, hail or a storm
+  (`Weather=`) and wind (`Wind=`, `WindDirection=`). Each has its own
+  key. Only the picture changes: online games stay in step whatever each
+  player sets. See "World effects" in `docs/PLUGINS.md`. Run under Wine
+  with software OpenGL only.
 - The freeze recorder (`OPENYR_RECORD=`, which the Linux launcher sets)
   also writes a dump when the game crashes: the exception, where it
   happened and every thread's stack. `OPENYR_RECORD_RATE=` (up to 1,000

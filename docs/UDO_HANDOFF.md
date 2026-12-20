@@ -5059,3 +5059,62 @@ VC6 as before. Not in a game.
 **Port:** the two Library::Points checks at the top of Ground_Height_Ahead
 and in Movement_AI's stop condition, and delta6climb.cpp.
 
+
+## 2026-12-20: Performance world effects (WorldEffects=, Weather=, Wind=)
+
+**Files:** src/library/performanceworld.h and .cpp (new: the keys read,
+World_Model, the game-side gathering World_Frame, World_Blast,
+World_Wreck, the world pass shader), src/library/performancegpu.cpp (the
+sprites handed with the shown picture as the laser glow's lines are; a
+puff texture; the sprite passes and the world pass drawn into the
+picture before Effects=; Video_Settings reads the keys; Gl2 gains
+Uniform4f and ActiveTexture), src/tactical/tacticalrender.cpp
+(World_Frame after RadBeam::DrawAll), src/bullet/bulletdetonate.cpp
+(World_Blast after Delta2::Interceptor_Hit), src/techno/technodeath.cpp
+(World_Wreck for a unit or aircraft in the NowDead library block);
+tests/performanceworld_test.cpp (new), tests/performanceeffects_test.cpp
+(writes world.frag for the GLSL check); docs/PLUGINS.md ("World
+effects"), tools/setup/README-PLAY.txt, docs/RELEASE_NOTES.md. The three
+game hooks are under Library::Points; no gamemd behaviour changed.
+
+**What:** with `Renderer=OpenGL`, `[Performance] WorldEffects=` (0 to
+100) sets the default strength of Exhaust=, Steam=, HeatHaze=, Smoke=,
+Dust=, Debris=, Particles=, Leaves=, Clouds= and SunRays=; Weather=
+(None, Auto, Rain, Snow, Hail, Storm; Auto when WorldEffects is on),
+WeatherStrength= (50), Wind= (30) and WindDirection= (Auto or degrees).
+Each drawn frame World_Frame gathers what the player sees (not shrouded
+or fogged; enemies not cloaked or disguised; own cloaked units nothing):
+driving vehicles, aircraft, jumpjets, Rocketeers, missiles, ships on
+water, damaged technos, trees (Name contains "tree"; not the Tiberium
+trees), the game's particles; explosions and wrecks come from the two
+hooks. Its own particle model (its own xorshift random numbers, never
+the game's; at most 9,000 particles) steps by wall time, paused when
+the game frame does not move, and hands sprites to the renderer thread
+with the picture. The renderer draws the blended, contrast (rain) and
+added passes into the picture, heat haze into a mask, then one world
+pass (haze, cloud shadows, sun rays through the cloud gaps, a storm's
+darker sky) before Effects=, so Bloom makes flames glow. Weather shows
+only over explored ground (the map pixel through IsoTransformMatrix to a
+cell, IsLocationShrouded). Without OpenGL 2.0 and framebuffer objects
+the sprites are drawn over the picture and the pass is left out.
+
+Also: Laser_Glow now adds DSurface::ViewBounds' corner (when positive)
+to the beam's points, so the glow lines up with a sidebar on the left.
+
+**Checked:** performanceworld_test (reading; emitters, bursts, weather,
+wind, leaves, debris coming to rest; the weather kept off unseen ground;
+the sprites carried onto the shown picture, stretched, covered by a
+menu, timed out; World_Frame with a fake tactical view), the GLSL check
+(10 shaders), and performanceeffects_test, performancegpu_test,
+performanceglow_test, w14v_detonate_test, w12u_receivedamage_test,
+w14a_render_test still passing, native and win32. Under Wine (software
+OpenGL), an 8-player Powder Keg skirmish with stress units and
+`WorldEffects=` 70 to 100: rain over explored ground only, engine smoke,
+a force-fired explosion's flash, sparks, pieces and smoke, cloud
+shadows; no crash. Not seen in a game: snow, hail, leaves, wakes,
+aircraft and rocket trails, wrecks burning. Not on Windows or a real
+graphics card; the frame cost not measured. Not a human's game.
+
+**Port:** the two new files and the performancegpu.cpp changes as they
+are (the plugin is self-contained), and the three one-line hooks in
+Udo's Revenge's tactical render, bullet detonation and techno death.

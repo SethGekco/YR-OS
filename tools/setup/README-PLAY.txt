@@ -125,6 +125,8 @@ under [Performance] (a full screen game; -WIN keeps DirectDraw):
     Renderer=OpenGL       ; the graphics card shows the picture
     LaserGlow=40          ; a glow around laser beams, 1 to 100
     Effects=Vibrance:40, Sharpen:30, Bloom:25, FXAA:50
+    WorldEffects=60       ; smoke, dust, sparks, weather, ... 1 to 100
+    Weather=Auto          ; None, Auto, Rain, Snow, Hail or Storm
 
 Effects are run by the graphics card on the finished picture, in the
 order written; each may have a strength from 0 to 100 after a colon.
@@ -133,7 +135,16 @@ Any other name is a shader of your own, Shaders\<name>.glsl in the game
 folder; the Shaders folder here holds an example (Effects=Sepia:60 once
 it is copied there). Each start writes openyr-effects.log in the game
 folder: what ran, and why an effect did not. The plugin guide's
-"Effects of your own" explains how to write one. The OpenGL renderer and
+"Effects of your own" explains how to write one.
+
+World effects (OpenGL renderer) add engine exhaust, rocket flames and
+vapour trails, heat haze, smoke, dust, debris, softer particles, leaves
+in the wind, rain, snow, hail, cloud shadows and sun rays. WorldEffects=
+turns them all on; each has its own key too (Exhaust=, Steam=,
+HeatHaze=, Smoke=, Dust=, Debris=, Particles=, Leaves=, Clouds=,
+SunRays=), and Wind= and WindDirection= steer the wind. They change only
+the picture, never the game, so online games stay in step; the plugin
+guide's "World effects" lists them all. The OpenGL renderer and
 the effects have been run under Wine only, not yet on Windows or on a
 real graphics card.
 

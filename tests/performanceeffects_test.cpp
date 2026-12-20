@@ -8,6 +8,7 @@
 // glslangValidator on them where it is installed.
 
 #include "library/performanceeffects.h"
+#include "library/performanceworld.h"
 
 #include <cstdio>
 #include <cstring>
@@ -121,6 +122,8 @@ bool Write_All(std::string const & folder)
 	for (char const * name : P::Built_In_Effects()) {
 		ok = Write(folder + "/effect-" + name + ".frag", P::Fragment_Source(P::Built_In_Effect(name))) && ok;
 	}
+	// The world effects' pass (performanceworld.h), after the same prelude.
+	ok = Write(folder + "/world.frag", P::Fragment_Source(P::World_Shader())) && ok;
 	return ok;
 }
 

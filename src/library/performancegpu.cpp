@@ -10,6 +10,7 @@
 #include "library/performance.h"
 #include "library/performanceeffects.h"
 #include "library/performanceram.h"
+#include "library/performanceworld.h"
 #include "platform/ddraw.h"
 #include "platform/ddrawmode.h"
 #include "platform/stricmp.h"
@@ -212,6 +213,20 @@ int glowClip[4] = {0, 0, 0, 0}; // left, top, right, bottom
 std::chrono::steady_clock::time_point glowAt{}; // the battlefield's last copy to the screen
 bool glowLogged = false;                        // the debug log told once
 
+// WorldEffects= (performanceworld.h): this frame's sprites (in the
+// battlefield surface's pixels) until it is copied to the screen, and the
+// ones shown with the screen, carried as the glow's lines are.
+std::vector<World_Sprite> worldPending;
+World_Picture worldFrame; // the pending frame's view and strengths
+World_Picture worldShown;
+
+// Whether the battlefield's frames are followed to the screen: for the
+// glow's lines or the world effects.
+bool Following()
+{
+	return laserGlow > 0 || World_Config().Any();
+}
+
 // Whether the screen's part `left` to `right`, `top` to `bottom` covers
 // the battlefield's (something else, a menu, now shown there).
 bool Covers_Glow(int left, int top, int right, int bottom)
@@ -229,8 +244,10 @@ void Commit_Glow(Platform::IDirectDrawSurface * source, Platform::DDRect const &
 {
 	std::lock_guard<std::mutex> hold(glowGuard);
 	if (source != glowSurface || glowSurface == nullptr) {
-		if (!glowShown.empty() && Covers_Glow(left, top, right, bottom)) {
+		if ((!glowShown.empty() || worldShown.Shown) && Covers_Glow(left, top, right, bottom)) {
 			glowShown.clear();
+			worldShown.Shown = false;
+			worldShown.Sprites.clear();
 		}
 		return;
 	}
@@ -258,6 +275,27 @@ void Commit_Glow(Platform::IDirectDrawSurface * source, Platform::DDRect const &
 	glowClip[2] = right;
 	glowClip[3] = bottom;
 	glowPending.clear();
+	if (worldFrame.Shown) {
+		// The world's sprites the same way; the view's map pixel at the
+		// screen's top-left.
+		float const scale = (scaleX + scaleY) * 0.5f;
+		worldShown = worldFrame;
+		worldShown.Sprites.clear();
+		worldShown.Sprites.reserve(worldPending.size());
+		for (World_Sprite sprite : worldPending) {
+			sprite.X = static_cast<float>(dest.Left) + (sprite.X - static_cast<float>(src.Left)) * scaleX;
+			sprite.Y = static_cast<float>(dest.Top) + (sprite.Y - static_cast<float>(src.Top)) * scaleY;
+			sprite.DX *= scaleX;
+			sprite.DY *= scaleY;
+			sprite.Size *= scale;
+			worldShown.Sprites.push_back(sprite);
+		}
+		worldShown.ViewX = worldFrame.ViewX + static_cast<float>(src.Left) - static_cast<float>(dest.Left) / scaleX;
+		worldShown.ViewY = worldFrame.ViewY + static_cast<float>(src.Top) - static_cast<float>(dest.Top) / scaleY;
+		std::memcpy(worldShown.Clip, glowClip, sizeof(glowClip));
+		worldPending.clear();
+		worldFrame.Shown = false;
+	}
 	glowFrame = false;
 }
 
@@ -266,9 +304,21 @@ void Commit_Glow(Platform::IDirectDrawSurface * source, Platform::DDRect const &
 void Fill_Over_Glow(int left, int top, int right, int bottom)
 {
 	std::lock_guard<std::mutex> hold(glowGuard);
-	if (!glowShown.empty() && Covers_Glow(left, top, right, bottom)) {
+	if ((!glowShown.empty() || worldShown.Shown) && Covers_Glow(left, top, right, bottom)) {
 		glowShown.clear();
+		worldShown.Shown = false;
+		worldShown.Sprites.clear();
 	}
+}
+
+// The world effects to draw now (as Glow_Now).
+World_Picture World_Now_Locked()
+{
+	std::lock_guard<std::mutex> hold(glowGuard);
+	if (!World_Config().Any() || !worldShown.Shown || std::chrono::steady_clock::now() - glowAt > std::chrono::seconds(1)) {
+		return World_Picture{};
+	}
+	return worldShown;
 }
 
 // The lines to draw now: none once the battlefield has not been copied to
@@ -556,7 +606,7 @@ int Soft_Surface::Blt(Platform::DDRect * destRect, Platform::IDirectDrawSurface 
 	if ((flags & Platform::DDBLT_COLORFILL) != 0) {
 		job.Fill = static_cast<std::uint16_t>(fx != nullptr ? fx->FillColor : 0);
 		Run_Rows(bottom - top, right - left, job);
-		if ((Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && laserGlow > 0) {
+		if ((Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && Following()) {
 			Fill_Over_Glow(left, top, right, bottom);
 		}
 	} else {
@@ -641,7 +691,7 @@ int Soft_Surface::Blt(Platform::DDRect * destRect, Platform::IDirectDrawSurface 
 			}
 			Run_Rows(height, width, job);
 		}
-		if ((Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && laserGlow > 0) {
+		if ((Caps & Platform::DDSCAPS_PRIMARYSURFACE) != 0 && Following()) {
 			Commit_Glow(source, src, dest, left, top, right, bottom);
 		}
 	}
@@ -762,6 +812,12 @@ char const PictureClass[] = "YROSPicture";
 #ifndef GL_FRAMEBUFFER_COMPLETE
 #define GL_FRAMEBUFFER_COMPLETE 0x8CD5
 #endif
+#ifndef GL_TEXTURE0
+#define GL_TEXTURE0 0x84C0
+#endif
+#ifndef GL_TEXTURE1
+#define GL_TEXTURE1 0x84C1
+#endif
 
 struct Gl2
 {
@@ -782,6 +838,8 @@ struct Gl2
 	void(APIENTRY * Uniform1i)(GLint, GLint) = nullptr;
 	void(APIENTRY * Uniform1f)(GLint, GLfloat) = nullptr;
 	void(APIENTRY * Uniform2f)(GLint, GLfloat, GLfloat) = nullptr;
+	void(APIENTRY * Uniform4f)(GLint, GLfloat, GLfloat, GLfloat, GLfloat) = nullptr;
+	void(APIENTRY * ActiveTexture)(GLenum) = nullptr;
 	void(APIENTRY * GenFramebuffers)(GLsizei, GLuint *) = nullptr;
 	void(APIENTRY * BindFramebuffer)(GLenum, GLuint) = nullptr;
 	void(APIENTRY * FramebufferTexture2D)(GLenum, GLenum, GLenum, GLuint, GLint) = nullptr;
@@ -831,6 +889,8 @@ bool Load_Gl2(Gl2 & gl)
 	ok = Gl_Function(gl.Uniform1i, "glUniform1i") && ok;
 	ok = Gl_Function(gl.Uniform1f, "glUniform1f") && ok;
 	ok = Gl_Function(gl.Uniform2f, "glUniform2f") && ok;
+	ok = Gl_Function(gl.Uniform4f, "glUniform4f") && ok;
+	ok = Gl_Function(gl.ActiveTexture, "glActiveTexture", "glActiveTextureARB") && ok;
 	ok = Gl_Function(gl.GenFramebuffers, "glGenFramebuffers", "glGenFramebuffersEXT") && ok;
 	ok = Gl_Function(gl.BindFramebuffer, "glBindFramebuffer", "glBindFramebufferEXT") && ok;
 	ok = Gl_Function(gl.FramebufferTexture2D, "glFramebufferTexture2D", "glFramebufferTexture2DEXT") && ok;
@@ -1003,6 +1063,7 @@ private:
 		glDisable(GL_LIGHTING);
 		started = std::chrono::steady_clock::now();
 		Set_Up_Effects();
+		Set_Up_World();
 		return true;
 	}
 
@@ -1205,12 +1266,12 @@ private:
 	// texture has it, its top row first), the last on the window's part
 	// `left`, `bottom`, `shownWidth` x `shownHeight` (the picture's top
 	// row at the top).
-	void Run_Effects(int width, int height, int left, int bottom, int shownWidth, int shownHeight)
+	void Run_Effects(GLuint first, int width, int height, int left, int bottom, int shownWidth, int shownHeight)
 	{
 		float const u = static_cast<float>(width) / Power_Of_Two(width);
 		float const v = static_cast<float>(height) / Power_Of_Two(height);
 		float const seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - started).count();
-		GLuint input = texture;
+		GLuint input = first;
 		for (std::size_t index = 0; index < passes.size(); ++index) {
 			Effect_Pass const & pass = passes[index];
 			bool const last = index + 1 == passes.size();
@@ -1307,13 +1368,27 @@ private:
 		glLoadIdentity();
 		glMatrixMode(GL_MODELVIEW);
 		glLoadIdentity();
+		// WorldEffects= (performanceworld.h): drawn into the picture first,
+		// so that Effects= (Bloom) take them in.
+		GLuint picture = texture;
+		World_Picture world;
+		if (puff != 0) {
+			world = World_Now();
+		}
+		bool const intoPicture = world.Shown && worldReady && World_Targets(width, height);
+		if (intoPicture) {
+			picture = Draw_World(world, width, height);
+			gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+			glViewport(0, 0, clientWidth, clientHeight);
+		}
 		if (!passes.empty() && Effect_Targets(width, height)) {
 			// Effects= (performanceeffects.h).
-			Run_Effects(width, height, x, clientHeight - y - shownHeight, shownWidth, shownHeight);
+			Run_Effects(picture, width, height, x, clientHeight - y - shownHeight, shownWidth, shownHeight);
 		} else {
 			glViewport(x, clientHeight - y - shownHeight, shownWidth, shownHeight);
 			float const u = static_cast<float>(width) / Power_Of_Two(width);
 			float const v = static_cast<float>(height) / Power_Of_Two(height);
+			glBindTexture(GL_TEXTURE_2D, picture);
 			glBegin(GL_QUADS);
 			glTexCoord2f(0.0f, v);
 			glVertex2f(-1.0f, -1.0f);
@@ -1324,9 +1399,406 @@ private:
 			glTexCoord2f(0.0f, 0.0f);
 			glVertex2f(-1.0f, 1.0f);
 			glEnd();
+			glBindTexture(GL_TEXTURE_2D, texture);
+		}
+		if (world.Shown && !intoPicture) {
+			// No framebuffers: the sprites over the picture as it is shown.
+			Draw_World_Over(world, width, height, scale, x, clientHeight - y - shownHeight);
 		}
 		Draw_Glow(width, height, scale, x, clientHeight - y - shownHeight);
 		SwapBuffers(dc);
+	}
+
+	// WorldEffects=: the soft round blob every puff, glow and leaf is
+	// drawn with (white, its alpha falling off from the middle), the world
+	// pass's program, and the pictures it draws into. Logged to
+	// openyr-effects.log with the effects.
+	void Set_Up_World()
+	{
+		World_Settings const & settings = World_Config();
+		if (!settings.Any()) {
+			return;
+		}
+		std::vector<std::string> log;
+		if (effectsText.empty()) {
+			char const * const version = reinterpret_cast<char const *>(glGetString(GL_VERSION));
+			char const * const card = reinterpret_cast<char const *>(glGetString(GL_RENDERER));
+			log.push_back(std::string("OpenGL ") + (version != nullptr ? version : "(unknown)") + " on "
+				+ (card != nullptr ? card : "(unknown)"));
+		}
+		log.push_back(World_Description(settings));
+		int const size = 64;
+		std::vector<std::uint8_t> blob(static_cast<std::size_t>(size) * size * 4);
+		for (int y = 0; y < size; ++y) {
+			for (int x = 0; x < size; ++x) {
+				float const dx = (x + 0.5f - size * 0.5f) / (size * 0.5f);
+				float const dy = (y + 0.5f - size * 0.5f) / (size * 0.5f);
+				float const fall = std::max(0.0f, 1.0f - (dx * dx + dy * dy));
+				std::uint8_t * const texel = &blob[(static_cast<std::size_t>(y) * size + x) * 4];
+				texel[0] = texel[1] = texel[2] = 255;
+				texel[3] = static_cast<std::uint8_t>(std::min(255.0f, fall * fall * 255.0f + 0.5f));
+			}
+		}
+		glGenTextures(1, &puff);
+		glBindTexture(GL_TEXTURE_2D, puff);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, size, size, 0, GL_RGBA, GL_UNSIGNED_BYTE, blob.data());
+		glBindTexture(GL_TEXTURE_2D, texture);
+		if (!gl2) {
+			gl2 = Load_Gl2(gl);
+		}
+		if (!gl2) {
+			log.push_back("World effects: this OpenGL has no shaders or no framebuffer objects; the sprites are drawn over "
+						  "the picture (no heat haze, cloud shadows or sun rays, and Effects= do not reach them).");
+			Effects_Log(log, effectsText.empty());
+			return;
+		}
+		std::string message;
+		GLuint const vertex = Compile(GL_VERTEX_SHADER, Vertex_Source(), nullptr, message);
+		GLuint const fragment = vertex != 0 ? Compile(GL_FRAGMENT_SHADER, Effect_Prelude(), World_Shader(), message) : 0;
+		if (fragment != 0) {
+			worldProgram = gl.CreateProgram();
+			gl.AttachShader(worldProgram, vertex);
+			gl.AttachShader(worldProgram, fragment);
+			gl.LinkProgram(worldProgram);
+			GLint linked = 0;
+			gl.GetProgramiv(worldProgram, GL_LINK_STATUS, &linked);
+			if (linked == 0) {
+				log.push_back("World effects: the world pass did not link; no heat haze, cloud shadows or sun rays.");
+				gl.DeleteProgram(worldProgram);
+				worldProgram = 0;
+			}
+		} else {
+			log.push_back("World effects: the world pass did not compile; no heat haze, cloud shadows or sun rays. "
+				+ Body_Line_Numbers(message));
+		}
+		if (fragment != 0) {
+			gl.DeleteShader(fragment);
+		}
+		if (vertex != 0) {
+			gl.DeleteShader(vertex);
+		}
+		if (worldProgram != 0) {
+			GLuint const program = worldProgram;
+			worldAt.PictureSize = gl.GetUniformLocation(program, "PictureSize");
+			worldAt.TextureSize = gl.GetUniformLocation(program, "TextureSize");
+			worldAt.OutputSize = gl.GetUniformLocation(program, "OutputSize");
+			worldAt.Strength = gl.GetUniformLocation(program, "Strength");
+			worldAt.Time = gl.GetUniformLocation(program, "Time");
+			worldAt.Clip = gl.GetUniformLocation(program, "Clip");
+			worldAt.View = gl.GetUniformLocation(program, "View");
+			worldAt.Drift = gl.GetUniformLocation(program, "Drift");
+			worldAt.Haze = gl.GetUniformLocation(program, "Haze");
+			worldAt.Clouds = gl.GetUniformLocation(program, "Clouds");
+			worldAt.SunRays = gl.GetUniformLocation(program, "SunRays");
+			worldAt.Darkness = gl.GetUniformLocation(program, "Darkness");
+			gl.UseProgram(program);
+			gl.Uniform1i(gl.GetUniformLocation(program, "Picture"), 0);
+			gl.Uniform1i(gl.GetUniformLocation(program, "HazeMask"), 1);
+			gl.UseProgram(0);
+		}
+		gl.GenFramebuffers(3, worldFrames);
+		glGenTextures(3, worldTargets);
+		worldReady = true;
+		log.push_back(worldProgram != 0 ? "World effects: on, drawn into the picture before Effects=."
+										: "World effects: on, the sprites only.");
+		Effects_Log(log, effectsText.empty());
+	}
+
+	// The world's three pictures (the picture with the sprites, after the
+	// world pass, the heat haze's mask) as large as the texture; false
+	// (logged, the sprites then drawn over the picture) when the driver
+	// cannot draw into them.
+	bool World_Targets(int width, int height)
+	{
+		int const textureW = Power_Of_Two(width);
+		int const textureH = Power_Of_Two(height);
+		if (textureW == worldWidth && textureH == worldHeight) {
+			return true;
+		}
+		for (int index = 0; index < 3; ++index) {
+			glBindTexture(GL_TEXTURE_2D, worldTargets[index]);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, textureW, textureH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+			gl.BindFramebuffer(GL_FRAMEBUFFER, worldFrames[index]);
+			gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, worldTargets[index], 0);
+			GLenum const status = gl.CheckFramebufferStatus(GL_FRAMEBUFFER);
+			gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+			if (status != GL_FRAMEBUFFER_COMPLETE) {
+				Effects_Log({"World effects: the driver cannot draw into a " + std::to_string(textureW) + " x "
+								+ std::to_string(textureH) + " picture (framebuffer status " + std::to_string(status)
+								+ "): the sprites are drawn over the picture."},
+					false);
+				worldReady = false;
+				glBindTexture(GL_TEXTURE_2D, texture);
+				return false;
+			}
+		}
+		glBindTexture(GL_TEXTURE_2D, texture);
+		worldWidth = textureW;
+		worldHeight = textureH;
+		return true;
+	}
+
+	// The sprites' passes: blended over the picture (smoke, dust, debris,
+	// leaves), rain and hail lightening dark ground and darkening light
+	// ground (the colour premultiplied, blended with GL_ONE_MINUS_DST_COLOR
+	// and GL_ONE_MINUS_SRC_ALPHA), added light (flames, flashes, sparks),
+	// and the heat haze's mask.
+	enum class Sprite_Pass
+	{
+		Blended,
+		Contrast,
+		Added,
+		Haze,
+	};
+
+	static Sprite_Pass Pass_Of(Sprite_Kind kind)
+	{
+		switch (kind) {
+		case Sprite_Kind::Glow:
+		case Sprite_Kind::Spark:
+			return Sprite_Pass::Added;
+		case Sprite_Kind::Streak:
+			return Sprite_Pass::Contrast;
+		case Sprite_Kind::Haze:
+			return Sprite_Pass::Haze;
+		default:
+			return Sprite_Pass::Blended;
+		}
+	}
+
+	// The sprites of one pass, in picture pixels under the projection in
+	// force, with the pass's blending already set.
+	static void Draw_Sprites(std::vector<World_Sprite> const & sprites, Sprite_Pass pass)
+	{
+		bool const premultiplied = pass == Sprite_Pass::Contrast;
+		glBegin(GL_QUADS);
+		for (World_Sprite const & sprite : sprites) {
+			if (Pass_Of(sprite.Kind) != pass) {
+				continue;
+			}
+			float const alpha = std::clamp(sprite.A, 0.0f, 1.0f);
+			if (alpha <= 0.003f || sprite.Size <= 0.0f) {
+				continue;
+			}
+			float const tint = premultiplied ? alpha : 1.0f;
+			glColor4f(sprite.R * tint, sprite.G * tint, sprite.B * tint, alpha);
+			switch (sprite.Kind) {
+			case Sprite_Kind::Streak:
+			case Sprite_Kind::Spark: {
+				// From the head back along its way, fading to its tail.
+				float const length = std::sqrt(sprite.DX * sprite.DX + sprite.DY * sprite.DY);
+				float const half = std::max(sprite.Size, 1.2f) * 0.5f; // at least a pixel wide, or it breaks up
+				float ux = 1.0f, uy = 0.0f;
+				if (length > 0.01f) {
+					ux = sprite.DX / length;
+					uy = sprite.DY / length;
+				}
+				float const reach = std::max(length, half * 2.0f);
+				float const nx = -uy * half;
+				float const ny = ux * half;
+				float const tailX = sprite.X - ux * reach;
+				float const tailY = sprite.Y - uy * reach;
+				glTexCoord2f(0.5f, 0.5f);
+				glVertex2f(sprite.X + nx, sprite.Y + ny);
+				glVertex2f(sprite.X - nx, sprite.Y - ny);
+				glColor4f(premultiplied ? 0.0f : sprite.R, premultiplied ? 0.0f : sprite.G, premultiplied ? 0.0f : sprite.B, 0.0f);
+				glVertex2f(tailX - nx, tailY - ny);
+				glVertex2f(tailX + nx, tailY + ny);
+				break;
+			}
+			case Sprite_Kind::Chunk:
+			case Sprite_Kind::Leaf: {
+				// A turned piece: solid for debris, the blob's oval for a leaf.
+				bool const leaf = sprite.Kind == Sprite_Kind::Leaf;
+				float const c = std::cos(sprite.Angle);
+				float const n = std::sin(sprite.Angle);
+				float const hx = sprite.Size;
+				float const hy = sprite.Size * (leaf ? 0.45f : 0.75f);
+				float const corners[4][2] = {{-hx, -hy}, {hx, -hy}, {hx, hy}, {-hx, hy}};
+				float const uvs[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
+				for (int corner = 0; corner < 4; ++corner) {
+					if (leaf) {
+						glTexCoord2f(uvs[corner][0], uvs[corner][1]);
+					} else {
+						glTexCoord2f(0.5f, 0.5f);
+					}
+					glVertex2f(sprite.X + corners[corner][0] * c - corners[corner][1] * n,
+						sprite.Y + corners[corner][0] * n + corners[corner][1] * c);
+				}
+				break;
+			}
+			default: {
+				float const r = sprite.Size;
+				glTexCoord2f(0.0f, 0.0f);
+				glVertex2f(sprite.X - r, sprite.Y - r);
+				glTexCoord2f(1.0f, 0.0f);
+				glVertex2f(sprite.X + r, sprite.Y - r);
+				glTexCoord2f(1.0f, 1.0f);
+				glVertex2f(sprite.X + r, sprite.Y + r);
+				glTexCoord2f(0.0f, 1.0f);
+				glVertex2f(sprite.X - r, sprite.Y + r);
+				break;
+			}
+			}
+		}
+		glEnd();
+	}
+
+	// The picture with the world's sprites drawn into it, then the world
+	// pass (heat haze, cloud shadows, sun rays, a stormy sky); the picture
+	// answered (top row first, like the texture) for the effects or the
+	// window.
+	GLuint Draw_World(World_Picture const & world, int width, int height)
+	{
+		float const u = static_cast<float>(width) / Power_Of_Two(width);
+		float const v = static_cast<float>(height) / Power_Of_Two(height);
+		int const clipLeft = std::clamp(world.Clip[0], 0, width);
+		int const clipTop = std::clamp(world.Clip[1], 0, height);
+		int const clipRight = std::clamp(world.Clip[2], clipLeft, width);
+		int const clipBottom = std::clamp(world.Clip[3], clipTop, height);
+		auto whole = [&]() {
+			glBegin(GL_QUADS);
+			glTexCoord2f(0.0f, 0.0f);
+			glVertex2f(-1.0f, -1.0f);
+			glTexCoord2f(u, 0.0f);
+			glVertex2f(1.0f, -1.0f);
+			glTexCoord2f(u, v);
+			glVertex2f(1.0f, 1.0f);
+			glTexCoord2f(0.0f, v);
+			glVertex2f(-1.0f, 1.0f);
+			glEnd();
+		};
+		gl.UseProgram(0);
+		glMatrixMode(GL_PROJECTION);
+		glLoadIdentity();
+		gl.BindFramebuffer(GL_FRAMEBUFFER, worldFrames[0]);
+		glViewport(0, 0, width, height);
+		glBindTexture(GL_TEXTURE_2D, texture);
+		whole();
+		// The sprites over it, picture pixels with the top row first.
+		glOrtho(0.0, width, 0.0, height, -1.0, 1.0);
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(clipLeft, clipTop, clipRight - clipLeft, clipBottom - clipTop);
+		glBindTexture(GL_TEXTURE_2D, puff);
+		glEnable(GL_BLEND);
+		Draw_Passes(world.Sprites);
+		bool haze = false;
+		if (world.Haze > 0.0f && worldProgram != 0) {
+			for (World_Sprite const & sprite : world.Sprites) {
+				if (sprite.Kind == Sprite_Kind::Haze) {
+					haze = true;
+					break;
+				}
+			}
+		}
+		if (haze) {
+			gl.BindFramebuffer(GL_FRAMEBUFFER, worldFrames[2]);
+			glDisable(GL_SCISSOR_TEST);
+			glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			glClear(GL_COLOR_BUFFER_BIT);
+			glEnable(GL_SCISSOR_TEST);
+			glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+			Draw_Sprites(world.Sprites, Sprite_Pass::Haze);
+		}
+		glDisable(GL_BLEND);
+		glDisable(GL_SCISSOR_TEST);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		glLoadIdentity();
+		bool const pass = worldProgram != 0
+			&& (haze || world.Clouds > 0.0f || world.SunRays > 0.0f || world.Darkness > 0.002f);
+		if (!pass) {
+			glBindTexture(GL_TEXTURE_2D, texture);
+			return worldTargets[0];
+		}
+		gl.BindFramebuffer(GL_FRAMEBUFFER, worldFrames[1]);
+		glViewport(0, 0, width, height);
+		gl.ActiveTexture(GL_TEXTURE1);
+		glBindTexture(GL_TEXTURE_2D, worldTargets[2]);
+		gl.ActiveTexture(GL_TEXTURE0);
+		glBindTexture(GL_TEXTURE_2D, worldTargets[0]);
+		gl.UseProgram(worldProgram);
+		gl.Uniform2f(worldAt.PictureSize, static_cast<float>(width), static_cast<float>(height));
+		gl.Uniform2f(worldAt.TextureSize, static_cast<float>(Power_Of_Two(width)), static_cast<float>(Power_Of_Two(height)));
+		gl.Uniform2f(worldAt.OutputSize, static_cast<float>(width), static_cast<float>(height));
+		gl.Uniform1f(worldAt.Strength, 1.0f);
+		gl.Uniform1f(worldAt.Time, world.Time);
+		gl.Uniform4f(worldAt.Clip, static_cast<float>(clipLeft), static_cast<float>(clipTop), static_cast<float>(clipRight),
+			static_cast<float>(clipBottom));
+		gl.Uniform2f(worldAt.View, world.ViewX, world.ViewY);
+		gl.Uniform2f(worldAt.Drift, world.DriftX, world.DriftY);
+		gl.Uniform1f(worldAt.Haze, haze ? world.Haze : 0.0f);
+		gl.Uniform1f(worldAt.Clouds, world.Clouds);
+		gl.Uniform1f(worldAt.SunRays, world.SunRays);
+		gl.Uniform1f(worldAt.Darkness, world.Darkness);
+		whole();
+		gl.UseProgram(0);
+		glBindTexture(GL_TEXTURE_2D, texture);
+		return worldTargets[1];
+	}
+
+	// Without framebuffers: the sprites over the picture as shown (as the
+	// glow is drawn), within the battlefield.
+	void Draw_World_Over(World_Picture const & world, int width, int height, double scale, int left, int bottom)
+	{
+		glMatrixMode(GL_PROJECTION);
+		glLoadIdentity();
+		glOrtho(0.0, width, height, 0.0, -1.0, 1.0);
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(left + static_cast<int>(world.Clip[0] * scale), bottom + static_cast<int>((height - world.Clip[3]) * scale),
+			static_cast<int>((world.Clip[2] - world.Clip[0]) * scale + 0.5),
+			static_cast<int>((world.Clip[3] - world.Clip[1]) * scale + 0.5));
+		glBindTexture(GL_TEXTURE_2D, puff);
+		glEnable(GL_BLEND);
+		Draw_Passes(world.Sprites);
+		glDisable(GL_BLEND);
+		glDisable(GL_SCISSOR_TEST);
+		glBindTexture(GL_TEXTURE_2D, texture);
+		glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+		glLoadIdentity();
+	}
+
+	// The blended, contrast and added passes in turn.
+	static void Draw_Passes(std::vector<World_Sprite> const & sprites)
+	{
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		Draw_Sprites(sprites, Sprite_Pass::Blended);
+		glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ONE_MINUS_SRC_ALPHA);
+		Draw_Sprites(sprites, Sprite_Pass::Contrast);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+		Draw_Sprites(sprites, Sprite_Pass::Added);
+	}
+
+	void Drop_World()
+	{
+		if (puff != 0) {
+			glDeleteTextures(1, &puff);
+			puff = 0;
+		}
+		if (gl2) {
+			gl.UseProgram(0);
+			if (worldProgram != 0) {
+				gl.DeleteProgram(worldProgram);
+				worldProgram = 0;
+			}
+			if (worldFrames[0] != 0) {
+				gl.DeleteFramebuffers(3, worldFrames);
+				worldFrames[0] = worldFrames[1] = worldFrames[2] = 0;
+			}
+		}
+		if (worldTargets[0] != 0) {
+			glDeleteTextures(3, worldTargets);
+			worldTargets[0] = worldTargets[1] = worldTargets[2] = 0;
+		}
+		worldWidth = worldHeight = 0;
+		worldReady = false;
 	}
 
 	// LaserGlow=: each line a band of light across its width (strongest on
@@ -1421,6 +1893,7 @@ private:
 			}
 		}
 		if (context != nullptr) {
+			Drop_World();
 			Drop_Effects();
 			if (texture != 0) {
 				glDeleteTextures(1, &texture);
@@ -1449,6 +1922,20 @@ private:
 	GLuint targets[2] = {};
 	int targetsWidth = 0;
 	int targetsHeight = 0;
+	// WorldEffects=.
+	struct World_Uniforms
+	{
+		GLint PictureSize = -1, TextureSize = -1, OutputSize = -1, Strength = -1, Time = -1, Clip = -1, View = -1,
+			  Drift = -1, Haze = -1, Clouds = -1, SunRays = -1, Darkness = -1;
+	};
+	bool worldReady = false;
+	GLuint puff = 0;
+	GLuint worldProgram = 0;
+	World_Uniforms worldAt;
+	GLuint worldFrames[3] = {};
+	GLuint worldTargets[3] = {};
+	int worldWidth = 0;
+	int worldHeight = 0;
 	std::chrono::steady_clock::time_point started;
 	std::thread thread;
 	std::mutex guard;
@@ -1715,6 +2202,8 @@ void Video_Settings(INIClass & ini)
 	vsync = ini.ReadBool("Performance", "VSync", true);
 	threadsAsked = std::clamp(ini.ReadInteger("Performance", "Threads", 0), 0, 16);
 	laserGlow = std::clamp(ini.ReadInteger("Performance", "LaserGlow", 0), 0, 100);
+	// WorldEffects= and its keys (performanceworld.h).
+	Set_World_Settings(Read_World_Settings(ini));
 	char effects[512] = {};
 	ini.ReadString("Performance", "Effects", "", effects, sizeof(effects));
 	effectsText = effects;
@@ -1812,7 +2301,7 @@ Platform::IDirectDrawSurface * Under(Surface * surface)
 
 void Laser_Frame(Surface * surface)
 {
-	if (!Laser_Glow_On()) {
+	if (!Laser_Glow_On() && !World_On()) {
 		return;
 	}
 	std::lock_guard<std::mutex> hold(glowGuard);
@@ -1830,13 +2319,17 @@ void Laser_Glow(Surface * surface, Point2D const & start, Point2D const & end, C
 	if (!glowFrame || Under(surface) != glowSurface || glowPending.size() >= 4096) {
 		return;
 	}
-	glowPending.push_back(Glow_Line{static_cast<float>(start.X), static_cast<float>(start.Y), static_cast<float>(end.X),
-		static_cast<float>(end.Y), color.R / 255.0f, color.G / 255.0f, color.B / 255.0f, std::clamp(intensity, 0.0f, 1.0f)});
+	// The beam is drawn within ViewBounds, its points from that corner.
+	float const left = static_cast<float>(std::max(DSurface::ViewBounds.X, 0));
+	float const top = static_cast<float>(std::max(DSurface::ViewBounds.Y, 0));
+	glowPending.push_back(Glow_Line{start.X + left, start.Y + top, end.X + left, end.Y + top, color.R / 255.0f,
+		color.G / 255.0f, color.B / 255.0f, std::clamp(intensity, 0.0f, 1.0f)});
 }
 
 void Laser_Shown(Surface * from, RectangleStruct const & fromRect, RectangleStruct const & toRect)
 {
-	if (!Laser_Glow_On() || fromRect.Width <= 0 || fromRect.Height <= 0 || toRect.Width <= 0 || toRect.Height <= 0) {
+	if ((!Laser_Glow_On() && !World_On()) || fromRect.Width <= 0 || fromRect.Height <= 0 || toRect.Width <= 0
+		|| toRect.Height <= 0) {
 		return;
 	}
 	Platform::DDRect const src{fromRect.X, fromRect.Y, fromRect.X + fromRect.Width, fromRect.Y + fromRect.Height};
@@ -1847,6 +2340,23 @@ void Laser_Shown(Surface * from, RectangleStruct const & fromRect, RectangleStru
 std::vector<Glow_Line> Shown_Glow()
 {
 	return Glow_Now(nullptr);
+}
+
+void Hand_World(Surface * surface, std::vector<World_Sprite> && sprites, World_Picture const & frame)
+{
+	std::lock_guard<std::mutex> hold(glowGuard);
+	if (!glowFrame || Under(surface) != glowSurface || glowSurface == nullptr) {
+		return;
+	}
+	worldPending = std::move(sprites);
+	worldFrame = frame;
+	worldFrame.Sprites.clear();
+	worldFrame.Shown = true;
+}
+
+World_Picture World_Now()
+{
+	return World_Now_Locked();
 }
 
 } // namespace Performance

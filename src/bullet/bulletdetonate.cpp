@@ -41,6 +41,7 @@
 #include "library/gamma5.h"
 #include "library/gamma6.h"
 #include "library/library.h"
+#include "library/performanceworld.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "radsite/radsiteclass.h"
@@ -180,6 +181,9 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		Library::Delta4::Return_Weapon(this, coords);
 		// LIBRARY Delta2 Interceptor= (Phobos 0.2; 0.3's strength): a projectile hit.
 		Library::Delta2::Interceptor_Hit(Owner, Target, this);
+		// LIBRARY Performance (YR OS's own) Debris=, Dust=, Smoke=: the
+		// blast's sparks, pieces, dust and smoke (the picture only).
+		Library::Performance::World_Blast(coords, WH, Health);
 	}
 
 	WarheadTypeClass * const warhead = WH;

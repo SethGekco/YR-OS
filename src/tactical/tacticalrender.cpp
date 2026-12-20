@@ -30,6 +30,7 @@
 #include "library/gamma11.h"
 #include "library/delta6.h"
 #include "library/library.h"
+#include "library/performanceworld.h"
 #include "linetrail/linetrail.h"
 #include "map/mapclass.h"
 #include "map/mouseclass.h"
@@ -712,6 +713,11 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 	EBolt::DrawAll();                    // 0x4C2830
 	LineTrail::UpdateAll();              // 0x556D40
 	RadBeam::DrawAll();                  // 0x6591B0
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (YR OS's own) WorldEffects=: what the
+		// battlefield gives off this frame, for the graphics card.
+		Library::Performance::World_Frame(DSurface::Temp);
+	}
 	DrawRadialIndicators();              // 0x6DBE20
 	BeaconManagerClass::Instance.Draw(DSurface::Temp, bounds); // 0x89C3B0; 0x430AC0
 	DrawBand();                          // 0x6DA180
