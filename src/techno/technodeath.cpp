@@ -583,6 +583,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		}
 		return result;
 	}
+	// LIBRARY Delta6 CombatAlert= (Phobos 0.5): the player's techno hurt.
+	if (Library::Points && result != DamageState::Unaffected && *damage > 0) {
+		Library::Delta6::Combat_Alert(this, warhead, attacker, attackingHouse);
+	}
 	if (result == DamageState::NowYellow) {
 		TechnoTypeClass const * const type = GetTechnoType();
 		if (type->VoiceFeedback.Count > 0 && Randomizer::Global.RandomRanged(0, 99) < 30 // +0x4D8

@@ -23,6 +23,8 @@
 #include "ini/cciniclass.h"
 #include "library/alpha5.h"
 #include "library/library.h"
+#include "library/delta6.h"
+#include "radar/radareventclass.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -619,6 +621,98 @@ void TestDamageMultipliers()
 	Ready(victim, 200);
 }
 
+// LIBRARY Delta6 CombatAlert= (Phobos 0.5): the player's techno hurt
+// raises a radar event; the frames between alerts, the view, an ally's
+// damage and the warhead hold it back.
+void TestCombatAlert()
+{
+	WarheadTypeClass * const quiet = new WarheadTypeClass("D6CAQUIET"); // kept
+	for (double & verses : quiet->Verses) {
+		verses = 1.0;
+	}
+	quiet->AffectsAllies = true;
+	CCINIClass ini;
+	ini.WriteString("AudioVisual", "CombatAlert", "yes");
+	ini.WriteString("AudioVisual", "CombatAlert.SuppressIfInScreen", "no");
+	ini.WriteString("AudioVisual", "CombatAlert.UseEVA", "no");
+	ini.WriteString("D6CAQUIET", "CombatAlert.Suppress", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(quiet, &ini);
+		Library::Read_Warhead_Type(fx->warhead, &ini);
+	};
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &fx->me;
+	int const savedFrame = Unsorted::CurrentFrame;
+	Tank victim;
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	FakeUnit own;
+	Ready(own, &fx->me);
+	auto hit = [&](ObjectClass * attacker, WarheadTypeClass * warhead, int frame) {
+		Unsorted::CurrentFrame = frame;
+		Ready(victim, 200);
+		int const before = RadarEventClass::Array.Count;
+		int damage = 20;
+		Hit(victim, damage, false, attacker, warhead);
+		int const made = RadarEventClass::Array.Count - before;
+		// Taken back (left as made, a new combat event near one still
+		// shown is merged into it, gamemd's rule for the kind).
+		while (RadarEventClass::Array.Count > before) {
+			::operator delete(RadarEventClass::Array.Items[RadarEventClass::Array.Count - 1]);
+			--RadarEventClass::Array.Count;
+		}
+		return made;
+	};
+
+	read(Library::Id::Delta5);
+	CheckIs("delta5: no event", hit(&enemy, nullptr, 1000), 0);
+	read(Library::Id::Delta6);
+	CheckIs("delta6: the player's tank hit by an enemy: an event", hit(&enemy, nullptr, 1000), 1);
+	CheckIs("delta6: 100 frames on: within CombatAlert.Interval=150", hit(&enemy, nullptr, 1100), 0);
+	CheckIs("delta6: 150 frames on: another", hit(&enemy, nullptr, 1150), 1);
+	CheckIs("delta6: its own house's damage: held back", hit(&own, nullptr, 2000), 0);
+	CheckIs("delta6: CombatAlert.Suppress=yes: held back", hit(&enemy, quiet, 2000), 0);
+	CheckIs("delta6: ... the next warhead alerts", hit(&enemy, nullptr, 2000), 1);
+	victim.Owner = &fx->them;
+	{
+		Unsorted::CurrentFrame = 4000;
+		int const before = RadarEventClass::Array.Count;
+		int damage = 20;
+		Hit(victim, damage, false, &own);
+		CheckIs("delta6: another player's: none", RadarEventClass::Array.Count - before, 0);
+	}
+	Library::Delta6::Reset_Alert();
+	read(Library::Id::Delta6);
+	Unsorted::CurrentFrame = 5000;
+	Ready(victim, 200);
+	CheckIs("delta6: the answer without voices or EVA: the event alone",
+		Library::Delta6::Combat_Alert(&victim, fx->warhead, &enemy, nullptr), 1);
+	ini.WriteString("AudioVisual", "CombatAlert.SuppressIfInScreen", "yes");
+	read(Library::Id::Delta6);
+	CheckIs("delta6: SuppressIfInScreen=yes: (5, 5) is in the view", hit(&enemy, nullptr, 6000), 0);
+	ini.WriteString("AudioVisual", "CombatAlert.SuppressIfInScreen", "no");
+	fx->tank->Insignificant = true;
+	read(Library::Id::Delta6);
+	CheckIs("delta6: an Insignificant type: none by default", hit(&enemy, nullptr, 7000), 0);
+	fx->tank->Insignificant = false;
+	{
+		read(Library::Id::Delta6);
+		Unsorted::CurrentFrame = 8000;
+		Ready(victim, 10);
+		int const before = RadarEventClass::Array.Count;
+		int damage = 50;
+		Hit(victim, damage, false, &enemy);
+		CheckIs("delta6: killed: none", RadarEventClass::Array.Count - before, 0);
+	}
+	Library::Clear();
+	HouseClass::CurrentPlayer = savedPlayer;
+	Unsorted::CurrentFrame = savedFrame;
+	Ready(victim, 200);
+}
+
 void TestDeath()
 {
 	Seams seams;
@@ -1063,6 +1157,7 @@ int main()
 	TestBerserk();
 	TestWarheadConditions();
 	TestDamageMultipliers();
+	TestCombatAlert();
 	TestDeath();
 	TestDelayKill();
 	TestYellowAndDisguise();

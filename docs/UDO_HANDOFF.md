@@ -4868,3 +4868,35 @@ byte-matches VC6 as the baseline. Not in a game.
 
 **Port:** Multiplied_Damage at the top of Udo's Revenge's defences branch
 in TechnoClass::ReceiveDamage, before the armour divide.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) combat alert
+
+**Files:** src/library/delta6alert.cpp (new: Read_Alert_Rules,
+Read_Alert_Techno, Read_Alert_Warhead, Combat_Alert, Reset_Alert),
+src/library/delta6.h, src/library/delta6.cpp (reset),
+src/library/library.cpp (readers), src/techno/technodeath.cpp
+(ReceiveDamage asks it after a hurt that left the techno alive);
+tests/w12u_receivedamage_test.cpp. All under Library::Points.
+
+**What:** [AudioVisual] CombatAlert= (no) and its keys (.Default=,
+.IgnoreBuilding= yes, .SuppressIfInScreen= yes, .Interval= 150,
+.SuppressIfAllyDamage= yes, .MakeAVoice= yes, .UseFeedbackVoice=,
+.UseAttackVoice=, .UseEVA= yes); a TechnoType's CombatAlert= (else
+.Default=, else not Insignificant=/Spawned=), .NotBuilding=, its own voice
+switches and .EVA= (EVA_UnitsInCombat); a warhead's CombatAlert.Suppress=
+(else Ares' Malicious=no or Delta 4's Nonprovocative=). A techno of the
+player at this computer that takes damage and lives raises a radar event
+of kind 0 at its cell and plays its feedback voice, else attack voice, else
+the EVA. Modelled: the view's rectangle for "in screen", one interval
+clock, its own house as an ally, the voice by the frame number (no random
+draw: the alert runs on one computer only).
+
+**Checked:** w12u_receivedamage_test through ReceiveDamage: Delta 5 none;
+an enemy's hit; within the interval none; after it one; its own house's
+damage; a suppressing warhead; another player's techno; the answer with no
+voices or EVA; in the view held back; an Insignificant type; killed none.
+Native and win32. technodeath.cpp byte-matches VC6 as the baseline. Not in
+a game; no sound heard.
+
+**Port:** Combat_Alert after Udo's Revenge's ReceiveDamage result, before
+its yellow-health voice.

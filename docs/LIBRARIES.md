@@ -2345,7 +2345,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Extending Power to all TechnoTypes (0.5) | tags | planned |
 | New Parabola trajectory (0.5) | tags | planned |
 | Type select for buildings (0.5) | tags | planned |
-| Raise alert when technos are taking damage (0.5) | tags | planned |
+| Raise alert when technos are taking damage (0.5) | tags | built 12-20 (delta6alert.cpp Combat_Alert after TechnoClass::ReceiveDamage's hurt, not killed: the player at this computer's techno gets a radar event of gamemd's combat kind (0, merged with a near one as gamemd does) and, with `CombatAlert.MakeAVoice`, its feedback voice, else its attack voice, else the EVA `CombatAlert.EVA` (EVA_UnitsInCombat); [AudioVisual] `CombatAlert` (no), `.Default`, `.IgnoreBuilding`, `.SuppressIfInScreen` (the view's rectangle, modelled), `.Interval` (150, one clock, modelled), `.SuppressIfAllyDamage` (its own house counts, modelled), `.UseFeedbackVoice`, `.UseAttackVoice`, `.UseEVA`; a type's own and `.NotBuilding`; a warhead's `CombatAlert.Suppress` (not given: Ares' `Malicious=no` or `Nonprovocative`); a voice picked by the frame number, no random draw, modelled; tests/w12u_receivedamage_test.cpp) |
 | Enhanced Bombard trajectory (0.5) | tags | planned |
 | Toggle waypoint for building (0.5) | tags | planned |
 | Bunkerable checks dehardcode (0.5) | tags | built 12-20 (delta6keys.cpp Bunkerable_Anyway; TechnoClass::CanEnterBunker: from Delta 6, a VehicleType's `BunkerableAnyway=` (no): yes skips gamemd's turret, turret weapon and Hover tests; Bunkerable=yes is still needed and a vehicle a squid holds still stays out; tests/delta6small_test.cpp). Not checked in a game |

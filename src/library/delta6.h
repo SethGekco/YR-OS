@@ -596,6 +596,18 @@ void Read_Damage_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 int Multiplied_Damage(TechnoClass const * target, int damage, WarheadTypeClass const * warhead,
 	ObjectClass const * attacker, HouseClass const * attackingHouse);
 void Reset_Damage();
+
+// The combat alert (delta6alert.cpp): [AudioVisual] CombatAlert= and its
+// keys, a TechnoType's CombatAlert.*, a warhead's CombatAlert.Suppress=.
+// Combat_Alert after `techno` took damage that left it alive: the radar
+// event and the sound; answers 0 for no alert, 1 for the event alone, 2
+// the feedback voice, 3 the attack voice, 4 the EVA.
+void Read_Alert_Rules(CCINIClass * ini);
+void Read_Alert_Techno(TechnoTypeClass * type, INIClass * ini);
+void Read_Alert_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+int Combat_Alert(TechnoClass * techno, WarheadTypeClass const * warhead, ObjectClass const * attacker,
+	HouseClass const * attackingHouse);
+void Reset_Alert();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();
