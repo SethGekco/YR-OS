@@ -28,6 +28,7 @@
 #include "game/globals.h"
 #include "mission/missioncontrolclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "ini/cciniclass.h"
 #include "platform/com.h"
 #include "runtime/gamenew.h"
@@ -441,6 +442,46 @@ void TestParatrooper(Things & t)
 	// Nobody aboard: nothing, not even the ammunition.
 	jet.Drop_Paratrooper();
 	Check("paratrooper: nobody aboard", jet.Ammo == 3);
+
+	// LIBRARY Delta6 ParadropMission=, AIParadropMission= (Phobos 0.5): a
+	// vehicle out under its parachute is given a mission (gamemd and
+	// Delta 5: none, the infantry's own SpawnParachuted gives one).
+	auto drop = [&]() {
+		jet.Ammo = 3;
+		jet.Passengers.AddPassenger(&trooper);
+		trooper.Answers = {0};
+		trooper.Asked.clear();
+		trooper.QueuedMission = Mission::None;
+		jet.Drop_Paratrooper();
+		return trooper.QueuedMission;
+	};
+	CCINIClass ini;
+	std::strcpy(t.TrooperType.ID, "W13FPARA");
+	auto choose = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(&t.TrooperType, &ini);
+	};
+	t.House.IsHumanPlayer = false;
+	choose(Library::Id::Delta5);
+	Check("delta5, paratrooper: an AI's vehicle, no mission", drop() == Mission::None);
+	choose(Library::Id::Delta6);
+	Check("delta6, paratrooper: an AI's vehicle hunts", drop() == Mission::Hunt);
+	t.House.IsHumanPlayer = true;
+	Check("delta6, paratrooper: a player's guards", drop() == Mission::Guard);
+	ini.WriteString("General", "ParadropMission", "Area Guard");
+	ini.WriteString("W13FPARA", "AIParadropMission", "Sticky");
+	ini.WriteString("W13FPARA", "ParadropMission", "NoSuchMission");
+	choose(Library::Id::Delta6);
+	Check("delta6, paratrooper: [General] ParadropMission=Area Guard (the type's not a mission)",
+		drop() == Mission::Area_Guard);
+	t.House.IsHumanPlayer = false;
+	Check("delta6, paratrooper: the type's AIParadropMission=Sticky", drop() == Mission::Sticky);
+	Library::Clear();
+	jet.Passengers.RemoveFirstPassenger();
+	trooper.QueuedMission = Mission::None;
+	t.TrooperType.ID[0] = '\0';
 }
 
 void TestOverfly(Things & t)

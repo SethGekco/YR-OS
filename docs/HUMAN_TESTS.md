@@ -204,7 +204,10 @@ Delta 4 series):
     should call strikes on vehicles, the planes attacking the vehicle
     itself; one whose airstrike weapon is its primary should no longer
     fire at a vehicle by default (Delta 3 to 5: it does, as the original
-    game); `AllowAirstrike=no` on a type should stop every strike on it.
+    game); `AllowAirstrike=no` on a type should stop every strike on it;
+  - vehicles an AI paradrops should hunt once landed (Delta 3 to 5: they
+    guard), and `ParadropMission=` / `AIParadropMission=` should set the
+    mission of a player's and an AI's dropped units.
   Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
@@ -245,12 +248,12 @@ Delta 4 series):
 - **Rows waiting on a failing case** (43). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (334, picked by keywords):
+- **Built rows only a person can judge** (335, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the Delta 6 rows not built yet (461 of 513), and Delta 7
+Not on that list: the Delta 6 rows not built yet (459 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

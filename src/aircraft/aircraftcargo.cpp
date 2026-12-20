@@ -8,6 +8,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -173,6 +174,12 @@ void AircraftClass::Drop_Paratrooper()
 					// LIBRARY Gamma12 "Paradropping from Player-Loaded
 					// Aircraft" (Ares 3.0): out of the aircraft.
 					Library::Gamma12::Dropped(this, trooper);
+					// LIBRARY Delta6 ParadropMission=, AIParadropMission=
+					// (Phobos 0.5).
+					int const mission = Library::Delta6::Paradrop_Mission(trooper);
+					if (mission >= 0) {
+						trooper->QueueMission(static_cast<Mission>(mission), false); // slot 122
+					}
 				}
 				CoordStruct const here = Location; // +0x9C
 				VocClass::PlayAt(RulesClass::Instance->ChuteSound, here, nullptr); // +0x71C; 0x7509E0

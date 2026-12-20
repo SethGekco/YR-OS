@@ -917,6 +917,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 3) {
 			Delta1::Read_Techno_Type(type, ini);
 			Delta6::Read_Airstrike_Techno(type, ini);
+			Delta6::Read_Paradrop_Techno(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
 			Delta2::Read_Shield_Keys(type, ini);
@@ -1103,6 +1104,7 @@ void Read_General(CCINIClass * ini)
 			Delta4::Read_Shadow_Rules(ini);
 			Delta4::Read_Color_Rules(ini);
 			Delta4::Read_Landing_Rules(ini);
+			Delta6::Read_Paradrop_Rules(ini);
 			Delta4::Read_Weed_Rules(ini);
 			Delta4::Read_Effect_Types(ini);
 			Delta4::Read_Variable_Rules(ini);

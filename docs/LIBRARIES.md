@@ -2028,7 +2028,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 
 | Change | Kind | State |
 |---|---|---|
-| Vehicles paradropped by AI players now default to Hunt mission instead of Guard, matching what infantry do. This can be customized by setting AIParadropMission on the VehicleType, defaults to [General] -> AIParadropMission. (0.5) | vanilla change | planned |
+| Vehicles paradropped by AI players now default to Hunt mission instead of Guard, matching what infantry do. This can be customized by setting AIParadropMission on the VehicleType, defaults to [General] -> AIParadropMission. (0.5) | vanilla change | built 12-19 (delta6paradrop.cpp: [General] ParadropMission= (Guard), AIParadropMission= (Hunt) and a TechnoType's own, read in Delta 6; AircraftClass::Drop_Paratrooper gives the dropped techno the one for its house, once out under its parachute; gamemd gives a vehicle none, an infantry Guard or Hunt in its SpawnParachuted; a name that is no mission is not taken, modelled); tests/w13f_cargo_test.cpp |
 | IsSimpleDeployer units now obey deploying facing constraint even without deploying animation if DeployDir is explicitly set on the unit. (0.5) | vanilla change | planned |
 | Vertical=true projectiles now default to completely downwards initial trajectory/facing regardless of if their projectile image has Voxel=true or not. This behavior can be reverted by setting VerticalInitialFacing=false on projectile in rulesmd.ini. (0.5) | vanilla change | built 12-19 (delta6projectiles.cpp VerticalInitialFacing=, read in Delta 6; TechnoClass::Fire's voxel pitch, straight down at a target below and level otherwise, for a Voxel= or Vertical= one by default; an Arcing= one's throw still first): Delta 3 to 5 give it to a Voxel= image only, as gamemd; tests/w13a_fire_test.cpp |
 | Vertical=true projectiles no longer move horizontally if fired by aircraft by default. To re-enable this behaviour set Vertical.AircraftFix=false on the projectile. (0.5) | vanilla change | built 12-19 (delta6projectiles.cpp Vertical.AircraftFix=, yes; AircraftClass::Fire sets a Vertical= shot's direction straight down, its launch length kept, in place of gamemd's level turn along the body for ROT 0 and its aim for ROT 1); modelled: the direction set whatever the pitch (the docs: drops straight down); tests/w13f_fire_test.cpp |
@@ -2276,7 +2276,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | AllowBerzerkOnAllies (0.5) | tags | planned |
 | Customize whether weapon can be used to targeting ironcurtained technos or not (0.5) | tags | planned |
 | Customizable disk drain logic (0.5) | tags | planned |
-| Customizable paradropped unit missions (0.5) | tags | planned |
+| Customizable paradropped unit missions (0.5) | tags | built 12-19 (with the AIParadropMission= migration row above) |
 | Customizable paradrop delay (0.5) | tags | planned |
 | Option to scale PowerSurplus setting if enabled to current power drain with PowerSurplus.ScaleToDrainAmount (0.5) | tags | planned |
 | Global default value for DefaultToGuardArea (0.5) | tags | planned |

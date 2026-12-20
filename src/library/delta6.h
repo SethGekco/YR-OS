@@ -9,6 +9,8 @@
 
 class AbstractClass;
 class BulletTypeClass;
+class CCINIClass;
+class FootClass;
 class INIClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
@@ -57,8 +59,18 @@ bool Airstrike_Allowed(WarheadTypeClass const * warhead, AbstractClass const * t
 // an InvisibleInGame= building), 0 otherwise; -1 before Delta 6.
 int Airstrike_Cursor(WarheadTypeClass const * warhead, AbstractClass const * object);
 
+// Paradropped technos' missions (delta6paradrop.cpp): [General] and a
+// [TechnoType]'s ParadropMission= (Guard) and AIParadropMission= (Hunt),
+// read by Read_General and Read_Techno_Type.
+void Read_Paradrop_Rules(CCINIClass * ini);
+void Read_Paradrop_Techno(TechnoTypeClass * type, INIClass * ini);
+// AircraftClass::Drop_Paratrooper: the mission the dropped techno is
+// given (a Mission value); -1 before Delta 6.
+int Paradrop_Mission(FootClass const * foot);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
+void Reset_Paradrop();
 void Reset_Projectiles();
 // Library::Clear: all of Delta 6's state.
 void Reset();

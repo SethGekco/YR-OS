@@ -1341,3 +1341,38 @@ any slot asks whether the target is eligible:
 - Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches five engine files.
+
+### Delta 6: paradropped units' missions (2026-12-19)
+
+**Files:**
+- `src/library/delta6paradrop.cpp` (new) and `src/library/delta6.h`.
+- `src/library/delta6.cpp` (`Reset`).
+- `src/library/library.cpp` (`Read_General`, `Read_Techno_Type`).
+- `src/aircraft/aircraftcargo.cpp` (`Drop_Paratrooper`).
+- `tests/w13f_cargo_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is Phobos 0.5's migration item 1 and its "Customizable
+paradropped unit missions". gamemd gives no mission to a vehicle an
+aircraft drops, so the vehicle guards. A dropped infantry gets Guard or
+Hunt in `InfantryClass::SpawnParachuted`.
+
+**What it changes in the game.** In Delta 6, a techno an aircraft drops
+gets a mission once it is out under its parachute. The mission depends on
+whether its house is controlled by a human.
+- **The keys:** `[General] ParadropMission=` (default Guard) and
+  `AIParadropMission=` (default Hunt). A TechnoType can set its own; when
+  it doesn't, the `[General]` ones apply.
+- **Mission names:** they are matched against gamemd's MissionControl
+  names, for example `Area Guard`. A name that isn't a mission is skipped
+  (modelled).
+- **Result:** an AI's paradropped vehicles now hunt. Infantry are
+  unchanged by default.
+- **Before Delta 6:** no keys are read.
+
+**Checked:** `w13f_cargo_test` and `library_test` pass on native and win32.
+`w13f_fire_test` and `w11m_parachute_test` pass on native. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file,
+`aircraftcargo.cpp`.
