@@ -11,6 +11,7 @@ class AbstractClass;
 class BulletTypeClass;
 class CCINIClass;
 class FootClass;
+class CellClass;
 class HouseClass;
 class INIClass;
 class TechnoClass;
@@ -103,6 +104,11 @@ bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int dam
 // player (freed to its first owner, then taken): selected again
 // (delta6fixes.cpp); nothing before Delta 6.
 void Keep_Selected(TechnoClass * techno, bool wasSelected);
+
+// The sub-cell bits (OccupationFlags 0x4, 0x8, 0x10) the cell's terrain
+// objects (trees) hold, which are no soldier's (delta6fixes.cpp); 0 before
+// Delta 6.
+unsigned Tree_Bits(CellClass const * cell);
 
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();

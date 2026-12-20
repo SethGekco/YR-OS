@@ -20,6 +20,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
+#include "library/library.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -380,6 +381,34 @@ int main()
 		cell.AltInfantryOwnerIndex = 2;
 		soldier.InfantryClass::UnmarkAllOccupationBits(CoordStruct{3 * 256 + 0xC0, 2 * 256 + 0x40, 416});
 		Check("on the bridge: the bridge's position", cell.AltOccupationFlags == 0 && cell.AltInfantryOwnerIndex == -1);
+
+		// A tree in the cell holding bit 0x4 (TemperateOccupationBits 1):
+		// gamemd keeps the soldier's house as the cell's owner.
+		ScenarioClass scenario;
+		ScenarioClass::Instance = &scenario;
+		scenario.Theater = 0;
+		TerrainTypeClass treeType;
+		treeType.TemperateOccupationBits = 1;
+		FakeTerrain tree;
+		tree.Type = &treeType;
+		cell.FirstObject = &tree;
+		cell.OccupationFlags = 0x14;
+		cell.InfantryOwnerIndex = 5;
+		soldier.InfantryClass::UnmarkAllOccupationBits(CoordStruct{3 * 256 + 0xC0, 2 * 256 + 0xC0, 0});
+		Check("a tree's bit left: the owner kept (gamemd)", cell.OccupationFlags == 0x04 && cell.InfantryOwnerIndex == 5);
+		// LIBRARY Delta6 (Phobos 0.5's fix): the tree's bit is no soldier's.
+		Library::Select(Library::Id::Delta6);
+		cell.OccupationFlags = 0x14;
+		soldier.InfantryClass::UnmarkAllOccupationBits(CoordStruct{3 * 256 + 0xC0, 2 * 256 + 0xC0, 0});
+		Check("delta6: a tree's bit left, the owner forgotten", cell.OccupationFlags == 0x04 && cell.InfantryOwnerIndex == -1);
+		// A soldier still at another outer position keeps it.
+		cell.OccupationFlags = 0x1C;
+		cell.InfantryOwnerIndex = 5;
+		soldier.InfantryClass::UnmarkAllOccupationBits(CoordStruct{3 * 256 + 0xC0, 2 * 256 + 0xC0, 0});
+		Check("delta6: another soldier left, the owner kept", cell.OccupationFlags == 0x0C && cell.InfantryOwnerIndex == 5);
+		Library::Clear();
+		cell.FirstObject = nullptr;
+		ScenarioClass::Instance = nullptr;
 
 		FakeAnim anim;
 		cell.OccupationFlags = 0x1D;

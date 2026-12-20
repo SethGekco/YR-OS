@@ -42,7 +42,11 @@ void InfantryClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 	if (coords.Z < Unsorted::BridgeHeight + ground) {
 		unsigned const low = (cell->OccupationFlags & 0xFFu) & ~(1u << (bit & 31)) & 0xFFu;
 		cell->OccupationFlags = (cell->OccupationFlags & ~0xFFu) | low;
-		if ((low & 0x1C) == 0) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): a tree's bits (the same
+		// 0x4, 0x8, 0x10) are no soldier's; gamemd keeps the owner while
+		// a tree stands there, and the cell stays an enemy's to others.
+		unsigned const held = Library::Points ? low & ~Library::Delta6::Tree_Bits(cell) : low;
+		if ((held & 0x1C) == 0) {
 			cell->InfantryOwnerIndex = -1;
 		}
 	} else {

@@ -25,6 +25,11 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "cell/cellclass.h"
+#include "library/delta3.h"
+#include "scenario/scenarioclass.h"
+#include "terrain/terrainclass.h"
+#include "terraintype/terraintypeclass.h"
 
 namespace Library {
 namespace Delta6 {
@@ -51,6 +56,27 @@ bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int dam
 		return false;
 	}
 	return damage <= 0 || owner->IsAlliedWith(attacker->GetOwningHouse());
+}
+
+unsigned Tree_Bits(CellClass const * cell)
+{
+	if (!In_Series() || cell == nullptr) {
+		return 0;
+	}
+	unsigned bits = 0;
+	for (ObjectClass const * object = cell->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4; +0x30
+		if (object->WhatAmI() != AbstractType::Terrain || Delta3::Passable_Terrain(object)) {
+			continue;
+		}
+		TerrainTypeClass const * const type = static_cast<TerrainClass const *>(object)->Type;
+		if (type == nullptr) {
+			continue;
+		}
+		int const taken = ScenarioClass::Instance->Theater == 1 ? type->SnowOccupationBits // +0x1258; +0x2AC
+			: type->TemperateOccupationBits; // +0x2A8
+		bits |= static_cast<unsigned>(taken & 7) << 2; // 1, 2, 4 -> 0x4, 0x8, 0x10
+	}
+	return bits;
 }
 
 void Keep_Selected(TechnoClass * techno, bool wasSelected)

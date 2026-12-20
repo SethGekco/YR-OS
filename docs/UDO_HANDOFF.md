@@ -1955,3 +1955,36 @@ shadow, as vehicles keep theirs in `Draw_A_SHP`.
 checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: a soldier passing a tree no longer claims the cell (2026-12-19)
+
+**Files:**
+- `src/infantry/infantryclass.cpp` (`InfantryClass::UnmarkAllOccupationBits`).
+- `src/library/delta6fixes.cpp` and `src/library/delta6.h` (new
+  `Tree_Bits`).
+- `tests/objectmark_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog.
+- A soldier marks its sub-cell bit and sets the cell's
+  `InfantryOwnerIndex` to its house.
+- When it leaves, the owner is forgotten only once bits 0x4, 0x8 and
+  0x10 are all clear.
+- A tree (`TerrainClass`) sets those same bits, from
+  `TemperateOccupationBits` or `SnowOccupationBits`. So after one soldier
+  walks through a tree cell, the cell stays that house's.
+- Every other house's units then read the cell as enemy infantry:
+  `MoveNo` for unarmed soldiers, and "destroyable" for vehicles and armed
+  soldiers.
+
+**What it changes in the game (Delta 6 only):** when the owner test is
+made, the bits held by the cell's non-passable terrain objects don't
+count. The owner is forgotten when no soldier's outer position is left.
+A Phobos `IsPassable=yes` terrain object takes no bits, so it isn't
+masked.
+
+**Checked:** `objectmark_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. `Tree_Bits` walks the cell's ground object
+list.
