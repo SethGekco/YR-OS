@@ -4,6 +4,7 @@
 #include "library/delta1.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma5.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -172,6 +173,19 @@ void UnitClass::UpdateFiring()
 			}
 			QueueMission(Mission::Unload, false); // slot 122, 0x10
 			return;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 NoTurret.TrackTarget= (Phobos 0.5): a vehicle
+			// without a turret turns to its target while it rearms (REARM).
+			if (error == 3 && Library::Delta6::Tracks_Target(this) && Destination == nullptr
+				&& !LocomotorIsMoving(Locomotor)) {
+				DirStruct toTarget;
+				GetTargetDirection(&toTarget, Target);
+				PrimaryFacing.SetDesired(toTarget);
+				DirStruct desired;
+				PrimaryFacing.GetDesired(&desired);
+				SecondaryFacing.SetDesired(desired);
+			}
 		}
 		switch (error) {
 		case 0: { // OK

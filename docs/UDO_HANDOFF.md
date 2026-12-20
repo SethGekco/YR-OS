@@ -3899,3 +3899,23 @@ tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) NoTurret.TrackTarget
+
+**Files:** src/library/delta6keys.cpp, delta6.h; src/unit/unitupdate.cpp
+(UpdateFiring, before the fire error switch); tests/delta6small_test.cpp.
+
+**What:** `[General]` and a VehicleType's `NoTurret.TrackTarget=` (no),
+read only when Delta 6 is chosen. When the fire error is REARM (3) and
+the vehicle has Turret=no, no destination and is not moving, it turns its
+body (and the secondary facing with it) to the target as gamemd does for
+FACING.
+
+**Not built:** jumpjets firing an OmniFire weapon with
+OmniFire.TurnToTarget= (that key is not in YR OS).
+
+**Checked:** delta6small_test and the update, Delta 1 and unit tests pass
+on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

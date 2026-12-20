@@ -61,6 +61,8 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): `RateDown.Delay=`, `RateDown.Reset=`,
   `RateDown.Cover.Value=` and `RateDown.Cover.AmmoBelow=`. Tested by unit
   tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `NoTurret.TrackTarget=` (not for a jumpjet's
+  OmniFire weapon). Tested by unit tests only, not in a game.
 
 ## 2026.12.20
 

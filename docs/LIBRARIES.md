@@ -2349,7 +2349,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Enhanced Bombard trajectory (0.5) | tags | planned |
 | Toggle waypoint for building (0.5) | tags | planned |
 | Bunkerable checks dehardcode (0.5) | tags | built 12-20 (delta6keys.cpp Bunkerable_Anyway; TechnoClass::CanEnterBunker: from Delta 6, a VehicleType's `BunkerableAnyway=` (no): yes skips gamemd's turret, turret weapon and Hover tests; Bunkerable=yes is still needed and a vehicle a squid holds still stays out; tests/delta6small_test.cpp). Not checked in a game |
-| No turret unit turn to the target (0.5) | tags | planned |
+| No turret unit turn to the target (0.5) | tags | built in part 12-20 (delta6keys.cpp Tracks_Target; UnitClass::UpdateFiring: from Delta 6, `[General]` and a VehicleType's `NoTurret.TrackTarget=` (no): yes, a vehicle without a turret turns to its target while its weapon rearms too (the fire error REARM), when it has no destination and is not moving, as gamemd turns it for FACING; tests/delta6small_test.cpp). Not built: the jumpjet's OmniFire weapon with OmniFire.TurnToTarget=. Not checked in a game |
 | Damage multipliers (0.5) | tags | planned |
 | Customizable duration for electric bolts (0.5) | tags | built 12-20 (delta6combat.cpp Bolt_Duration; TechnoClass::CreateEBolt: from Delta 6, a weapon's `Bolt.Duration=` (17) frames, 1 to 31 (outside that the nearest); gamemd's bolt is drawn while its lifetime of 0x10000 is halved, and the plugin starts it at 2 to the power of the frames less one; bolts made elsewhere (an airburst's, a prism's) keep 17; tests/delta6combat_test.cpp). Not checked in a game |
 | Customizable FLH tracking for electric bolts (0.5) | tags | planned |

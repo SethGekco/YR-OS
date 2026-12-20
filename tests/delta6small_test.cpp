@@ -4,7 +4,9 @@
 // through Delta3::Super_Launched, ParadropDelay= and ParadropEndDelay=
 // (Delta6::Paradrop_Delay; the hook in Mission_ParaDropOverfly is checked
 // by the code review), the [General] DefaultToGuardArea= default and
-// BunkerableAnyway= through TechnoClass::CanEnterBunker.
+// BunkerableAnyway= through TechnoClass::CanEnterBunker, and
+// NoTurret.TrackTarget= (Tracks_Target; the turn in UnitClass::
+// UpdateFiring is checked by the code review).
 // AllowBerzerkOnAllies= is checked in w12u_receivedamage_test.
 
 #include "w12n_common.h"
@@ -327,6 +329,40 @@ void TestBunkerable()
 	Library::Clear();
 }
 
+void TestTrackTarget()
+{
+	UnitTypeClass & bare = *new UnitTypeClass("D6STBARE"); // kept
+	bare.Turret = false;
+	UnitTypeClass & stiff = *new UnitTypeClass("D6STSTIFF"); // kept
+	stiff.Turret = false;
+	UnitTypeClass & turret = *new UnitTypeClass("D6STTURRET"); // kept
+	turret.Turret = true;
+	FakeUnit bareOne;
+	bareOne.Type = &bare;
+	FakeUnit stiffOne;
+	stiffOne.Type = &stiff;
+	FakeUnit turretOne;
+	turretOne.Type = &turret;
+	CCINIClass ini;
+	ini.WriteString("General", "NoTurret.TrackTarget", "yes");
+	ini.WriteString("D6STSTIFF", "NoTurret.TrackTarget", "no");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (UnitTypeClass * type : {&bare, &stiff, &turret}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	read(Library::Id::Delta5);
+	Check("Delta5: no", !Library::Delta6::Tracks_Target(&bareOne));
+	read(Library::Id::Delta6);
+	Check("[General] yes: tracks", Library::Delta6::Tracks_Target(&bareOne));
+	Check("the type's own no", !Library::Delta6::Tracks_Target(&stiffOne));
+	Check("a turret: not asked", !Library::Delta6::Tracks_Target(&turretOne));
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -338,6 +374,7 @@ int main()
 	TestParadropDelay();
 	TestGuardDefault();
 	TestBunkerable();
+	TestTrackTarget();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

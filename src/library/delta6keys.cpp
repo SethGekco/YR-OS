@@ -31,6 +31,11 @@
 //   enter a tank bunker without a turret, a turret weapon or a SpeedType
 //   other than Hover (TechnoClass::CanEnterBunker); one a squid holds still
 //   may not.
+// - [General] and a VehicleType's NoTurret.TrackTarget= (no): yes, a
+//   vehicle without a turret turns to its target while its weapon rearms
+//   too, when it is not on its way (UnitClass::UpdateFiring; gamemd only
+//   once the weapon may fire again). A jumpjet's OmniFire weapon is not
+//   counted (no OmniFire.TurnToTarget= here).
 // The output and the damage are whole numbers, the plant's cut (modelled).
 
 #include "library/delta6.h"
@@ -59,6 +64,8 @@ bool GuardArea = false;     // [General] DefaultToGuardArea=
 std::unordered_set<TechnoTypeClass const *> guardGiven; // DefaultToGuardArea= given in a section of the type's
 std::unordered_set<TechnoTypeClass const *> quiet;
 std::unordered_set<TechnoTypeClass const *> bunkerAnyway; // BunkerableAnyway=yes
+bool trackGeneral = false; // [General] NoTurret.TrackTarget=
+std::unordered_map<TechnoTypeClass const *, bool> tracks;
 std::unordered_map<TechnoTypeClass const *, double> plantFactor;
 std::unordered_map<AnimTypeClass const *, bool> craters;
 std::unordered_set<WarheadTypeClass const *> spare;
@@ -82,11 +89,21 @@ void Read_Keys_Rules(CCINIClass * ini)
 	CraterTiberium = ini->ReadBool("General", "AnimCraterDestroyTiberium", CraterTiberium);
 	BerzerkAllies = ini->ReadBool("CombatDamage", "AllowBerzerkOnAllies", BerzerkAllies);
 	GuardArea = ini->ReadBool("General", "DefaultToGuardArea", GuardArea);
+	trackGeneral = ini->ReadBool("General", "NoTurret.TrackTarget", trackGeneral);
 }
 
 bool Berzerk_Allies()
 {
 	return In_Series() && BerzerkAllies;
+}
+
+bool Tracks_Target(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || techno->GetTechnoType()->Turret) {
+		return false;
+	}
+	auto const found = tracks.find(techno->GetTechnoType());
+	return found != tracks.end() ? found->second : trackGeneral;
 }
 
 bool Bunkerable_Anyway(TechnoClass const * techno)
@@ -98,6 +115,10 @@ void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
+	}
+	if (type->WhatAmI() == AbstractType::UnitType && ini->Exists(type->ID, "NoTurret.TrackTarget")) {
+		auto const found = tracks.find(type);
+		tracks[type] = ini->ReadBool(type->ID, "NoTurret.TrackTarget", found != tracks.end() ? found->second : trackGeneral);
 	}
 	if (type->WhatAmI() == AbstractType::UnitType && ini->Exists(type->ID, "BunkerableAnyway")) {
 		if (ini->ReadBool(type->ID, "BunkerableAnyway", bunkerAnyway.count(type) != 0)) {
@@ -229,6 +250,8 @@ void Reset_Keys()
 	guardGiven.clear();
 	quiet.clear();
 	bunkerAnyway.clear();
+	trackGeneral = false;
+	tracks.clear();
 	plantFactor.clear();
 	craters.clear();
 	spare.clear();

@@ -206,6 +206,10 @@ bool Berzerk_Allies();
 // BunkerableAnyway= (a VehicleType's): TechnoClass::CanEnterBunker skips
 // its turret, weapon and Hover tests.
 bool Bunkerable_Anyway(TechnoClass const * techno);
+// NoTurret.TrackTarget= ([General] and a VehicleType's, no): whether
+// UnitClass::UpdateFiring turns a turretless vehicle to its target while
+// it rearms.
+bool Tracks_Target(TechnoClass const * techno);
 int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage);
 
 // A techno the current player sees as its disguise, and that disguise an
