@@ -2138,3 +2138,30 @@ stays as in gamemd: passengers out, or the deploy shot.
 checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: a chronoshifted techno with no room is not sent to cell (0, 0) (2026-12-19)
+
+**Files:**
+- `src/locomotion/teleportlocomotionclass.cpp` (`Clear_Landing`,
+  0x718260).
+- `tests/w13m_teleportwarp_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- When a warp's landing spot is blocked (a building, or a bridge head
+  without bit 0x200), `Clear_Landing` moves `ChronoDestCoords` to the
+  same spot in the nearest free cell (`NearByLocation`).
+- The search's "none found" answer, the zero cell, isn't checked.
+- The next frame's `Clear_Landing` finds cell (0, 0) clear, and the
+  techno lands there.
+
+**What it changes in the game (Delta 6 only):** with no free cell found,
+`ChronoDestCoords` becomes the techno's own `Location`, the spot it
+warped out from. It lands back there.
+- Modelled: the Phobos page names no fallback.
+
+**Checked:** `w13m_teleportwarp_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

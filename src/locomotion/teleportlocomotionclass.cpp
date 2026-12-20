@@ -11,6 +11,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -530,6 +531,15 @@ bool TeleportLocomotionClass::Clear_Landing(CoordStruct coords, bool settle)
 			CellStruct found;
 			map.NearByLocation(found, cellAt, 1, zone, static_cast<MovementZone>(movementZone), alt, 1, 1, false, false,
 				false, true, none, false, false); // 0x56DC20
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 (Phobos 0.5's fix): no free cell near (the
+				// zero cell): back to the spot it left; gamemd takes the
+				// zero cell as found and warps it to cell (0, 0).
+				if (IsZeroCell(found) && Library::Delta6::In_Series()) {
+					foot->ChronoDestCoords = foot->Location; // +0x288; +0x9C
+					return false;
+				}
+			}
 			// The same spot in the cell found: the offset from the centre of
 			// the cell at `coords` (slot 18) added to its centre.
 			CoordStruct centre;

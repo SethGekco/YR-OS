@@ -290,6 +290,29 @@ void TestClearLanding()
 			CoordStruct{there.X + Centre(8, 8).X - centre.X, there.Y + Centre(8, 8).Y - centre.Y, there.Z - centre.Z}));
 		kit->Wheels.MovementZone = static_cast<int>(MovementZone::Normal);
 		world->At(8, 8).Flags = 0;
+		// No free cell near (a Water zone on dry land: the search finds the
+		// zero cell): gamemd warps it to the same spot in cell (0, 0);
+		// LIBRARY Delta6 (Phobos 0.5's fix): back to the spot it left.
+		kit->Wheels.MovementZone = static_cast<int>(MovementZone::Water);
+		Into(world->At(8, 8), block);
+		world->At(8, 8).GetCoords(&centre);
+		CellStruct none;
+		MapClass::Instance.NearByLocation(none, CellStruct{8, 8}, 1,
+			MapClass::Instance.GetMovementZoneType(CellStruct{5, 5}, MovementZone::Water, true), MovementZone::Water,
+			false, 1, 1, false, false, false, true, CellStruct{0, 0}, false, false);
+		Check("no room: the search finds the zero cell", none.X == 0 && none.Y == 0);
+		world->At(0, 0).GetCoords(&there);
+		tank.ChronoDestCoords = spot;
+		Check("no room: blocked", !loco.Clear_Landing(spot, false));
+		Check("no room: to cell (0, 0) (gamemd)", Same(tank.ChronoDestCoords,
+			CoordStruct{there.X + spot.X - centre.X, there.Y + spot.Y - centre.Y, there.Z + spot.Z - centre.Z}));
+		Library::Select(Library::Id::Delta6);
+		tank.ChronoDestCoords = spot;
+		Check("no room, delta6: blocked", !loco.Clear_Landing(spot, false));
+		Check("no room, delta6: back where it left", Same(tank.ChronoDestCoords, tank.Location));
+		Library::Clear();
+		kit->Wheels.MovementZone = static_cast<int>(MovementZone::Normal);
+		Unlink(world->At(8, 8));
 	}
 	{
 		// Two infantry: only the one at exactly that spot dies; another in
