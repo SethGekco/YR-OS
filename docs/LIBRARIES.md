@@ -2418,7 +2418,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed buildings that have their owner changed during buildup skipping buildup and sometimes not correctly clearing the state (0.5) | vanilla fix | planned |
 | Fixed MovementZone=Subterannean harvesters being unable to find docks if in area enclosed by water, cliffs etc. (0.5) | vanilla fix | planned |
 | Fixed an issue where some effects pointing to a unit were not properly cleared when the unit changed its owner (0.5) | vanilla fix | planned |
-| Allow Reveal Crate to take effect when picking up by another player controlled house in campaign (0.5) | vanilla fix | planned |
+| Allow Reveal Crate to take effect when picking up by another player controlled house in campaign (0.5) | vanilla fix | built 12-19 (CellClass::CollectCrate's reveal crate, Delta 6: in a campaign, a house the player controls, IsInPlayerControl=, that is not the current player's own reveals the map for the player too; gamemd's MapClass::Reveal acts only for the current player; tests/w14l_crate_test.cpp) |
 | Fixed an issue where the vanilla script ignores jumpjets (0.5) | vanilla fix | planned |
 | Fixed the issue where trigger events 2, 53 and 54 in persistent type triggers would be activated unconditionally after activation (0.5) | vanilla fix | planned |
 | Fixed the bug that naval ship will sink even they destroyed in air (0.5) | vanilla fix | built 12-19 (UnitClass::ReceiveDamage, Delta 6: a heavy ship killed while IsInAir(), a magnetron's lift say, is destroyed where it is instead of sinking; tests/w15u_unitdamage_test.cpp) |

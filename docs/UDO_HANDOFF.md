@@ -1645,3 +1645,25 @@ draws it even when they are off.
 checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: the reveal crate for player-controlled houses (2026-12-19)
+
+**Files:**
+- `src/cell/cellcrate.cpp` (`CellClass::CollectCrate`).
+- `tests/w14l_crate_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):** in a campaign, when a
+unit of another house the player controls picks up a reveal crate, the map
+is revealed for the player. That covers a house that is
+`IsInPlayerControl` but isn't the player's own. gamemd's
+`MapClass::Reveal` acts only when the current player's own house picks it
+up.
+
+**Checked:** `w14l_crate_test` passes on native and win32. The test stops
+before the map walk, because the player is already a Visionary there.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

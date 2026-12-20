@@ -19,6 +19,7 @@
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma5.h"
 #include "library/gamma8.h"
 #include "library/library.h"
@@ -365,6 +366,16 @@ bool CellClass::CollectCrate(FootClass * foot)
 		break;
 	case Powerup::Reveal:
 		MapClass::Instance.Reveal(foot->Owner); // 0x577D90
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.5's fix): in a campaign, another
+			// house the player controls reveals the map for the player
+			// (gamemd's Reveal acts only for the current player's own).
+			HouseClass * const player = HouseClass::CurrentPlayer;
+			if (Library::Delta6::In_Series() && SessionClass::Instance.GameMode == 0 && player != nullptr
+				&& foot->Owner != player && foot->Owner->IsControlledByCurrentPlayer()) {
+				MapClass::Instance.Reveal(player);
+			}
+		}
 		// Played for everyone, not only the player who took it.
 		VocClass::PlayAt(rules.CrateRevealSound, Floor_Centre(*this)); // +0x1E8; 0x7509E0
 		break;

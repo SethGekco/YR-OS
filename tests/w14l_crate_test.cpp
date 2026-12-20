@@ -25,6 +25,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/powerups.h"
 #include "runtime/fixes.h"
@@ -36,6 +37,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstring>
+#include <initializer_list>
 #include <vector>
 
 using namespace W12n;
@@ -455,6 +457,57 @@ void TestCloakAndVeterancy()
 	foot.TypePtr = nullptr;
 }
 
+// The reveal crate (8) in a campaign: gamemd's Reveal acts only for the
+// current player's own house. LIBRARY Delta6 (Phobos 0.5's fix): another
+// house the player controls reveals the map for the player. (The player
+// is a Visionary already: Reveal sets MapIsClear and stops there.)
+void TestReveal()
+{
+	SavedPowerups saved;
+	// Reveal reaches the house through HouseClass::ArrayItems.
+	HouseClass * houses[3] = {nullptr, mine, theirs};
+	HouseClass ** const savedItems = HouseClass::ArrayItems;
+	int const savedCount = HouseClass::ArrayCount;
+	HouseClass::ArrayItems = houses;
+	HouseClass::ArrayCount = 3;
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Campaign();
+		HouseClass::CurrentPlayer = theirs;
+		theirs->IsHumanPlayer = true;
+		theirs->Visionary = 1;
+		theirs->MapIsClear = false;
+		mine->IsInPlayerControl = true;
+		mine->MapIsClear = false;
+		FakeFoot foot;
+		Ready(foot, mine);
+		Library::Select(id);
+		CrateCell(1, 8).CollectCrate(&foot);
+		Library::Clear();
+		bool const delta6 = id == Library::Id::Delta6;
+		Check(delta6 ? "reveal, delta6: the player's map too" : "reveal, delta5: only the collector's house",
+			mine->MapIsClear && theirs->MapIsClear == delta6);
+		theirs->Visionary = 0;
+		theirs->MapIsClear = false;
+		mine->MapIsClear = false;
+	}
+	// A house the player does not control: gamemd's.
+	Campaign();
+	HouseClass::CurrentPlayer = theirs;
+	theirs->IsHumanPlayer = true;
+	theirs->Visionary = 1;
+	FakeFoot foot;
+	Ready(foot, mine);
+	Library::Select(Library::Id::Delta6);
+	CrateCell(1, 8).CollectCrate(&foot);
+	Library::Clear();
+	Check("reveal, delta6: a computer house's, not the player's", mine->MapIsClear && !theirs->MapIsClear);
+	theirs->Visionary = 0;
+	mine->MapIsClear = false;
+	HouseClass::ArrayItems = savedItems;
+	HouseClass::ArrayCount = savedCount;
+	Campaign();
+}
+
 void TestMultipliers()
 {
 	SavedPowerups saved;
@@ -684,6 +737,7 @@ int main()
 	TestMultiplayer();
 	TestCountAndTrigger();
 	TestCloakAndVeterancy();
+	TestReveal();
 	TestMultipliers();
 	TestHealBase();
 	TestExplosionAndNapalm();
