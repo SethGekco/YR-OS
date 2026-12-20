@@ -3089,3 +3089,23 @@ a TerrainFire= weapon still targets trees.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 23 (OccupyBuildingRange=, OccupyWeaponRange=, DestroyableBridges=)
+
+**Files:** `src/library/beta4npse.cpp` (Read_Npse_General, the new
+Read_Weapon_Type), `beta4.cpp` (chained into Read_General), `beta4.h`,
+`library.cpp` (Read_Weapon_Type dispatches to Beta 4's line). Hooks:
+`techno/technoclass.cpp` (InRange's garrison reach),
+`techno/technothreat.cpp` (GreatestThreat's rings),
+`map/mapclass.cpp` (DamageArea's bridge test). Test: `beta4_test`
+(TestBatch23).
+
+**What it changes:** Beta 6 only, as the LIBRARIES rows say.
+
+**Judgement calls:** OccupyBuildingRange= left out keeps the rules'
+OccupyWeaponRange; the lobby's "no destroyable bridges" still wins.
+
+**Checked:** 13 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

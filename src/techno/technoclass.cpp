@@ -2690,7 +2690,10 @@ bool TechnoClass::InRange(CoordStruct const * from, AbstractClass * target, Weap
 	}
 	if (CanOccupyFire()) { // slot 256
 		// Replaces the weapon's range (and the air bonus).
-		range = (GetOccupyRangeBonus() + rules.OccupyWeaponRange) * 256; // slot 257; +0xF48
+		// LIBRARY Beta6 OccupyWeaponRange= (NPSE 2.0): the weapon's own.
+		range = (GetOccupyRangeBonus()
+					+ (Library::Points ? Library::Beta4::Occupy_Range(weapon, rules.OccupyWeaponRange) : rules.OccupyWeaponRange))
+			* 256; // slot 257; +0xF48
 	}
 	if (BunkerLinkedItem != nullptr && WhatAmI() != AbstractType::Building) { // +0x2E4
 		range += rules.BunkerWeaponRangeBonus * 256; // +0xF54

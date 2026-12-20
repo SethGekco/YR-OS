@@ -636,6 +636,9 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Delta3::Read_Weapon(weapon, ini);
 			Delta4::Read_Weapon(weapon, ini);
 		}
+		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
+			Beta4::Read_Weapon_Type(weapon, ini);
+		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {
 		case Id::Alpha1:

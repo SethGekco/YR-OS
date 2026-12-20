@@ -2625,8 +2625,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	bool const ion = Library::Points ? Library::Gamma11::Bridge_Absolute(warhead, warhead == rules->IonCannonWarhead)
 									 : warhead == rules->IonCannonWarhead; // +0xFF0
 	CellClass * const ground = Instance.GetCellAt(cell);
-	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::DestroyableBridges)) != 0 // 0x8000
-		&& warhead->Wall) {
+	// LIBRARY Beta6 [CombatDamage] DestroyableBridges= (NPSE 2.0).
+	bool const flagged = (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::DestroyableBridges)) != 0; // 0x8000
+	if ((Library::Points ? Library::Beta4::Bridges_Destroyable(flagged) : flagged) && warhead->Wall) {
 		auto const counts = [&]() {
 			return ion || ScenarioClass::Instance->Random.RandomRanged(1, rules->BridgeStrength) < damage; // +0x218; +0x1740
 		};

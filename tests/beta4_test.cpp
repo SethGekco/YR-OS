@@ -12,8 +12,8 @@
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
-// batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21) and
-// batch 22 (TestBatch22).
+// batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
+// batch 22 (TestBatch22) and batch 23 (TestBatch23).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -1856,6 +1856,61 @@ void TestBatch22()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 23: NPSE 2.0's OccupyBuildingRange=, OccupyWeaponRange= and
+// DestroyableBridges=.
+void TestBatch23()
+{
+	WeaponTypeClass & far = *new WeaponTypeClass("B6FARGUN"); // kept
+	WeaponTypeClass & wild = *new WeaponTypeClass("B6WILDGUN"); // kept
+	WeaponTypeClass & plain = *new WeaponTypeClass("B6PLAINGUN"); // kept
+	CCINIClass rules;
+	rules.WriteString("B6FARGUN", "OccupyWeaponRange", "9");
+	rules.WriteString("B6WILDGUN", "OccupyWeaponRange", "400");
+	rules.WriteString("General", "OccupyBuildingRange", "11");
+	rules.WriteString("CombatDamage", "DestroyableBridges", "yes");
+	CCINIClass map;
+	map.WriteString("CombatDamage", "DestroyableBridges", "no");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	int const savedMode = SessionClass::Instance.GameMode;
+	bool const savedBridges = SessionClass::Instance.Config.BridgeDestruction;
+	auto read = [&]() {
+		Library::Beta4::Read_General(&rules);
+		for (WeaponTypeClass * weapon : {&far, &wild, &plain}) {
+			Library::Beta4::Read_Weapon_Type(weapon, &rules);
+		}
+	};
+
+	Library::Clear();
+	read();
+	Check("unchosen: gamemd's", Library::Beta4::Occupy_Range(&far, 6) == 6 && Library::Beta4::Occupy_Acquire(6) == 6
+		&& Library::Beta4::Bridges_Destroyable(true) && !Library::Beta4::Bridges_Destroyable(false));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		read();
+		Check("OccupyWeaponRange=: the weapon's own", Library::Beta4::Occupy_Range(&far, 6) == (npse ? 9 : 6));
+		Check("OccupyWeaponRange=: at most 255", Library::Beta4::Occupy_Range(&wild, 6) == (npse ? 255 : 6));
+		Check("OccupyWeaponRange= left out: the rules'", Library::Beta4::Occupy_Range(&plain, 6) == 6);
+		Check("OccupyBuildingRange=", Library::Beta4::Occupy_Acquire(6) == (npse ? 11 : 6));
+		SessionClass::Instance.GameMode = 0;
+		Check("DestroyableBridges=yes: the map's [Basic] not asked", Library::Beta4::Bridges_Destroyable(false) == npse);
+		SessionClass::Instance.GameMode = 5;
+		SessionClass::Instance.Config.BridgeDestruction = false;
+		Check("DestroyableBridges=yes: a game set to keep them", !Library::Beta4::Bridges_Destroyable(npse ? true : false));
+		SessionClass::Instance.Config.BridgeDestruction = true;
+		Library::Beta4::Read_General(&map);
+		Check("DestroyableBridges: the map's [CombatDamage] overrides", Library::Beta4::Bridges_Destroyable(true) == !npse);
+	}
+	Library::Clear();
+	read();
+	SessionClass::Instance.GameMode = savedMode;
+	SessionClass::Instance.Config.BridgeDestruction = savedBridges;
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2082,6 +2137,7 @@ int main()
 	TestBatch20();
 	TestBatch21();
 	TestBatch22();
+	TestBatch23();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

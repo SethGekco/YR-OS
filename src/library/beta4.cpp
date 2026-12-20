@@ -153,6 +153,7 @@ void Read_General(CCINIClass * ini)
 	}
 	Read_Emp_General(ini);
 	Read_Ai_General(ini);
+	Read_Npse_General(ini);
 	General.DecloakSound = Sound(ini, "AudioVisual", "DecloakSound", General.DecloakSound);
 	General.PrismDelayVeteran = ini->ReadInteger("General", "PrismSupportDelayVeteran", General.PrismDelayVeteran);
 	General.PrismDelayElite = ini->ReadInteger("General", "PrismSupportDelayElite", General.PrismDelayElite);

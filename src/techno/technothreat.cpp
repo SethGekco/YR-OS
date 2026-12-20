@@ -215,7 +215,9 @@ AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coord
 	}
 	CellStruct const centre = CellOf(*coords);
 	if (CanOccupyFire()) { // slot 256
-		rings = GetOccupyRangeBonus() + 1 + RulesClass::Instance->OccupyWeaponRange; // slot 257; +0xF48
+		// LIBRARY Beta6 OccupyBuildingRange= (NPSE 2.0).
+		int const occupy = RulesClass::Instance->OccupyWeaponRange; // +0xF48
+		rings = GetOccupyRangeBonus() + 1 + (Library::Points ? Library::Beta4::Occupy_Acquire(occupy) : occupy); // slot 257
 	}
 
 	if ((threat & 4u) != 0) {

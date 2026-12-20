@@ -465,6 +465,20 @@ bool Flying_Death(TechnoTypeClass const * type);
 double Crew_Escape(TechnoTypeClass const * type, double global);
 void Reset_Npse();
 
+// Batch 23 (beta4npse.cpp; NPSE 2.0 only). [General] OccupyBuildingRange=:
+// how far a garrison looks for targets (gamemd: [CombatDamage]
+// OccupyWeaponRange), not given: as before. Weapon OccupyWeaponRange=
+// (cells, 0 to 255): that weapon's reach from a garrison in place of the
+// rules'. [CombatDamage] DestroyableBridges= (no; a map's own [CombatDamage]
+// overrides, its [Basic] setting is not asked): whether a Wall= warhead's
+// blast takes bridges; a game set to keep them still keeps them; a bomb on
+// a bridge hut still drops its bridge.
+void Read_Npse_General(CCINIClass * ini);
+void Read_Weapon_Type(WeaponTypeClass const * weapon, INIClass * ini);
+int Occupy_Range(WeaponTypeClass const * weapon, int global);
+int Occupy_Acquire(int global);
+bool Bridges_Destroyable(bool flag);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 
