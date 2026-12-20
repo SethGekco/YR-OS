@@ -3940,3 +3940,25 @@ tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 4
 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) IsAnimDelayedBurst
+
+**Files:** src/library/delta6anims.cpp, delta6.h;
+src/buildingtype/buildingtypeini.cpp (the art reading, after Delta 4's);
+src/building/buildingattack.cpp (Mission_Attack's IsAnimDelayedFire
+branch); tests/w19a_buildingattack_test.cpp.
+
+**What:** a building's art `IsAnimDelayedBurst=` (yes), read only when
+Delta 6 is chosen. No: Mission_Attack skips StartDelayedFire and fires at
+once while CurrentBurstIndex is not 0, so only a burst's first shot plays
+the charge. A prism tower's branch comes first and is not changed.
+
+**Judgement calls:** yes is gamemd's way (the spec's code block); the
+burst's "later shot" is read off CurrentBurstIndex.
+
+**Checked:** w19a_buildingattack_test, delta6anims_test, delta4_test and
+the building type and anim tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

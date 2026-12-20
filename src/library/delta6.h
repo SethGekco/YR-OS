@@ -9,6 +9,7 @@
 
 class AbstractClass;
 class BuildingClass;
+class BuildingTypeClass;
 class AnimTypeClass;
 class BulletTypeClass;
 class CCINIClass;
@@ -329,6 +330,12 @@ void Read_Anims_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Promote_Anim(TechnoClass * techno, bool elite);
 AnimTypeClass * Promote_Anim_Type(TechnoTypeClass const * type, bool elite);
 unsigned Spawn_Facing(TechnoClass const * owner, unsigned raw);
+// IsAnimDelayedBurst= (a building's art, yes): Read_Anims_Art
+// (BuildingTypeClass's art reading); Burst_Uncharged
+// (BuildingClass::Mission_Attack): a burst's later shot fires without the
+// charge.
+void Read_Anims_Art(BuildingTypeClass const * type, INIClass * art, char const * image);
+bool Burst_Uncharged(BuildingClass const * building);
 // The Mastermind's overload per type (delta6overload.cpp):
 // [CombatDamage] Overload.ParticleSysCount= (5) and a TechnoType's
 // Overload.Count=, .Damage=, .Frames= (lists), .DeathSound=,

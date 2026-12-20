@@ -2341,7 +2341,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Enable building production queue (0.5) | tags | planned |
 | Custom exit cell for infantry factory (0.5) | tags | planned |
 | Option for vehicles to keep target when issued move command (0.5) | tags | planned |
-| Skip anim delay for burst fire (0.5) | tags | planned |
+| Skip anim delay for burst fire (0.5) | tags | built 12-20 (delta6anims.cpp Read_Anims_Art, Burst_Uncharged; BuildingTypeClass's art reading and BuildingClass::Mission_Attack: from Delta 6, a building's art `IsAnimDelayedBurst=` (yes): no, an IsAnimDelayedFire building charges before a burst's first shot only and fires the rest at once (CurrentBurstIndex not 0); a prism tower charges as before; tests/w19a_buildingattack_test.cpp). Not checked in a game |
 | Extending Power to all TechnoTypes (0.5) | tags | planned |
 | New Parabola trajectory (0.5) | tags | planned |
 | Type select for buildings (0.5) | tags | planned |

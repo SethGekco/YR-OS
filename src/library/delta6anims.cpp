@@ -12,11 +12,17 @@
 // - [General] Spawner.UseTurretFacing= (no) and a TechnoType's own: yes, a
 //   spawn launched by a carrier with a turret faces the way the turret
 //   does (SpawnManagerClass's launch; gamemd: the carrier's body).
+// - A building's art IsAnimDelayedBurst= (yes): no, an IsAnimDelayedFire
+//   building plays its charge before the first shot of a burst only and
+//   fires the rest at once (BuildingClass::Mission_Attack; gamemd charges
+//   before every shot). A prism tower charges as before.
 
 #include "library/delta6.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "platform/stricmp.h"
@@ -45,6 +51,7 @@ struct Promotions
 Promotions general;
 std::unordered_map<TechnoTypeClass const *, Promotions> promotions;
 bool turretFacing = false; // [General] Spawner.UseTurretFacing=
+std::unordered_map<BuildingTypeClass const *, bool> delayedBursts; // IsAnimDelayedBurst=
 std::unordered_map<TechnoTypeClass const *, bool> turretFacings;
 
 char * Trim(char * text)
@@ -176,12 +183,32 @@ unsigned Spawn_Facing(TechnoClass const * owner, unsigned raw)
 	return owner->TurretFacing(&turret)->Raw;
 }
 
+void Read_Anims_Art(BuildingTypeClass const * type, INIClass * art, char const * image)
+{
+	if (!In_Series() || type == nullptr || art == nullptr || image == nullptr
+		|| !art->Exists(image, "IsAnimDelayedBurst")) {
+		return;
+	}
+	auto const found = delayedBursts.find(type);
+	delayedBursts[type] = art->ReadBool(image, "IsAnimDelayedBurst", found != delayedBursts.end() ? found->second : true);
+}
+
+bool Burst_Uncharged(BuildingClass const * building)
+{
+	if (delayedBursts.empty() || !In_Series() || building == nullptr || building->CurrentBurstIndex == 0) {
+		return false;
+	}
+	auto const found = delayedBursts.find(building->Type);
+	return found != delayedBursts.end() && !found->second;
+}
+
 void Reset_Anims()
 {
 	general = Promotions{};
 	promotions.clear();
 	turretFacing = false;
 	turretFacings.clear();
+	delayedBursts.clear();
 }
 
 } // namespace Delta6

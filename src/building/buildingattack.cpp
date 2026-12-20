@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/beta4.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
@@ -294,7 +295,10 @@ int BuildingClass::Mission_Attack()
 			// stage 1 never reads (UpdateDelayedFire); they are 0 here.
 			StartDelayedFire(1, CoordStruct{0, 0, 0}); // inlined
 		}
-	} else if (Type->IsAnimDelayedFire) { // +0x16A7
+	} else if (Type->IsAnimDelayedFire // +0x16A7
+		// LIBRARY Delta6 IsAnimDelayedBurst=no (Phobos 0.5): a burst's
+		// later shots without the charge.
+		&& !(Library::Points && Library::Delta6::Burst_Uncharged(this))) {
 		// X carries the weapon; the leftover stack words of Y and Z are 0
 		// here, as above.
 		StartDelayedFire(1, CoordStruct{weaponIndex, 0, 0}); // inlined

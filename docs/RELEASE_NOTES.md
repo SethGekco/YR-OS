@@ -65,6 +65,8 @@ the section of that version into the release's text on GitHub.
   OmniFire weapon). Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): a weapon's `Bolt.FollowFLH=`. Tested by unit
   tests only, not in a game.
+- Phobos 0.5 (`Delta6`): a building's art `IsAnimDelayedBurst=`. Tested
+  by unit tests only, not in a game.
 
 ## 2026.12.20
 

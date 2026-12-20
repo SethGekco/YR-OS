@@ -25,6 +25,9 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -506,6 +509,36 @@ void TestDelayedFire()
 	Check("delayed: nothing fired yet, frame counted", b.Fired.empty() && b.TurretAnimFrame == 1);
 }
 
+// LIBRARY Delta6 IsAnimDelayedBurst=no (Phobos 0.5): a burst's later
+// shot fires without the charge; the first still charges.
+void TestDelayedBurst()
+{
+	static Vehicle target;
+	CCINIClass art;
+	art.WriteString("D6BURSTART", "IsAnimDelayedBurst", "no");
+	auto shoot = [&](Library::Id id, int burst) -> Site & {
+		Site & b = Fresh();
+		b.Target = &target;
+		b.Weapon = 1;
+		b.Type->IsAnimDelayedFire = true;
+		b.Type->DelayedFireDelay = 12;
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta6::Read_Anims_Art(b.Type, &art, "D6BURSTART");
+		b.CurrentBurstIndex = burst;
+		b.BuildingClass::Mission_Attack();
+		return b;
+	};
+	Site & first = shoot(Library::Id::Delta6, 0);
+	Check("no: the burst's first shot charges", first.PrismStage == 1 && first.Fired.empty());
+	Site & later = shoot(Library::Id::Delta6, 1);
+	Check("no: a later shot fires at once", later.PrismStage == 0 && later.Fired == Shots{{&target, 1}});
+	Site & old = shoot(Library::Id::Delta5, 1);
+	Check("Delta5: a later shot charges", old.PrismStage == 1 && old.Fired.empty());
+	old.CurrentBurstIndex = 0;
+	Library::Clear();
+}
+
 // A prism tower of the house at cell (x, y), ready to support.
 Site * Tower(int x, int y)
 {
@@ -715,6 +748,7 @@ int main()
 	TestVoxelSnap();
 	TestUpgrade();
 	TestDelayedFire();
+	TestDelayedBurst();
 	TestPrism();
 	TestSam();
 	things->House.Buildings.Clear();
