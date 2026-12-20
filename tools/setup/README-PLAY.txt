@@ -106,10 +106,36 @@ named openyr-libraries.ini:
   Delta1 to Delta5     Phobos 0.1 to 0.4.0.2
   Delta6               Phobos 0.5 (unfinished)
   LiveRules            YR OS's own: reloads the mod's rules while you play
-  Performance          YR OS's own: 21 game speeds (skirmish and campaign)
+  Performance          YR OS's own: 21 game speeds (skirmish and campaign),
+                       an OpenGL renderer, archives kept in memory, a glow
+                       on laser beams and picture effects (below)
 
 The plugin guide (docs/PLUGINS.md in the source) explains how plugins
 work, what each covers and how to make your own.
+
+
+Performance settings
+--------------------
+
+With Performance turned on, these go in RA2MD.INI in your game folder,
+under [Performance] (a full screen game; -WIN keeps DirectDraw):
+
+    [Performance]
+    SpeedLevel=12         ; 1 to 21 (also on the speed slider)
+    Renderer=OpenGL       ; the graphics card shows the picture
+    LaserGlow=40          ; a glow around laser beams, 1 to 100
+    Effects=Vibrance:40, Sharpen:30, Bloom:25, FXAA:50
+
+Effects are run by the graphics card on the finished picture, in the
+order written; each may have a strength from 0 to 100 after a colon.
+Built in: Sharpen, Vibrance, Contrast, Bloom, FXAA, Scanlines, Vignette.
+Any other name is a shader of your own, Shaders\<name>.glsl in the game
+folder; the Shaders folder here holds an example (Effects=Sepia:60 once
+it is copied there). Each start writes openyr-effects.log in the game
+folder: what ran, and why an effect did not. The plugin guide's
+"Effects of your own" explains how to write one. The OpenGL renderer and
+the effects have been run under Wine only, not yet on Windows or on a
+real graphics card.
 
 
 What does not work

@@ -4725,3 +4725,17 @@ pictures. Not on Windows or a real card.
 **Port:** the two files and the renderer's passes, if Udo's Revenge has
 the Performance plugin's OpenGL renderer; otherwise the shaders and the
 prelude stand alone for whatever renderer it has.
+
+## 2026-12-20: the downloads' README and the example shader
+
+**Files:** tools/setup/README-PLAY.txt (a "Performance settings" section:
+SpeedLevel=, Renderer=, LaserGlow=, Effects=), tools/release.sh (each
+download gets Shaders/ with docs/shaders/*.glsl).
+
+**What:** players learn the RA2MD.INI keys without the source; the
+example effect ships beside the program.
+
+**Checked:** release.sh's syntax only (bash -n); not packed yet.
+
+**Port:** the same section in Udo's Revenge's player README if it ships
+the Performance plugin.

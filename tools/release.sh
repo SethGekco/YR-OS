@@ -14,6 +14,8 @@
 #   (tools/setup/yros_setup.cpp; yros-setup.exe in the Windows one);
 # - README.txt (tools/setup/README-PLAY.txt), LICENSE, and THIRD-PARTY.txt
 #   (the licenses of the compiler's runtime linked into the programs);
+# - Shaders/: the example picture effects for the Performance plugin
+#   (docs/shaders/*.glsl; Effects= in docs/PLUGINS.md);
 # - for Windows, YR1-stand-in-disc.iso: a stand-in for the game's disc,
 #   for players without it (EA's digital releases have none). The game
 #   asks for its disc as the original does (CDDriveManagerClass::
@@ -96,6 +98,8 @@ for kind in windows linux; do
 	cp "$here/tools/setup/README-PLAY.txt" "$box/README.txt"
 	cp "$here/LICENSE" "$box/LICENSE.txt"
 	cp "$out/build/THIRD-PARTY.txt" "$box/THIRD-PARTY.txt"
+	mkdir -p "$box/Shaders"
+	cp "$here"/docs/shaders/*.glsl "$box/Shaders/"
 done
 cp "$out/build/yros-setup.exe" "$out/build/YR1-stand-in-disc.iso" "$out/windows/YR-OS/"
 cp "$out/build/yros-setup" "$here/tools/setup/play-yros.sh" "$out/linux/YR-OS/"
