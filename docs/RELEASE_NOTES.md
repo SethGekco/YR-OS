@@ -69,6 +69,9 @@ the section of that version into the release's text on GitHub.
   by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): a weapon's `CanTarget.MaxHealth=` and
   `CanTarget.MinHealth=`. Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `Sinkable=`, `SinkSpeed=`,
+  `Sinkable.SquidGrab=` and `HoverDrownable=`. Tested by unit tests only,
+  not in a game.
 
 ## 2026.12.20
 

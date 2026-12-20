@@ -175,9 +175,12 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		}
 		Health = 1; // +0x6C
 		IsAlive = true; // +0x90
-	} else if (type->Naval && !type->Underwater && !type->Organic // +0xCCE, +0xD69, +0xD97
-		// fcompl with C0: an unordered compare does not sink.
-		&& type->Weight >= RulesClass::Instance->ShipSinkingWeight // +0x370; +0x630
+	} else if ((Library::Points && Library::Delta6::Sinkable(this) >= 0
+			// LIBRARY Delta6 Sinkable= (Phobos 0.5): the type's answer.
+			? Library::Delta6::Sinkable(this) == 1
+			: type->Naval && !type->Underwater && !type->Organic // +0xCCE, +0xD69, +0xD97
+				// fcompl with C0: an unordered compare does not sink.
+				&& type->Weight >= RulesClass::Instance->ShipSinkingWeight) // +0x370; +0x630
 		&& GetCell()->Land == LandType::Water // slot 111; +0xEC
 		&& !WarpingOut // +0x271
 		// LIBRARY Delta4 (Phobos 0.4): not one on a bridge over the water.

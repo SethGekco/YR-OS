@@ -21,7 +21,9 @@
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "parasite/parasiteclass.h"
 #include "rules/rulesclass.h"
@@ -567,6 +569,23 @@ void TestCull()
 	plain.Victim.Health = 25;
 	plain.Parasite->UpdateSquid();
 	Check("no Culling, red: bitten", plain.Victim.DamagesReceived == 1 && plain.Victim.DestroyedCalls == 0);
+
+	// LIBRARY Delta6 Sinkable.SquidGrab=no (Phobos 0.5): the victim is
+	// dealt its health in place of sinking.
+	CCINIClass rules;
+	rules.WriteString("General", "Sinkable.SquidGrab", "no");
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&rules);
+	Scene lethal(4);
+	lethal.Hold();
+	lethal.Owner.Head.Culling = true;
+	lethal.Victim.Health = 25;
+	lethal.Parasite->UpdateSquid();
+	Check("SquidGrab=no: dealt its health, not sunk", lethal.Victim.DamagesReceived == 1
+		&& lethal.Victim.LastDamage == 25 && !lethal.Victim.IsSinking && lethal.Victim.DestroyedCalls == 0);
+	Check("SquidGrab=no: the way out, the grapple ended", lethal.Released() && lethal.Dropped());
+	Library::Clear();
 }
 
 void TestOtherStates()

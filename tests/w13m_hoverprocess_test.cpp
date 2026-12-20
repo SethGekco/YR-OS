@@ -23,6 +23,8 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "locomotion/hoverlocomotionclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -672,6 +674,25 @@ void TestProcess()
 		rig.Unit.Height = 0;
 		rig.Process();
 		Check("ground: no fall", !rig.Loco.unknown_bool_68 && rig.Unit.Bombs == 1);
+	}
+	{
+		// LIBRARY Delta6 HoverDrownable=no (Phobos 0.5): no fall.
+		CCINIClass rules;
+		rules.WriteString("General", "HoverDrownable", "no");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&rules);
+		Rig rig;
+		rig.Loco.Moving = false;
+		rig.Loco.unknown_bool_68 = true;
+		rig.Loco.unknown_int_6C = -1;
+		world->At(5, 8).Land = LandType::Water;
+		rig.Unit.Height = level - 1;
+		rig.Process();
+		Check("HoverDrownable=no: the kick ends low on water, no fall", !rig.Loco.unknown_bool_68
+			&& rig.Unit.Bombs == 0);
+		Library::Clear();
+		world->At(5, 8).Land = LandType::Clear;
 	}
 }
 

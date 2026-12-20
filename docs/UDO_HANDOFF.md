@@ -3986,3 +3986,34 @@ in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 3
 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) Sinkable, SinkSpeed, SquidGrab, HoverDrownable
+
+**Files:** src/library/delta6sink.cpp (new), delta6.h, delta6.cpp
+(Reset), library.cpp (the readers); src/unit/unitdamage.cpp (the sinking
+test in ReceiveDamage), src/unit/unitai.cpp (the sinking step in
+Update), src/parasite/parasiteclass.cpp (the squid's cull),
+src/locomotion/hoverlocomotionclass.cpp (DropAsBomb at the kick's end);
+tests/delta6small_test.cpp, w15u_unitdamage_test.cpp,
+w17a_squid_test.cpp, w13m_hoverprocess_test.cpp.
+
+**What:** `[General]` and VehicleType keys, read only when Delta 6 is
+chosen; a type's key not given falls back to [General] when asked.
+- `Sinkable=`: given, it replaces gamemd's type test (Naval, not
+  Underwater/Organic, Weight >= ShipSinkingWeight); the water cell,
+  WarpingOut, Delta 4's bridge and Delta 6's in-air tests stay.
+- `SinkSpeed=` (5): the Z step of a sinking vehicle per frame.
+- `Sinkable.SquidGrab=` (yes): no, the cull calls the victim's
+  ReceiveDamage with its Health (ignoring defenses) after ExitUnit; the
+  grapple ends and the drone is freed as before.
+- `HoverDrownable=` (yes): no, the hover locomotor skips the DropAsBomb
+  when the kick ends below a level over water.
+
+**Judgement calls:** an empty [General] Sinkable= keeps gamemd's test
+(the spec's reading); the cull's lethal damage ignores defenses.
+
+**Checked:** the four tests above and the hover, Gamma 12 warhead and
+update tests pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

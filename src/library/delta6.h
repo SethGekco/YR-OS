@@ -258,6 +258,21 @@ bool Full_Scan();
 // Pick_Weapon); Health_Filters_Any: any weapon gives them.
 bool Health_Allows(WeaponTypeClass const * weapon, AbstractClass const * target);
 bool Health_Filters_Any();
+// Sinking and drowning (delta6sink.cpp): [General] and a VehicleType's
+// Sinkable=, SinkSpeed=, Sinkable.SquidGrab=, HoverDrownable=.
+// - Sinkable (UnitClass::ReceiveDamage): 1 sinks on water, 0 never, -1
+//   gamemd's test.
+// - Sink_Speed (UnitClass::Update): leptons a frame down (5).
+// - Squid_Sinks (ParasiteClass::UpdateSquid's cull): false, the victim is
+//   dealt its health instead.
+// - Hover_Drowns (HoverLocomotionClass::Process): false, no drop into the
+//   water when the kick ends low.
+void Read_Sink_Rules(CCINIClass * ini);
+void Read_Sink_Techno(TechnoTypeClass * type, INIClass * ini);
+int Sinkable(TechnoClass const * techno);
+int Sink_Speed(TechnoClass const * techno);
+bool Squid_Sinks(TechnoClass const * victim);
+bool Hover_Drowns(TechnoClass const * techno);
 int Precise_Step_Cost(int cost, int strength, int step, double percent);
 int Mirage_Count(TechnoTypeClass const * type, int count);
 TerrainTypeClass * Mirage_Disguise(TechnoTypeClass const * type, int index, TerrainTypeClass * const * stock);
@@ -420,6 +435,7 @@ void Reset_Scatter();
 void Reset_Speed();
 void Reset_Keys();
 void Reset_Targeting();
+void Reset_Sink();
 void Reset_Combat();
 void Reset_Anims();
 void Reset_Overload();

@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radareventclass.h"
@@ -227,6 +228,35 @@ int main()
 		Check(id == Library::Id::Delta5 ? "in the air, delta5: sinks" : "in the air, delta6: explodes",
 			id == Library::Id::Delta5 ? sank : exploded);
 		tank.Height = 0;
+	}
+	// LIBRARY Delta6 Sinkable= (Phobos 0.5): [General] no keeps a heavy
+	// ship up; yes sinks a light one and a land vehicle on water.
+	{
+		CCINIClass rules;
+		auto sinkable = [&](char const * value) {
+			rules.WriteString("General", "Sinkable", value);
+			Library::Clear();
+			Library::Select(Library::Id::Delta6);
+			Library::Read_General(&rules);
+		};
+		sinkable("no");
+		ready();
+		tank.Health = 50;
+		hit(100, &enemy);
+		Check("Sinkable=no: a heavy ship explodes", !tank.IsSinking && tank.UnInits == 1);
+		type.Weight = 1.0;
+		sinkable("yes");
+		ready();
+		tank.Health = 50;
+		hit(100, &enemy);
+		Check("Sinkable=yes: a light ship sinks", tank.IsSinking && tank.UnInits == 0);
+		type.Naval = false;
+		ready();
+		tank.Health = 50;
+		hit(100, &enemy);
+		Check("Sinkable=yes: a land vehicle on water sinks", tank.IsSinking && tank.UnInits == 0);
+		type.Naval = true;
+		type.Weight = 5.0;
 	}
 	Library::Clear();
 	type.Naval = false;

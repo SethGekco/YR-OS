@@ -363,6 +363,47 @@ void TestTrackTarget()
 	Library::Clear();
 }
 
+// Sinkable=, SinkSpeed=, Sinkable.SquidGrab=, HoverDrownable= asked
+// directly; the deaths, the squid's cull and the hover's drop are checked
+// in w15u_unitdamage_test, w17a_squid_test and w13m_hoverprocess_test.
+void TestSinkKeys()
+{
+	UnitTypeClass & ship = *new UnitTypeClass("D6SKSHIP"); // kept
+	UnitTypeClass & plain = *new UnitTypeClass("D6SKPLAIN"); // kept
+	FakeUnit shipOne;
+	shipOne.Type = &ship;
+	FakeUnit plainOne;
+	plainOne.Type = &plain;
+	CCINIClass ini;
+	ini.WriteString("General", "SinkSpeed", "7");
+	ini.WriteString("General", "HoverDrownable", "no");
+	ini.WriteString("D6SKSHIP", "Sinkable", "no");
+	ini.WriteString("D6SKSHIP", "SinkSpeed", "9");
+	ini.WriteString("D6SKSHIP", "Sinkable.SquidGrab", "no");
+	ini.WriteString("D6SKSHIP", "HoverDrownable", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (UnitTypeClass * type : {&ship, &plain}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	read(Library::Id::Delta5);
+	Check("Delta5: gamemd's", Library::Delta6::Sinkable(&shipOne) == -1 && Library::Delta6::Sink_Speed(&shipOne) == 5
+		&& Library::Delta6::Squid_Sinks(&shipOne) && Library::Delta6::Hover_Drowns(&plainOne));
+	read(Library::Id::Delta6);
+	CheckIs("the type's Sinkable=no", Library::Delta6::Sinkable(&shipOne), 0);
+	CheckIs("[General] Sinkable= not given: gamemd's", Library::Delta6::Sinkable(&plainOne), -1);
+	CheckIs("the type's SinkSpeed=", Library::Delta6::Sink_Speed(&shipOne), 9);
+	CheckIs("[General] SinkSpeed=", Library::Delta6::Sink_Speed(&plainOne), 7);
+	Check("the type's SquidGrab=no", !Library::Delta6::Squid_Sinks(&shipOne));
+	Check("SquidGrab= not given: yes", Library::Delta6::Squid_Sinks(&plainOne));
+	Check("the type's HoverDrownable=yes over [General] no", Library::Delta6::Hover_Drowns(&shipOne));
+	Check("[General] HoverDrownable=no", !Library::Delta6::Hover_Drowns(&plainOne));
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -375,6 +416,7 @@ int main()
 	TestGuardDefault();
 	TestBunkerable();
 	TestTrackTarget();
+	TestSinkKeys();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

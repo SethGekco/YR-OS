@@ -2367,7 +2367,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Projectile subject to ground check before firing (0.5) | tags | planned |
 | Delay automatic attack on the controlled unit (0.5) | tags | built 12-20 (delta6control.cpp Note_Captured, Threat_Delayed; Delta 2's Capture (the bullet's mind control) and TechnoClass::CanAutoTargetObject: from Delta 6, `[General]` and a warhead's `MindControl.ThreatDelay=` (0 frames): for that long after the warhead's mind control takes a unit, its former owner and that owner's allies do not pick it as a target of their own; an order to attack it still does; not after a permanent capture (the unit held by no controller); tests/delta6combat_test.cpp). Not checked in a game |
 | Parabombs (0.5) | tags | planned |
-| Sinkablity and sinking speed customization (0.5) | tags | planned |
+| Sinkablity and sinking speed customization (0.5) | tags | built 12-20 (delta6sink.cpp; UnitClass::ReceiveDamage's death, UnitClass::Update, ParasiteClass::UpdateSquid: from Delta 6, `[General]` and a VehicleType's `Sinkable=` (not given: gamemd's Naval/Underwater/Organic/ShipSinkingWeight test): yes, the vehicle sinks when it dies on water (still not while warping out, on a bridge or in the air), no, never; `SinkSpeed=` (5 leptons a frame); `Sinkable.SquidGrab=` (yes): no, a squid's cull deals the victim its health instead of sinking it, the death then following Sinkable=; tests/delta6small_test.cpp, w15u_unitdamage_test.cpp, w17a_squid_test.cpp). Not checked in a game |
 | Fast access vehicle (0.5) | tags | planned |
 | Laser, electric bolt and rad beam scatter (0.5) | tags | planned |
 | Airburst weapon firing/source coordinate and firing effect & offset customizations (0.5) | tags | planned |
@@ -2500,7 +2500,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow draw SuperWeapon timer as percentage (0.5) | tags | planned |
 | Customize particle system of parasite logic (0.5) | tags | planned |
 | Taunt warhead (0.5) | tags | planned |
-| Custom hover vehicles shutdown drowning death (0.5) | tags | planned |
+| Custom hover vehicles shutdown drowning death (0.5) | tags | built 12-20 (delta6sink.cpp Hover_Drowns; HoverLocomotionClass::Process: from Delta 6, `[General]` and a VehicleType's `HoverDrownable=` (yes): no, a hover vehicle whose power-off kick ends low over water is not dropped into it (gamemd's drown); tests/w13m_hoverprocess_test.cpp, delta6small_test.cpp). Not checked in a game |
 | SHP turret vehicles support the use of *tur.shp files (0.5) | tags | planned |
 | Implement CurleyShuffle for AircraftTypes (0.5) | tags | planned |
 | Customize which parasite can remove by warhead (0.5) | tags | built 12-20 (delta6targeting.cpp Parasite_Removable; FootClass::ReceiveDamage: from Delta 6, a warhead's `RemoveParasite.Allow=` and `RemoveParasite.Disallow=` (TechnoTypes) pick which parasites a removing hit (Delta 4's `RemoveParasite=`, or healing) takes off; empty Allow= is every type not in Disallow=; tests/delta6targeting_test.cpp). Not checked in a game |

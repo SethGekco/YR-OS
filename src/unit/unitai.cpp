@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/alpha8.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -156,7 +157,9 @@ void UnitClass::Update()
 		UpdateDisguise(); // 0x7468C0
 	}
 	if (IsSinking) { // +0x3CD
-		SetLocation(CoordStruct{Location.X, Location.Y, Location.Z - 5}); // slot 109
+		// LIBRARY Delta6 SinkSpeed= (Phobos 0.5).
+		SetLocation(CoordStruct{Location.X, Location.Y,
+			Location.Z - (Library::Points ? Library::Delta6::Sink_Speed(this) : 5)}); // slot 109
 		if (GetHeight() < -400) { // slot 114
 			RegisterDestruction(nullptr); // slot 56
 			UnInit();

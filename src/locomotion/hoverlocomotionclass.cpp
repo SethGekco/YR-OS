@@ -10,6 +10,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -1077,7 +1078,9 @@ bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Process()
 			map.GetTargetCell(Point2D{foot->Location.X, foot->Location.Y})->ActivateVeins(); // 0x486920
 			if (map.GetTargetCell(Point2D{foot->Location.X, foot->Location.Y})->Land == LandType::Water) {
 				CoordStruct const at = foot->Location;
-				if (at.Z < map.GetZPos(at) + LevelHeightCopy) { // 0x578080
+				if (at.Z < map.GetZPos(at) + LevelHeightCopy // 0x578080
+					// LIBRARY Delta6 HoverDrownable=no (Phobos 0.5).
+					&& !(Library::Points && !Library::Delta6::Hover_Drowns(foot))) {
 					foot->DropAsBomb(); // slot 59
 				}
 			}

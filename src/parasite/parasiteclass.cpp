@@ -2,6 +2,7 @@
 
 #include "library/beta4.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma5.h"
@@ -607,6 +608,18 @@ void ParasiteClass::UpdateSquid()
 			}
 			FootClass * const victim = Victim;
 			ExitUnit();
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 Sinkable.SquidGrab=no (Phobos 0.5): the
+				// victim is dealt its health; its death follows Sinkable=.
+				if (!Library::Delta6::Squid_Sinks(victim)) {
+					int damage = victim->Health;
+					victim->ReceiveDamage(&damage, 0, warhead, Owner, true, false, nullptr);
+					DropGrapple(*this);
+					Owner->ParalysisTimer.StartTime = Unsorted::CurrentFrame;
+					Owner->ParalysisTimer.TimeLeft = 0;
+					return;
+				}
+			}
 			victim->IsSinking = true; // +0x3CD
 			victim->Destroyed(Owner); // slot 238
 			victim->Stun(); // slot 232
