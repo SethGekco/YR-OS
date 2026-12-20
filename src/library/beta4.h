@@ -479,6 +479,13 @@ bool Withdrawn();
 // deactivated Robot Tank's locomotor back on (TechnoClass::Update).
 bool Back_Buffer_Default();
 bool Emp_Keeps_Off(TechnoClass const * techno);
+
+// Batch 36 (beta4select.cpp; Beta 4 and 5). Fix 78: type select (T) takes
+// buildings of a selected building's type (a building is otherwise
+// selectable only as a deployed vehicle); every war factory of any side
+// goes together, as do the shipyards, and a Cloning=yes building counts as
+// a barracks (Game::IsOfNamedTypes).
+bool Type_Selects_Building(TechnoClass const * techno, char const * name);
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

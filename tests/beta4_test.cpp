@@ -17,7 +17,7 @@
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
 // batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30),
 // batch 31 (TestBatch31), batch 32 (TestBatch32), batch 33 (TestBatch33),
-// batch 34 (TestBatch34) and batch 35 (TestBatch35).
+// batch 34 (TestBatch34), batch 35 (TestBatch35) and batch 36 (TestBatch36).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2551,6 +2551,50 @@ void TestBatch35()
 	Library::Clear();
 }
 
+// Batch 36: NPatch Extended's fix 78.
+void TestBatch36()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BuildingTypeClass & alliedFactory = *new BuildingTypeClass("B4GAWEAP"); // kept
+	BuildingTypeClass & sovietFactory = *new BuildingTypeClass("B4NAWEAP"); // kept
+	BuildingTypeClass & yard = *new BuildingTypeClass("B4GAYARD");          // kept
+	BuildingTypeClass & barracks = *new BuildingTypeClass("B4GAPILE");      // kept
+	BuildingTypeClass & vats = *new BuildingTypeClass("B4NACLON");          // kept
+	BuildingTypeClass & wall = *new BuildingTypeClass("B4GAWALL");          // kept
+	alliedFactory.Factory = AbstractType::UnitType;
+	sovietFactory.Factory = AbstractType::UnitType;
+	yard.Factory = AbstractType::UnitType;
+	yard.Naval = true;
+	barracks.Factory = AbstractType::InfantryType;
+	vats.Cloning = true;
+	FakeBuilding factory;
+	factory.Type = &sovietFactory;
+	factory.Owner = &side;
+	FakeBuilding cloner;
+	cloner.Type = &vats;
+	cloner.Owner = &side;
+	FakeBuilding fence;
+	fence.Type = &wall;
+	fence.Owner = &side;
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Type_Selects_Building(&factory, "B4NAWEAP"));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 78: its own type", Library::Beta4::Type_Selects_Building(&factory, "B4NAWEAP") == npext);
+		Check("fix 78: another side's war factory", Library::Beta4::Type_Selects_Building(&factory, "B4GAWEAP") == npext);
+		Check("fix 78: not a shipyard", !Library::Beta4::Type_Selects_Building(&factory, "B4GAYARD"));
+		Check("fix 78: cloning vats with barracks", Library::Beta4::Type_Selects_Building(&cloner, "B4GAPILE") == npext);
+		Check("fix 78: a wall by its own type", Library::Beta4::Type_Selects_Building(&fence, "B4GAWALL") == npext);
+		Check("fix 78: not with a factory", !Library::Beta4::Type_Selects_Building(&fence, "B4GAWEAP"));
+		Check("fix 78: a name of no building", !Library::Beta4::Type_Selects_Building(&factory, "B4NOSUCH"));
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2790,6 +2834,7 @@ int main()
 	TestBatch33();
 	TestBatch34();
 	TestBatch35();
+	TestBatch36();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

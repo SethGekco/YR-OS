@@ -240,6 +240,11 @@ bool IsOfNamedTypes(TechnoClass * techno, DynamicVectorClass<char const *> const
 {
 	int const count = names.Count; // read once
 	for (int i = 0; i < count; ++i) {
+		// LIBRARY Beta4 fix 78 (NPatch Extended): buildings by type, the
+		// war factories, shipyards and barracks of every side together.
+		if (Library::Points && Library::Beta4::Type_Selects_Building(techno, names.Items[i])) {
+			return true;
+		}
 		bool named;
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma5 GroupAs= (Ares 0.5): the type's group.

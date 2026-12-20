@@ -3365,3 +3365,24 @@ runs out, not only the Robot Tank (the stock one that deactivates).
 is POSIX only). Nothing was checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 36 (fix 78)
+
+**Files:** `src/library/beta4select.cpp` (Type_Selects_Building),
+`beta4.h`. Hook: `game/typeselecting.cpp` (IsOfNamedTypes). Test:
+`beta4_test` (TestBatch36).
+
+**What it changes:** under Beta 4 and 5, type select (T) takes the
+player's buildings of a selected building's type. War factories
+(Factory=UnitType, not Naval) of every side go together, shipyards
+together, and barracks with Cloning=yes buildings.
+
+**Judgement calls:** the building's own selectability is
+TechnoClass::CanBeSelectedNow (gamemd's BuildingClass version refuses
+every building that is not a deployed vehicle). Shipyards form their own
+group.
+
+**Checked:** 2 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.
