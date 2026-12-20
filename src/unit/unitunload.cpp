@@ -9,6 +9,7 @@
 #include "house/houseclass.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma12.h"
 #include "library/gamma3.h"
 #include "library/gamma5.h"
@@ -466,10 +467,21 @@ int UnloadHarvester(UnitClass & unit)
 // gamemd 0x73D630 UnitClass::Mission_Unload()
 int UnitClass::Mission_Unload()
 {
+	// LIBRARY Delta6 (Phobos 0.5's fix): a harvester or weeder linked to a
+	// building (its dock) unloads its load there whatever its Passengers=
+	// or DeployFire=; gamemd lets out passengers or fires instead, and the
+	// load never goes. Unlinked (a deploy order) as gamemd.
+	bool docked = false;
+	if constexpr (Library::Points) {
+		docked = Library::Delta6::In_Series() && (Type->Harvester || Type->Weeder) && HasAnyLink() // +0xE0E, +0xE0F; 0x65AE30
+			&& GetNthLink(0) != nullptr && GetNthLink(0)->WhatAmI() == AbstractType::Building; // 0x65AD30
+	}
 	if (BunkerLinkedItem != nullptr) { // +0x2E4
 		if (GetCell()->GetBuilding() != nullptr) { // slot 111; 0x47C520
 			static_cast<BuildingClass *>(GetCell()->GetBuilding())->EmptyBunker(); // asked again; 0x4595C0
 		}
+	} else if (docked) {
+		return UnloadHarvester(*this);
 	} else if (Type->Passengers > 0) { // +0x6C4; +0x5E0
 		return UnloadTransport(*this);
 	} else if (Type->DeployFire && !Type->IsSimpleDeployer) { // +0x6AC, +0xE13

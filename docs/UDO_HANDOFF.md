@@ -2115,3 +2115,26 @@ its state becomes Crashed.
 a game.
 
 **Port:** yes, with Delta 6.
+
+### Delta 6: miners with Passengers= or DeployFire= unload at the refinery (2026-12-19)
+
+**Files:**
+- `src/unit/unitunload.cpp` (`UnitClass::Mission_Unload`, 0x73D630).
+- `tests/w17a_unload_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code. `Mission_Unload` asks `Passengers > 0` and
+`DeployFire` (not a simple deployer) before `Harvester`/`Weeder`. So a
+miner type with either key, docked at its refinery, lets out passengers
+or fires at its own cell, and never unloads its ore.
+
+**What it changes in the game (Delta 6 only):** a harvester or weeder
+whose first radio link is a building (its dock) goes to the miner's
+unload first. With no such link (a player's deploy order), the order
+stays as in gamemd: passengers out, or the deploy shot.
+
+**Checked:** `w17a_unload_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

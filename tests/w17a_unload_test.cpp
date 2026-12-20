@@ -695,6 +695,45 @@ int main()
 	Check("harvester, docked: starts", delayed(unit.Mission_Unload()) && unit.Unloading && unit.MissionStatus == 3);
 	Check("harvester, docked: the animation started", unit.Animation.Value == 0 && unit.Animation.Rate == 1
 		&& unit.Animation.Timer.TimeLeft == 1 && unit.Animation.Timer.StartTime == Unsorted::CurrentFrame);
+	// With passenger room or DeployFire: gamemd never unloads the ore (the
+	// transport's or the shot's branch first); LIBRARY Delta6 (Phobos 0.5's
+	// fix) docked it does; unlinked (a deploy order) as gamemd.
+	for (int const variant : {0, 1}) {
+		if (variant == 0) {
+			type.Passengers = 2;
+		} else {
+			type.DeployFire = true;
+		}
+		reset();
+		unit.Unloading = false;
+		unit.MissionStatus = 0;
+		unit.Mission_Unload();
+		Check(variant == 0 ? "harvester, Passengers: the ore not unloaded" : "harvester, DeployFire: the ore not unloaded",
+			!unit.Unloading);
+		Library::Select(Library::Id::Delta6);
+		reset();
+		unit.MissionStatus = 0;
+		Check(variant == 0 ? "harvester, Passengers, delta6: unloads" : "harvester, DeployFire, delta6: unloads",
+			delayed(unit.Mission_Unload()) && unit.Unloading && unit.MissionStatus == 3);
+		unit.RadioLinks.Items[0] = nullptr;
+		reset();
+		unit.Unloading = false;
+		unit.MissionStatus = 0;
+		unit.Mission_Unload();
+		Check(variant == 0 ? "harvester, Passengers, delta6, unlinked: as gamemd" : "harvester, DeployFire, delta6, unlinked: as gamemd",
+			!unit.Unloading);
+		Library::Clear();
+		unit.RadioLinks.Items[0] = &refinery;
+		type.Passengers = 0;
+		type.DeployFire = false;
+		unit.Target = nullptr;
+	}
+	reset();
+	unit.Unloading = false;
+	unit.Animation.Value = 9;
+	unit.Animation.Rate = 0;
+	unit.Animation.Timer.TimeLeft = 0;
+	Check("harvester, docked again: starts", delayed(unit.Mission_Unload()) && unit.Unloading && unit.MissionStatus == 3);
 	// Status 3 below HarvesterDumpRate x 900 (0.016: 14.4): nothing.
 	world->Rules.HarvesterDumpRate = 0.016;
 	world->Rules.PurifierBonus = 0.25f;
