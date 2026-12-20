@@ -1236,3 +1236,49 @@ point was the one from the frame before.
 and `w13m_fly_test` pass on native. Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file, `footupdate.cpp`.
+
+### Delta 6: vertical projectiles' facing and aircraft drop (2026-12-19)
+
+**Files:**
+- `src/library/delta6projectiles.cpp` (new) and `src/library/delta6.h`:
+  `Read_Projectile`, `Initial_Facing`, `Aircraft_Drop`, `Drop_Straight`,
+  `Reset_Projectiles`.
+- `src/library/delta6.cpp`: a new `Delta6::Reset`.
+- `src/library/library.cpp`: `Read_Bullet_Type` and `Clear` call them.
+- `src/techno/technoweapon.cpp`: `TechnoClass::Fire`'s voxel pitch branch.
+- `src/aircraft/aircrafttarget.cpp`: `AircraftClass::Fire`.
+- `tests/w13a_fire_test.cpp` and `tests/w13f_fire_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** Phobos 0.5 changed two vanilla behaviours of `Vertical=yes`
+projectiles. These are migration items 3 and 4, plus the changelog's
+"Customize hardcoded projectile initial facing behavior" and its
+aircraft-drop fix.
+
+**What it changes in the game:**
+- **Delta 6, new projectile key `VerticalInitialFacing=`:** the default is
+  yes for `Voxel=` or `Vertical=` projectiles, no otherwise. When it is
+  yes, `TechnoClass::Fire` gives the shot gamemd's voxel pitch: straight
+  down at a target below the firer, level otherwise. `Arcing=` still
+  comes first.
+- **Delta 6, new projectile key `Vertical.AircraftFix=`:** the default is
+  yes. A `Vertical=` shot fired by an aircraft gets a straight-down
+  direction, and its launch length is kept. Without the key, gamemd turns
+  a ROT 0 shot level along the aircraft's body at the aircraft's speed,
+  and a ROT 1 shot at the target.
+- **Before Delta 6:** neither key is read, and gamemd's rules hold.
+
+**Judgement call.** The docs say the shot "drops straight down". I set
+the direction straight down whatever the pitch, rather than only skipping
+gamemd's turn.
+
+**Checked:**
+- `w13a_fire_test` and `w13f_fire_test` pass on native and win32.
+  `w13a_fire_test`'s straight-down length check allows 0.001, because
+  Wine's table square root makes it 0.99997.
+- `library_test` passes on win32. `w13m_fly_test`,
+  `w18l_aircraftattack_test` and `gamma6_projectiles_test` pass on native.
+- Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches two engine files,
+`technoweapon.cpp` and `aircrafttarget.cpp`.

@@ -32,5 +32,10 @@ bool Given(INIClass * ini, char const * section, char const * newer)
 	return In_Series() && ini != nullptr && section != nullptr && ini->Exists(section, newer);
 }
 
+void Reset()
+{
+	Reset_Projectiles();
+}
+
 } // namespace Delta6
 } // namespace Library

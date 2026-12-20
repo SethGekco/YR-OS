@@ -1164,6 +1164,59 @@ void TestExactArc(Rig & r)
 	r.Bullet.ID[0] = '\0';
 }
 
+// LIBRARY Delta6 VerticalInitialFacing= (Phobos 0.5): a Vertical= shot at
+// a target 400 leptons below. gamemd (and Delta 3 to 5) aims it down at
+// the target from the height, 1 lepton a frame long; Delta 6 points it
+// straight down, as gamemd does a Voxel= image's.
+void TestVerticalFacing(Rig & r)
+{
+	CCINIClass ini;
+	auto choose = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Bullet_Type(&r.Bullet, &ini);
+	};
+	auto fire = [&](bool vertical, bool voxel, int rise) {
+		Arm(r);
+		r.Target.Location.Z += rise;
+		r.Bullet.Vertical = vertical;
+		r.Bullet.Voxel = voxel;
+		Shot * const shot = Load();
+		r.Unit.TechnoClass::Fire(&r.Target, 0);
+		r.Bullet.Vertical = false;
+		r.Bullet.Voxel = false;
+		return shot;
+	};
+	auto down = [](Shot const * shot) {
+		return shot->Launches == 1 && Near(shot->LastVelocity.X, 0.0, 1e-6) && Near(shot->LastVelocity.Y, 0.0, 1e-6)
+			&& shot->LastVelocity.Z < 0.0;
+	};
+	// By hand: atan2(400 - 20, 512) = 0.639 radians down, 1 long.
+	auto aimed = [](Shot const * shot) {
+		return shot->Launches == 1 && Near(shot->LastVelocity.X, 0.803, 0.01) && Near(shot->LastVelocity.Z, -0.596, 0.01);
+	};
+	std::strcpy(r.Bullet.ID, "W13AVERT");
+	choose(Library::Id::Delta5);
+	Check("vertical, delta5: aimed down at the target", aimed(fire(true, false, -400)));
+	Check("vertical, delta5: a voxel one straight down", down(fire(false, true, -400)));
+	choose(Library::Id::Delta6);
+	Shot const * shot = fire(true, false, -400);
+	Check("vertical, delta6: straight down", down(shot) && Near(shot->LastVelocity.Z, -1.0, 1e-3));
+	shot = fire(true, false, 400);
+	Check("vertical, delta6: level at a target above (gamemd's voxel rule)", shot->Launches == 1
+		&& Near(shot->LastVelocity.X, 1.0, 1e-3) && Near(shot->LastVelocity.Z, 0.0, 1e-3));
+	Check("vertical, delta6: a voxel one straight down", down(fire(false, true, -400)));
+	Check("vertical, delta6: neither, aimed", !down(fire(false, false, -400)));
+	ini.WriteString("W13AVERT", "VerticalInitialFacing", "no");
+	choose(Library::Id::Delta6);
+	Check("vertical, delta6, VerticalInitialFacing=no: aimed", aimed(fire(true, false, -400)));
+	Check("vertical, delta6, VerticalInitialFacing=no: a voxel one aimed", !down(fire(false, true, -400)));
+	choose(Library::Id::Delta5);
+	Check("vertical, delta5: the key not read", down(fire(false, true, -400)));
+	Library::Clear();
+	r.Bullet.ID[0] = '\0';
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1186,6 +1239,7 @@ int main()
 	TestInfantry(*rig);
 	TestChargeDelays(*rig);
 	TestExactArc(*rig);
+	TestVerticalFacing(*rig);
 	Platform_ClearComClasses();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

@@ -7,7 +7,9 @@
 // this one asks for the new. Read by gamemd's own files: forward
 // declarations only (VC6).
 
+class BulletTypeClass;
 class INIClass;
+template <typename T> struct Vector3D;
 
 namespace Library {
 namespace Delta6 {
@@ -23,6 +25,24 @@ char const * Key(INIClass * ini, char const * section, char const * newer, char 
 // Whether `newer` is given in `section` and read (Delta 6 on): for the
 // readers' checks of whether a section holds any of their keys.
 bool Given(INIClass * ini, char const * section, char const * newer);
+
+// The projectiles' keys (delta6projectiles.cpp): VerticalInitialFacing=
+// and Vertical.AircraftFix=, read by Read_Bullet_Type.
+void Read_Projectile(BulletTypeClass * type, INIClass * ini);
+// TechnoClass::Fire: whether the shot takes gamemd's voxel pitch (straight
+// down at a target below, else level). Before Delta 6 the type's Voxel=;
+// from Delta 6 its VerticalInitialFacing=, Voxel= or Vertical= by default.
+bool Initial_Facing(BulletTypeClass const * type);
+// AircraftClass::Fire: whether a Vertical= shot is to drop straight down
+// (Vertical.AircraftFix=, yes; Delta 6) in place of gamemd's turns.
+bool Aircraft_Drop(BulletTypeClass const * type);
+// The velocity straight down, its length kept.
+void Drop_Straight(Vector3D<double> & velocity);
+
+// Each file's state, emptied by Reset.
+void Reset_Projectiles();
+// Library::Clear: all of Delta 6's state.
+void Reset();
 
 } // namespace Delta6
 } // namespace Library

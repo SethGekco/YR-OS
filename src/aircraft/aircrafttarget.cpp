@@ -7,6 +7,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -188,7 +189,12 @@ BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 	BulletClass * const bullet = TechnoClass::Fire(target, weaponIndex); // 0x6FDD50
 	if (bullet != nullptr) {
 		Vector3D<double> & velocity = bullet->Velocity; // +0xE8
-		if (bullet->Type->ROT == 0) { // +0xAC; +0x2DC
+		// LIBRARY Delta6 Vertical.AircraftFix= (Phobos 0.5): a Vertical=
+		// shot drops straight down, not turned below.
+		bool const drop = Library::Points && Library::Delta6::Aircraft_Drop(bullet->Type);
+		if (drop) {
+			Library::Delta6::Drop_Straight(velocity);
+		} else if (bullet->Type->ROT == 0) { // +0xAC; +0x2DC
 			// A straight shot flies level along the aircraft's body at its
 			// apparent speed. A missing locomotor (+0x674) raises E_POINTER
 			// (0x7DC720).
@@ -208,7 +214,7 @@ BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 			Repitch(velocity, RadiansOf(0x4000)); // the constants of 0x4000 pushed
 			TurnTo(velocity, SecondaryFacing.Current().Raw); // +0x3A0; 0x4C93D0
 		}
-		if (bullet->Type->ROT == 1) {
+		if (!drop && bullet->Type->ROT == 1) {
 			// Aimed at the target from the aircraft's centre at weapon 0's
 			// speed, whichever weapon fired.
 			CoordStruct here;

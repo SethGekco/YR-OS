@@ -16,6 +16,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -328,6 +329,7 @@ void Clear()
 	Delta2::Reset();
 	Delta3::Reset();
 	Delta4::Reset();
+	Delta6::Reset();
 	Delta2::Reset_Types();
 	Delta2::Reset_Shields();
 	Delta2::Reset_Radiation();
@@ -541,6 +543,7 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 			Delta4::Read_Shrapnel_Keys(type, ini);
 			Delta4::Read_Burst_Keys(type, ini);
 			Delta4::Read_Surface_Keys(type, ini);
+			Delta6::Read_Projectile(type, ini);
 		}
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);

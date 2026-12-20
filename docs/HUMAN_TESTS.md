@@ -193,7 +193,13 @@ Delta 4 series):
     set) should still show, unless `CombatLightDetailLevel.CheckColored=yes`
     (Delta 4 and 5: hidden, 0.4's bug);
   - a moving unit's laser trail should start at its `LaserTrailN.FLH`
-    with no gap (Delta 3 to 5: a frame behind, as Phobos up to 0.4.0.2).
+    with no gap (Delta 3 to 5: a frame behind, as Phobos up to 0.4.0.2);
+  - a `Vertical=yes` projectile with an SHP image should start straight
+    down at a target below (Delta 3 to 5: aimed at it, as the original
+    game), unless `VerticalInitialFacing=no`;
+  - a `Vertical=yes` projectile dropped by an aircraft should fall
+    straight down (Delta 3 to 5: it flies on level, the original game's
+    bug), unless `Vertical.AircraftFix=no`.
   Only the single functions are tested, not a game.
 
 ## 2. What only a person can judge (all of YR OS)
@@ -234,12 +240,12 @@ Delta 4 series):
 - **Rows waiting on a failing case** (43). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (333, picked by keywords):
+- **Built rows only a person can judge** (334, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
 
-Not on that list: the Delta 6 rows not built yet (468 of 513), and Delta 7
+Not on that list: the Delta 6 rows not built yet (464 of 513), and Delta 7
 and Epsilon, which are not started.
 
 ## 4. Reporting a problem

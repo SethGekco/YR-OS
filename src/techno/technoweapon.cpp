@@ -7,6 +7,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
@@ -514,7 +515,9 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			} else {
 				aimed = Ballistics::FindDirection(UseHighArc(weaponIndex), speed, run, deltaZ, gravity, &pitch); // 0x70D590; 0x48A8D0
 			}
-		} else if (flying->Voxel) { // +0x236
+		} else if (Library::Points ? Library::Delta6::Initial_Facing(flying) : flying->Voxel) { // +0x236
+			// LIBRARY Delta6 VerticalInitialFacing= (Phobos 0.5): a
+			// Vertical= one's too, by default.
 			CoordStruct there;
 			CoordStruct here;
 			int const targetZ = target->GetCoords(&there)->Z;

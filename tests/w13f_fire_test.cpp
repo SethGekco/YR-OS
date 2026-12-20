@@ -13,6 +13,7 @@
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
@@ -24,6 +25,7 @@
 #include "types/weapontypeclass.h"
 
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <vector>
 
@@ -270,6 +272,50 @@ void TestStraight(Things & t)
 	}
 }
 
+// LIBRARY Delta6 Vertical.AircraftFix= (Phobos 0.5): a Vertical= shot an
+// aircraft fires drops straight down, its launch length kept; Delta 5 and
+// Vertical.AircraftFix=no keep gamemd's level turn along the body.
+void TestVerticalDrop(Things & t)
+{
+	static Shot shot;
+	CCINIClass ini;
+	std::strcpy(t.Shell.ID, "W13FVERT");
+	auto choose = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Bullet_Type(&t.Shell, &ini);
+	};
+	auto fire = [&](int rot) {
+		Ready(t, shot);
+		t.Shell.ROT = rot;
+		t.Shell.Vertical = true;
+		t.Jet.Fire(&t.Target, 0);
+		t.Shell.Vertical = false;
+		t.Shell.ROT = 0;
+	};
+	auto dropped = [&]() {
+		return shot.Launches == 1 && shot.Velocity.X == 0.0 && shot.Velocity.Y == 0.0
+			&& std::fabs(shot.Velocity.Z + Length(shot.Launched)) <= 1e-9 && Length(shot.Launched) > 0.0;
+	};
+	choose(Library::Id::Delta5);
+	fire(0);
+	Check("vertical, delta5: level along the body", Near(shot.Velocity, 40.0, 0.0, 0.0, 0.5));
+	choose(Library::Id::Delta6);
+	fire(0);
+	Check("vertical, delta6: straight down, as launched long", dropped());
+	fire(1);
+	Check("vertical, delta6, ROT 1: straight down too", dropped());
+	ini.WriteString("W13FVERT", "Vertical.AircraftFix", "no");
+	choose(Library::Id::Delta6);
+	fire(0);
+	Check("vertical, delta6, Vertical.AircraftFix=no: level along the body", Near(shot.Velocity, 40.0, 0.0, 0.0, 0.5));
+	Library::Clear();
+	Ready(t, shot);
+	Check("vertical, none: a plain shot level", t.Jet.Fire(&t.Target, 0) == &shot
+		&& Near(shot.Velocity, 40.0, 0.0, 0.0, 0.5));
+	t.Shell.ID[0] = '\0';
+}
+
 void TestHoming(Things & t)
 {
 	static Shot shot;
@@ -463,6 +509,7 @@ int main()
 	Platform_RegisterComClass(BulletClassId, MakeShot);
 	static Things things;
 	TestStraight(things);
+	TestVerticalDrop(things);
 	TestHoming(things);
 	TestParatrooper(things);
 	TestKamikaze(things);
