@@ -16,6 +16,19 @@
 // the detonation distance from where it was launched, and it is aimed level
 // when the target stands as high as its firer. Modelled: nothing else
 // stops either but gamemd's own checks (the ground, the map's edge).
+// Their target's place is its centre (GetCenterCoords, as gamemd's own
+// arrival measures: a bridge head cell's is raised by the bridge's height,
+// any other object's is its place).
+//
+// From Delta 4 a type with a Trajectory= has gamemd's own flight switched
+// off (the 0.4 page: Arcing, ROT, Vertical and Inviso "disabled and a
+// warning being written to log file"): Read_Projectile clears the four on
+// the type, so every gamemd use of them (the homing, the arc, the vertical
+// fall, the instant flight and its scatter, the hiding) sees them off, and
+// logs it. An Inviso type, which gamemd gave no image, loads its image
+// then. Modelled: the values are kept, and given back if a later read (a
+// map's) drops the Trajectory=. Delta 3 leaves them to gamemd as before
+// (0.3's page only says they should not be combined).
 
 #include "library/delta3.h"
 
@@ -29,6 +42,7 @@
 #include "techno/technoclass.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
+#include "runtime/debuglog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,6 +67,12 @@ struct Keys
 	bool RangeModifiers = false; // Trajectory.Straight.ApplyRangeModifiers=
 	double Snap = 0.5;       // Trajectory.Straight.TargetSnapDistance= (cells)
 	bool PassThrough = false; // Trajectory.Straight.PassThrough=
+	// Delta 4: gamemd's flight keys the Trajectory= switched off, as read.
+	bool Switched = false;
+	int ROT = 0;
+	bool Arcing = false;
+	bool Vertical = false;
+	bool Inviso = false;
 };
 
 // A projectile on a trajectory: where it is (in doubles), where it goes,
@@ -92,9 +112,46 @@ Keys const * Keys_Of(BulletTypeClass const * type)
 	return found != types.end() ? &found->second : nullptr;
 }
 
+// Delta 4: a Trajectory= switches gamemd's flight keys off (Arcing=, ROT=,
+// Vertical=, Inviso=), keeping what was read; without one they come back.
+// A read since may have given one anew (a map's ROT=): that is kept too.
+void Switch_Vanilla(BulletTypeClass * type, Keys & keys)
+{
+	bool const off = keys.Trajectory != 0 && Delta_Series() >= 4;
+	if (off) {
+		if (!keys.Switched) {
+			keys.ROT = 0;
+			keys.Arcing = keys.Vertical = keys.Inviso = false;
+		}
+		keys.ROT = type->ROT != 0 ? type->ROT : keys.ROT;
+		keys.Arcing = keys.Arcing || type->Arcing;
+		keys.Vertical = keys.Vertical || type->Vertical;
+		bool const hidden = type->Inviso;
+		keys.Inviso = keys.Inviso || hidden;
+		if (type->ROT != 0 || type->Arcing || type->Vertical || hidden) {
+			Debug::Log("[%s] Trajectory= with Arcing=, ROT=, Vertical= or Inviso=: those are disabled.\n", type->ID);
+		}
+		type->ROT = 0;
+		type->Arcing = false;
+		type->Vertical = false;
+		type->Inviso = false;
+		if (hidden) {
+			// gamemd loads no image for an Inviso type.
+			type->LoadTheaterImage();
+		}
+		keys.Switched = true;
+	} else if (keys.Switched) {
+		type->ROT = type->ROT != 0 ? type->ROT : keys.ROT;
+		type->Arcing = type->Arcing || keys.Arcing;
+		type->Vertical = type->Vertical || keys.Vertical;
+		type->Inviso = type->Inviso || keys.Inviso;
+		keys.Switched = false;
+	}
+}
+
 } // namespace
 
-void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
+void Read_Projectile(BulletTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
@@ -109,6 +166,11 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 		any = any || ini->Exists(section, name);
 	}
 	if (!any) {
+		// gamemd's read may have given a switched-off key anew.
+		auto const found = types.find(type);
+		if (found != types.end()) {
+			Switch_Vanilla(type, found->second);
+		}
 		return;
 	}
 	Keys & keys = types[type];
@@ -131,6 +193,7 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 		keys.Snap = ini->ReadDouble(section, "Trajectory.Straight.TargetSnapDistance", keys.Snap);
 		keys.PassThrough = ini->ReadBool(section, "Trajectory.Straight.PassThrough", keys.PassThrough);
 	}
+	Switch_Vanilla(type, keys);
 }
 
 double Bullet_Gravity(BulletTypeClass const * type, double stock)
@@ -179,15 +242,16 @@ double Distance(Flight const & flight, double x, double y, double z)
 	return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// Where a Delta 4 Straight one's target is: the target's place, else the
-// goal it was launched at.
+// Where a Delta 4 Straight one's target is: the target's centre (slot 22:
+// a bridge head cell's is up on the bridge), else the goal it was launched
+// at.
 CoordStruct Intended(BulletClass const * bullet, Flight const & flight)
 {
 	if (bullet->Target == nullptr) {
 		return flight.Goal;
 	}
 	CoordStruct where{};
-	bullet->Target->GetCoords(&where);
+	bullet->Target->GetCenterCoords(&where);
 	return where;
 }
 
@@ -202,7 +266,8 @@ bool Has_Trajectory(BulletTypeClass const * type)
 bool Trajectory_Launch(BulletClass * bullet)
 {
 	Keys const * const keys = bullet != nullptr ? Keys_Of(bullet->Type) : nullptr;
-	// Not with gamemd's homing (ROT) or invisible flight.
+	// Not with gamemd's homing (ROT) or invisible flight (Delta 3: from
+	// Delta 4 the read switched those off).
 	if (keys == nullptr || keys->Trajectory == 0 || bullet->Type->ROT > 0 || bullet->Type->Inviso) {
 		return false;
 	}

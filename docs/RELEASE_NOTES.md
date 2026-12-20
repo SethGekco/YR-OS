@@ -79,6 +79,18 @@ the section of that version into the release's text on GitHub.
   Ares series chosen too) lets select-by-type take any building, and
   `[General] BuildingWaypoints=` lets buildings be given waypoints. Tested
   by unit tests only, not in a game.
+- Phobos 0.4 and later (`Delta4` to `Delta6`): a projectile with
+  `Trajectory=` now flies its trajectory even when it also has `ROT=`
+  (a guided missile), `Arcing=`, `Vertical=` or `Inviso=`. As the Phobos
+  0.4 page says, those are switched off for that projectile, with a
+  warning in the log. Until now a homing or `Inviso=` one ignored its
+  `Trajectory=`. `Trajectory.Straight.DetonationDistance=` and
+  `.TargetSnapDistance=` are measured to the target's centre, as the
+  game measures its own arrival (a different point only for a cell on a
+  bridge). The distances were already in cells (256 leptons each).
+  Guided missiles without a `Trajectory=` fly as in the original: the
+  homing step gave the original's answers in 20,000 random cases. Tested
+  by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): six more keys on earlier features:
   `PowerPlantEnhancer.MaxCount=`, `FactoryPlant.MaxCount=`,
   `[CombatDamage] AllowBerzerkOnAllies=`, `ParadropDelay=` and

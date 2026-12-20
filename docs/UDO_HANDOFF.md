@@ -4959,3 +4959,47 @@ files byte-match VC6 as before (CanUseWaypoint unchanged). Not in a game.
 
 **Port:** the IsOfNamedTypes test after gamemd's CanBeSelectedNow one, and
 the CanUseWaypoint override, in Udo's Revenge's same functions.
+
+## 2026-12-20: Delta 4 Trajectory= over ROT/Arcing/Vertical/Inviso; centre distances
+
+**Files:** src/library/delta3projectiles.cpp (Switch_Vanilla, called at
+the end of Read_Projectile and when a read gives none of its keys;
+Intended uses GetCenterCoords), src/library/delta3.h (Read_Projectile
+takes a non-const type); tests/delta3projectiles_test.cpp
+(TestSwitchedOff); tools/oracle/match/cases_homing.cpp (new: gamemd's
+HomingFlightStep 0x5B20F0 against ours), tools/oracle/match/run.sh
+(links opengl32, which the Performance plugin's renderer needs),
+tools/lockstep.sh (also samples the projectiles in flight). Library
+code only under Library::Points; no gamemd file changed.
+
+**What:** a report said guided missiles (ROT>0) and the straight
+trajectory's distances might be wrong. Vanilla: the homing step matches
+gamemd's own code in 20,000 random cases (the matcher, with a mutation
+check: one flag swapped gives 2,320 differing runs of 3,000). Phobos: the
+0.4 page says a Trajectory= combined with Arcing, ROT, Vertical or Inviso
+disables those, with a log warning; ours did the reverse for ROT and
+Inviso (the trajectory was skipped). From Delta 4, reading the projectile
+now clears the type's ROT, Arcing, Vertical and Inviso when a Trajectory=
+is set (kept, and given back if a later read drops the Trajectory=),
+logs `[ID] Trajectory= with Arcing=, ROT=, Vertical= or Inviso=: those
+are disabled.`, and loads the image an Inviso type never got. Delta 3
+keeps gamemd's flight (0.3's page only says not to combine them). The
+detonation and snap distances were already cells times 256, in 3D; the
+target point is now GetCenterCoords (the launch's aim) rather than
+GetCoords, which differ only for a bridge head cell.
+
+**Checked:** delta3projectiles_test (Delta 3 keeps the keys and gamemd's
+flight; Delta 4 clears them, logs once, flies the trajectory; a later
+ROT= is cleared again; a dropped Trajectory= gives them back; snap on a
+target whose centre is 50 above its place lands at 50), plus
+delta4_test, w18l_aircraftattack_test, w14v_bulletupdate_test and
+w14m_homing_test still passing, native and win32. tools/lockstep.sh 600
+4242 (no library): the original and openyr.exe kept the same synced
+state (the scenario's random numbers, houses, money, objects, projectiles
+in flight, ore) in all 13,343 frames; only the unsynced Randomizer::Global
+parted (frame 7663), which follows the sounds' wall clock. Not a human's
+game; the library change not in a game at all.
+
+**Port:** the same switch at the end of Udo's Revenge's Delta 3
+projectile reader, and GetCenterCoords in its Intended.
+

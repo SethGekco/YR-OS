@@ -7,8 +7,9 @@
 // keeping intact and deletion. Delta 2 keeps 0.2's ways. The hooks
 // (BulletClass::Update, ::Detonate, ::Shrapnel, the arcs) are checked by
 // the code review. Trajectory=Straight and Bombard by their launch and
-// steps (BulletClass::MoveTo and ::Update by the code review). Expected
-// values by hand.
+// steps (BulletClass::MoveTo and ::Update by the code review); from Delta 4
+// a Trajectory= switching gamemd's Arcing=, ROT=, Vertical= and Inviso=
+// off. Expected values by hand.
 #include "w10a_world.h"
 #include "fakes.h"
 
@@ -22,12 +23,14 @@
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/debuglog.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <memory>
+#include <string>
 #include <vector>
 
 using namespace W10a;
@@ -478,6 +481,119 @@ void TestStraight4(World & world)
 	Library::Clear();
 }
 
+// The target's centre (slot 22) where it differs from its place (a
+// bridge head cell's is raised): 50 up.
+struct Raised : Mark
+{
+	CoordStruct * GetCenterCoords(CoordStruct * result) const override
+	{
+		*result = CoordStruct{Location.X, Location.Y, Location.Z + 50};
+		return result;
+	}
+};
+
+std::vector<std::string> logged;
+
+void Keep_Log(char const * text)
+{
+	logged.push_back(text);
+}
+
+// Delta 4 (the 0.4 page): a Trajectory= switches the type's Arcing=, ROT=,
+// Vertical= and Inviso= off with a warning in the log; Delta 3 leaves them
+// to gamemd. A later read without the Trajectory= gives them back. The
+// detonation and snap distances are measured to the target's centre.
+void TestSwitchedOff(World & world)
+{
+	world.Reset();
+	BulletTypeClass & mix = *new BulletTypeClass("D4PMIX");   // kept
+	BulletTypeClass & snap = *new BulletTypeClass("D4PSNAP2"); // kept
+	// gamemd's own read gave these.
+	auto stock = [&] {
+		mix.ROT = 30;
+		mix.Arcing = true;
+		mix.Vertical = true;
+		mix.Inviso = true;
+	};
+	stock();
+	CCINIClass ini;
+	ini.WriteString("D4PMIX", "Trajectory", "Straight");
+	ini.WriteString("D4PSNAP2", "Trajectory", "Straight");
+	ini.WriteString("D4PSNAP2", "Trajectory.Straight.DetonationDistance", "1.5");
+	ini.WriteString("D4PSNAP2", "Trajectory.Straight.TargetSnapDistance", "1.5");
+	CoordStruct const start{10 * 256 + 128, 10 * 256 + 128, 0};
+	CoordStruct const goal{12 * 256 + 128, 10 * 256 + 128, 0};
+	std::vector<TypedFakeBullet *> made;
+	auto launch = [&](BulletTypeClass & type) {
+		auto * const bullet = new TypedFakeBullet;
+		bullet->Type = &type;
+		bullet->Location = start;
+		bullet->TargetCoords = goal;
+		made.push_back(bullet);
+		return bullet;
+	};
+	auto stocked = [&] { return mix.ROT == 30 && mix.Arcing && mix.Vertical && mix.Inviso; };
+	auto off = [&] { return mix.ROT == 0 && !mix.Arcing && !mix.Vertical && !mix.Inviso; };
+	using namespace Library::Delta3;
+	auto * const sink = Debug::LogSink;
+	Debug::LogSink = Keep_Log;
+
+	Series(Library::Id::Delta3);
+	logged.clear();
+	Library::Read_Bullet_Type(&mix, &ini);
+	Check("delta3 Trajectory= with ROT=: gamemd's keys kept", stocked() && logged.empty());
+	Check("delta3 Trajectory= with ROT=: gamemd's flight", !Trajectory_Launch(launch(mix)));
+
+	Series(Library::Id::Delta4);
+	logged.clear();
+	Library::Read_Bullet_Type(&mix, &ini);
+	Check("delta4 Trajectory=: Arcing, ROT, Vertical, Inviso off", off());
+	Check("delta4 Trajectory=: the warning names the type",
+		logged.size() == 1 && logged[0].find("[D4PMIX]") == 0 && logged[0].find("disabled") != std::string::npos);
+	TypedFakeBullet * bullet = launch(mix);
+	Check("delta4 Trajectory= with ROT=: the trajectory's flight", Trajectory_Launch(bullet)
+		&& bullet->Velocity.X == 100.0 && bullet->Velocity.Y == 0.0 && bullet->Velocity.Z == 0.0);
+	// A map's read gives ROT= anew, without the library's keys: off again.
+	CCINIClass map;
+	map.WriteString("D4PMIX", "ROT", "40");
+	mix.ROT = 40;
+	logged.clear();
+	Library::Read_Bullet_Type(&mix, &map);
+	Check("delta4 a later ROT=: off again", off() && logged.size() == 1);
+	// A read that drops the Trajectory=: gamemd's keys back, the later ROT.
+	CCINIClass none;
+	none.WriteString("D4PMIX", "Trajectory", "none");
+	Library::Read_Bullet_Type(&mix, &none);
+	Check("delta4 Trajectory= dropped: the keys back", mix.ROT == 40 && mix.Arcing && mix.Vertical && mix.Inviso);
+	stock();
+
+	// Snap and detonation by the target's centre, 50 above its place:
+	// 1.5 cells off before the third move (331 leptons, 3D), put on it.
+	Library::Read_Bullet_Type(&snap, &ini);
+	Raised target;
+	target.Location = CoordStruct{goal.X, goal.Y + 100, 0};
+	bullet = launch(snap);
+	bullet->Target = &target;
+	Trajectory_Launch(bullet);
+	CoordStruct at{};
+	bool explode = false;
+	int frames = 0;
+	while (!explode && frames < 20) {
+		Trajectory_Step(bullet, &at, &explode);
+		++frames;
+	}
+	CheckIs("delta4 snap to the centre: frames", frames, 3);
+	Check("delta4 snap to the centre: on it", explode && at.X == goal.X && at.Y == goal.Y + 100 && at.Z == 50);
+	bullet->Target = nullptr;
+
+	Debug::LogSink = sink;
+	for (TypedFakeBullet * each : made) {
+		Forget_Flight(each);
+		delete each;
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -489,6 +605,7 @@ int main()
 	TestInterception(world);
 	TestTrajectories(world);
 	TestStraight4(world);
+	TestSwitchedOff(world);
 	Library::Clear();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

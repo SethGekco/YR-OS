@@ -87,7 +87,7 @@ if [ ${#stale_list[@]} -gt 0 ]; then
     xargs -n 2 -P "${MATCH_JOBS:-4}" sh -c 'exec i686-w64-mingw32-g++-posix '"$flags"' -MMD -MF "$2.d" -c "$1" -o "$2"' sh
 fi
 cap i686-w64-mingw32-g++-posix -shared -static -o "$out/match.dll" "${objs[@]}" build-win32/src/libopenyr.a \
-  -lwinmm -lversion -lgdi32 -lcomctl32 -limm32 -lddraw -lwsock32 -lole32 -loleaut32 -luuid -lshell32
+  -lwinmm -lversion -lgdi32 -lcomctl32 -limm32 -lddraw -lwsock32 -lole32 -loleaut32 -luuid -lshell32 -lopengl32
 win() { echo "Z:$(realpath "$1" | tr / '\\')"; }
 # A host that stalls between calls (match.cpp's stall guard, MATCH_STALL
 # seconds, default 180), faults outside a call (Outside_Fault) or runs low

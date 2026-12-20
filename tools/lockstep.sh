@@ -4,8 +4,8 @@
 # tools/launch.sh OPENYR_REFERENCE=1), once with openyr.exe. While each
 # runs, tools/watch.c samples every frame: the frame counter, both random
 # generators (their two indices and a hash of their 250-word tables), the
-# first houses' money and the counts of houses, units, buildings, infantry
-# and aircraft. The same game played the same way gives the same lines;
+# first houses' money and the counts of houses, units, buildings, infantry,
+# aircraft and projectiles in flight. The same game played the same way gives the same lines;
 # the script prints the first frame where a value parts and keeps parting.
 #
 #   tools/lockstep.sh [SECONDS] [SEED]     (60 seconds of play, seed 12345)
@@ -44,6 +44,7 @@ specs_ref() {
 		s1=a8b230@+21c s2=a8b230@+220 st=a8b230@+224#250 \
 		houses=a80228+10 m0=a80228+4@@+30c m1=a80228+4@+4@+30c m2=a80228+4@+8@+30c m3=a80228+4@+c@+30c \
 		units=8b4108+10 buildings=a8eb40+10 infantry=a83de8+10 aircraft=a8e390+10 \
+		bullets=a8ed40+10 \
 		flags=a8b230@ \
 		sp0=b0f4ec@@+f4@ sp1=b0f4ec@+4@+f4@ sp2=b0f4ec@+8@+f4@ sp3=b0f4ec@+c@+f4@ \
 		gr0=b0f4ec@@+110@ gr1=b0f4ec@+4@+110@ gr2=b0f4ec@+8@+110@ gr3=b0f4ec@+c@+110@
@@ -70,6 +71,8 @@ specs_ours() {
 	buildings=$(symbol InitialValues::BuildingClass_Array)
 	infantry=$(symbol InitialValues::InfantryClass_Array)
 	aircraft=$(symbol InitialValues::AircraftClass_Array)
+	local bullets
+	bullets=$(symbol BulletClass::Array)
 	random=$(offset 'ScenarioClass, Random')
 	balance=$(offset 'HouseClass, Balance')
 	tiberium=$(symbol TiberiumClass::Array)
@@ -82,6 +85,7 @@ specs_ours() {
 		s1=$scenario@+$(printf %x $((r + 4))) s2=$scenario@+$(printf %x $((r + 8))) st=$scenario@+$(printf %x $((r + 12)))#250 \
 		houses=$houses+10 m0=$houses+4@@+$balance m1=$houses+4@+4@+$balance m2=$houses+4@+8@+$balance m3=$houses+4@+c@+$balance \
 		units=$units+10 buildings=$buildings+10 infantry=$infantry+10 aircraft=$aircraft+10 \
+		bullets=$bullets+10 \
 		flags=$scenario@ \
 		sp0=$tiberium+4@@+$spread@ sp1=$tiberium+4@+4@+$spread@ sp2=$tiberium+4@+8@+$spread@ sp3=$tiberium+4@+c@+$spread@ \
 		gr0=$tiberium+4@@+$growth@ gr1=$tiberium+4@+4@+$growth@ gr2=$tiberium+4@+8@+$growth@ gr3=$tiberium+4@+c@+$growth@

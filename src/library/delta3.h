@@ -533,12 +533,16 @@ void Reset_Infantry();
 // fragments over an empty cell unless Shrapnel.AffectsGround=, nor over a
 // building unless Shrapnel.AffectsBuildings=. 0.3's interception keys are
 // Delta 2's (delta2intercept.cpp, by Delta_Series()).
-void Read_Projectile(BulletTypeClass const * type, INIClass * ini);
+void Read_Projectile(BulletTypeClass * type, INIClass * ini);
 double Bullet_Gravity(BulletTypeClass const * type, double stock);
 bool Shrapnel_Held(BulletClass * bullet);
 // Trajectories: Trajectory= Straight or Bombard, Trajectory.Speed= (100),
 // Trajectory.Bombard.Height= (0), for a type neither homing (ROT=) nor
-// Inviso=. Trajectory_Launch (BulletClass::MoveTo): the flight is aimed
+// Inviso= (Delta 3, which leaves those to gamemd). From Delta 4 a
+// Trajectory= switches the type's Arcing=, ROT=, Vertical= and Inviso= off
+// as it is read (the 0.4 page: the other logics are disabled and a
+// warning logged); a later read that drops the Trajectory= gives them
+// back. Trajectory_Launch (BulletClass::MoveTo): the flight is aimed
 // at the target's centre (a bombard one's at that height above it) at its
 // speed, the bullet's Speed and Velocity set to it. Trajectory_Step
 // (BulletClass::Update, in place of gamemd's flight; then gamemd's
