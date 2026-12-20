@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/library.h"
@@ -87,6 +88,12 @@ bool BuildingClass::ObjectClickedAction(int action, ObjectClass * target, bool)
 			TargetClass const self(this);
 			EventClass const event(GetOwningHouseIndex(), EventType::Primary, self.m_ID, self.m_RTTI); // 0x4C65E0
 			EventClass::OutList.Add(event); // inlined
+			// LIBRARY Delta6 (Phobos 0.5's fix): a factory made primary is
+			// given no Unload too. Modelled: the page names no cause; the
+			// self click is the one place gamemd orders both.
+			if (Library::Points && Library::Delta6::In_Series()) {
+				return true;
+			}
 		}
 		if (Type->GapGenerator) { // +0xCD1
 			ClickedMission(Mission::Unload, target, nullptr, nullptr);

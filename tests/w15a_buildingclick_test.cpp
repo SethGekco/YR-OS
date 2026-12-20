@@ -257,6 +257,11 @@ void TestObjectClicked(World & world)
 	building.OccupantAnswer = 2;
 	Check("object: self, three unloads", click(ActionSelf, &thing) && building.Clicks == 3
 		&& building.LastMission == Mission::Unload && building.LastTarget == &thing && Out().Count == 1);
+	// LIBRARY Delta6 (Phobos 0.5's fix): a factory made primary, no unload.
+	Library::Select(Library::Id::Delta6);
+	Check("object, delta6: self, a factory only made primary", click(ActionSelf, &thing) && building.Clicks == 0
+		&& Out().Count == 1 && OneTarget(Out()[0], EventType::Primary, 3, building));
+	Library::Clear();
 	type.Factory = AbstractType::None;
 	type.GapGenerator = false;
 	type.InfantryAbsorb = false;

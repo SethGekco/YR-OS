@@ -1667,3 +1667,26 @@ before the map walk, because the player is already a Visionary there.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: making a factory primary gives it no Unload (2026-12-19)
+
+**Files:**
+- `src/building/buildingclick.cpp` (`BuildingClass::ObjectClickedAction`).
+- `tests/w15a_buildingclick_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. When a
+factory is clicked on itself, gamemd sends the Primary event and then
+also orders Unload if the factory is a gap generator, a unit or infantry
+absorber, or has occupants.
+
+**What it changes in the game (Delta 6 only):** clicking a factory on
+itself only makes it the primary factory.
+- Modelled: the page names no cause. The self click is the one place
+  gamemd orders both. In Delta 6, a factory that is also an absorber or a
+  garrison can no longer be emptied by clicking it.
+
+**Checked:** `w15a_buildingclick_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
