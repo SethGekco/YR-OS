@@ -252,7 +252,7 @@ Delta 4 series):
 - **Rows waiting on a failing case** (43). The extension's notes name a
   bug but not how to make it happen, so nothing was built. If you can
   make one happen in a game, the steps are what is missing.
-- **Built rows only a person can judge** (349, picked by keywords):
+- **Built rows only a person can judge** (350, picked by keywords):
   their effect is on the screen, in the speakers, over a whole match,
   between machines or across a saved game. Start with the rows of the
   tags your mod uses.
