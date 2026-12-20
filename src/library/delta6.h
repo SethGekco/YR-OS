@@ -99,6 +99,11 @@ bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building);
 // house an ally of `owner` (delta6fixes.cpp); false before Delta 6.
 bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int damage);
 
+// A techno the player had selected that a capture handed back to the
+// player (freed to its first owner, then taken): selected again
+// (delta6fixes.cpp); nothing before Delta 6.
+void Keep_Selected(TechnoClass * techno, bool wasSelected);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

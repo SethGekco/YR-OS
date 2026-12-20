@@ -1,4 +1,5 @@
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "super/chronoscreeneffect.h"
 #include "library/alpha2.h"
@@ -858,6 +859,9 @@ void PsyDom::Fire()
 				catchable = Library::Alpha2::Dominator_Catches(techno, catchable);
 			}
 			if (catchable) {
+				// LIBRARY Delta6 (Phobos 0.5's fix): the player's selection
+				// survives the release to the first owner and the catch.
+				[[maybe_unused]] bool const wasSelected = techno->IsSelected; // +0x83
 				if (techno->MindControlledBy != nullptr) { // +0x2C0
 					// The controller's capture manager lets it go.
 					CaptureManagerClass * const manager = techno->MindControlledBy->CaptureManager; // +0x2BC
@@ -874,6 +878,9 @@ void PsyDom::Fire()
 					}
 				}
 				techno->SetOwningHouse(Owner, true); // slot 245; 0xA9FAC8
+				if constexpr (Library::Points) {
+					Library::Delta6::Keep_Selected(techno, wasSelected);
+				}
 				bool permanent = true;
 				if constexpr (Library::Points) {
 					// LIBRARY Gamma2 Dominator.PermanentCapture= (Ares 0.2).

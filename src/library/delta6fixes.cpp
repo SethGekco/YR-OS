@@ -53,6 +53,14 @@ bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int dam
 	return damage <= 0 || owner->IsAlliedWith(attacker->GetOwningHouse());
 }
 
+void Keep_Selected(TechnoClass * techno, bool wasSelected)
+{
+	if (In_Series() && wasSelected && techno != nullptr && !techno->IsSelected && techno->IsAlive
+		&& techno->Owner == HouseClass::CurrentPlayer) {
+		techno->Select(); // slot 83
+	}
+}
+
 int Share_Health(int health, int from, int to, int gamemd)
 {
 	if (!In_Series() || from <= 0 || health <= 0) {

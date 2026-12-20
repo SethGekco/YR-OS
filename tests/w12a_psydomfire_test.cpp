@@ -36,6 +36,9 @@
 #include "trigger/destroyedobjects.h"
 #include "unittype/unittypeclass.h"
 
+#include <initializer_list>
+#include <new>
+
 using namespace W10a;
 
 namespace {
@@ -401,6 +404,93 @@ void TestCloneCaptureAll()
 
 } // namespace
 
+// The player's own regular mind control replaced by the player's
+// Psychic Dominator: the release gives the techno back to its first
+// owner (the player's selection dropped), the catch to the player again.
+// gamemd leaves it unselected; LIBRARY Delta6 (Phobos 0.5's fix) selects
+// it again.
+struct Selectable : FakeTechno
+{
+	using FakeTechno::FakeTechno;
+	// TechnoClass's own drop of the player's selection, and the owner set.
+	bool SetOwningHouse(HouseClass * house, bool announce) override
+	{
+		FakeTechno::SetOwningHouse(house, announce);
+		if (house == Owner) {
+			return false;
+		}
+		if (Owner == HouseClass::CurrentPlayer && IsSelected) {
+			IsSelected = false;
+		}
+		Owner = house;
+		return true;
+	}
+	bool Select() override
+	{
+		IsSelected = true;
+		++Selects;
+		return true;
+	}
+	int Selects = 0;
+};
+
+void TestKeepSelected()
+{
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		world.Reset();
+		int const savedMode = SessionClass::Instance.GameMode;
+		SessionClass::Instance.GameMode = 0;
+		static HouseTypeClass country;
+		static HouseClass player;
+		static HouseClass enemy;
+		player.Type = &country;
+		player.ArrayIndex = 0;
+		enemy.Type = &country;
+		enemy.ArrayIndex = 1;
+		enemy.IsHumanPlayer = true; // the freed one's fate is not decided
+		HouseClass::CurrentPlayer = &player;
+		static AnimTypeClass ring;
+		world.Rules.PermaControlledAnimationType = &ring;
+		world.Rules.DominatorCaptureRange = 1;
+		PsyDom::Owner = &player;
+		PsyDom::Coords = CellStruct{5, 5};
+		static UnitTypeClass plain;
+		FakeTechno master(AbstractType::Infantry);
+		master.Owner = &player;
+		Selectable caught(AbstractType::Unit);
+		Put(caught, plain, 5, 5, 128, 128);
+		caught.Owner = &player;
+		caught.IsAlive = true;
+		caught.IsSelected = true;
+		caught.MindControlledBy = &master;
+		Chain(world.At(5, 5), {&caught});
+		CaptureManagerClass manager(&master, 1, false);
+		master.CaptureManager = &manager;
+		ControlNode * const node = static_cast<ControlNode *>(::operator new(sizeof(ControlNode)));
+		new (node) ControlNode{&caught, &enemy, {}};
+		manager.ControlNodes.AddItem(node);
+		Library::Select(id);
+		{
+			Cleanup cleanup;
+			PsyDom::Fire();
+			caught.MindControlRingAnim = nullptr;
+		}
+		Library::Clear();
+		bool const delta6 = id == Library::Id::Delta6;
+		Check(delta6 ? "selection, delta6: caught back, selected again" : "selection, delta5: caught back, not selected",
+			caught.Owner == &player && manager.ControlNodes.Count == 0 && caught.IsSelected == delta6
+			&& caught.Selects == (delta6 ? 1 : 0));
+		master.CaptureManager = nullptr;
+		HouseClass::CurrentPlayer = nullptr;
+		PsyDom::Owner = nullptr;
+		PsyDom::Coords = CellStruct{0, 0};
+		world.Rules.PermaControlledAnimationType = nullptr;
+		world.Rules.DominatorCaptureRange = 0;
+		SessionClass::Instance.GameMode = savedMode;
+		world.Reset();
+	}
+}
+
 int main()
 {
 	static World theWorld;
@@ -409,6 +499,7 @@ int main()
 	TestFire(true);
 	TestCloneCapture();
 	TestCloneCaptureAll();
+	TestKeepSelected();
 	if constexpr (Fixes::Enabled) {
 		// A negative range reads the word before the count table in the
 		// executable (garbage): only the fix catches nothing (FIX

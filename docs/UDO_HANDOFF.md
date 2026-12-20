@@ -1789,3 +1789,31 @@ the air bit, it also checks falling objects that aren't
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: the Dominator keeps the player's selection (2026-12-19)
+
+**Files:**
+- `src/super/supereffects.cpp` (`PsyDom::Fire`).
+- `src/library/delta6fixes.cpp` and `delta6.h` (`Keep_Selected`).
+- `tests/w12a_psydomfire_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. Take an
+enemy unit the player holds by regular mind control and has selected.
+When the player's Psychic Dominator catches it, gamemd first frees it
+(`FreeUnit` hands it back to its first owner). `SetOwningHouse` then drops
+the player's selection, and the catch gives the unit back to the player
+unselected.
+
+**What it changes in the game (Delta 6 only):** a unit that was selected
+before the catch, and that ends up the player's after it, is selected
+again.
+- The Ares `MindControl.Permanent=` capture (`Gamma1::Perma_Capture`)
+  refuses a unit its own house already holds, so it never meets this case
+  and is unchanged.
+
+**Checked:** `w12a_psydomfire_test` and `delta6fixes_test` pass on native
+and win32. The test fakes the owner change with TechnoClass's own
+deselect rule. Nothing was checked in a game.
+
+**Port:** yes, with Delta 6.
