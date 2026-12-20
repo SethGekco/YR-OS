@@ -2932,3 +2932,24 @@ crash itself was not reproduced).
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 15 (fixes NPSE 2.0 restates)
+
+**Files:** new `src/library/beta4shared.cpp`; `beta4.h`. Hooks:
+`building/buildingclass.cpp` (CanBeOccupiedBy's red-health test),
+`types/objecttypeclass.cpp` (FindFactory), `building/buildingoccupants.cpp`
+(EjectOccupants), `building/buildingselling.cpp` (Mission_Selling's
+start), `display/mousecursor.cpp` (SetSellMode, SetRepairMode),
+`game/uicommands.cpp` (Modes_Off, the group keys). Test: `beta4_test`
+(TestBatch15).
+
+**What it changes:** fixes 34, 49, 52, 73, 89 (Beta 4 to 6), as the
+LIBRARIES rows say.
+
+**Judgement calls:** fix 49 keeps a deploying primary as the last
+choice; fix 89's group keys are the three Modes_Off callers.
+
+**Checked:** 14 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

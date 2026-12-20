@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma10.h"
@@ -166,7 +167,8 @@ void BuildingClass::EjectOccupants(bool hunt, bool force)
 					if constexpr (Library::Points) {
 						// LIBRARY Delta4 (Phobos 0.4): a standing building
 						// keeps them.
-						if (Library::Delta4::Keeps_Occupants(this)) {
+						// LIBRARY Beta4 fix 52 (NPatch Extended): the same.
+						if (Library::Delta4::Keeps_Occupants(this) || Library::Beta4::Keeps_Occupants(this)) {
 							return;
 						}
 					}

@@ -368,6 +368,19 @@ bool Garrison_Alive(HouseClass const * house);
 bool Squid_Lets_Go(TechnoClass const * squid);
 bool No_Base_Plan(HouseClass const * house);
 
+// Batch 15 (beta4shared.cpp), the fixes NPSE 2.0 restates. Fix 34: a
+// garrisonable building at red health takes infantry (not a TechLevel=-1
+// one). Fix 49: a primary factory still deploying is passed over while
+// another can take the unit. Fix 52: occupants with nowhere to go stay in
+// a standing building. Fix 73: a building sold while its Gatling sound
+// plays stops it. Fix 89: repair or sell mode, or a group key, drops the
+// superweapon being aimed.
+bool Red_Takes(BuildingClass const * building);
+bool Still_Deploying(BuildingClass const * building);
+bool Keeps_Occupants(BuildingClass const * building);
+void Sold_Quiet(TechnoClass * techno);
+void Drop_Super();
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

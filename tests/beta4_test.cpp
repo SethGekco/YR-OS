@@ -10,7 +10,7 @@
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
-// batch 13 (TestBatch13) and batch 14 (TestBatch14).
+// batch 13 (TestBatch13), batch 14 (TestBatch14) and batch 15 (TestBatch15).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -24,6 +24,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "display/displayclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
@@ -1372,6 +1373,60 @@ void TestBatch14()
 	HouseClass::ArrayCount = savedCount;
 }
 
+// Batch 15: the fixes NPSE 2.0 restates (34, 49, 52, 73, 89).
+void TestBatch15()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BuildingTypeClass & bunkerType = *new BuildingTypeClass("B4BBUNKER"); // kept
+	bunkerType.TechLevel = 5;
+	BuildingTypeClass & hutType = *new BuildingTypeClass("B4CIVHUT"); // kept
+	hutType.TechLevel = -1;
+	FakeBuilding bunker;
+	bunker.Type = &bunkerType;
+	bunker.Owner = &side;
+	bunker.Health = 10;
+	FakeBuilding hut;
+	hut.Type = &hutType;
+	hut.Owner = &side;
+	int const savedSuper = DisplayClass::Instance.CurrentSWTypeIndex;
+
+	Library::Clear();
+	bunker.CurrentMission = Mission::Construction;
+	bunker.IsGattlingSoundPlaying = true;
+	Library::Beta4::Sold_Quiet(&bunker);
+	DisplayClass::Instance.CurrentSWTypeIndex = 3;
+	Library::Beta4::Drop_Super();
+	Check("unchosen: gamemd's", !Library::Beta4::Red_Takes(&bunker) && !Library::Beta4::Still_Deploying(&bunker)
+		&& !Library::Beta4::Keeps_Occupants(&bunker) && bunker.IsGattlingSoundPlaying
+		&& DisplayClass::Instance.CurrentSWTypeIndex == 3);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		Check("fix 34: a red Battle Bunker takes infantry", Library::Beta4::Red_Takes(&bunker));
+		Check("fix 34: not a civilian one", !Library::Beta4::Red_Takes(&hut));
+		bunker.CurrentMission = Mission::Construction;
+		Check("fix 49: still deploying", Library::Beta4::Still_Deploying(&bunker));
+		bunker.CurrentMission = Mission::Guard;
+		Check("fix 49: deployed", !Library::Beta4::Still_Deploying(&bunker));
+		Check("fix 52: a standing one keeps them", Library::Beta4::Keeps_Occupants(&bunker));
+		bunker.Health = 0;
+		Check("fix 52: a dead one not", !Library::Beta4::Keeps_Occupants(&bunker));
+		bunker.Health = 10;
+		bunker.IsGattlingSoundPlaying = true;
+		Library::Beta4::Sold_Quiet(&bunker);
+		Check("fix 73: the Gatling sound stops", !bunker.IsGattlingSoundPlaying);
+		DisplayClass::Instance.CurrentSWTypeIndex = 3;
+		Library::Beta4::Drop_Super();
+		Check("fix 89: the superweapon dropped", DisplayClass::Instance.CurrentSWTypeIndex == -1);
+	}
+	Library::Clear();
+	bunker.IsGattlingSoundPlaying = false;
+	DisplayClass::Instance.CurrentSWTypeIndex = savedSuper;
+}
+
 } // namespace
 
 int main()
@@ -1590,6 +1645,7 @@ int main()
 	TestBatch12();
 	TestBatch13();
 	TestBatch14();
+	TestBatch15();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

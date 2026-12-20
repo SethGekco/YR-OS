@@ -4,6 +4,7 @@
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "library/alpha2cursor.h"
+#include "library/beta4.h"
 #include "library/library.h"
 #include "runtime/systemtimer.h"
 #include "ui/wwmouseclass.h"
@@ -201,6 +202,12 @@ void DisplayClass::SetSellMode(int mode)
 	if (want == now || CurrentBuildingType != nullptr) { // +0x11A8
 		return;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 89 (NPatch Extended): no superweapon aimed.
+		if (want) {
+			Library::Beta4::Drop_Super();
+		}
+	}
 	SetCursor(0, false); // slot 18
 	RepairMode = false;      // +0x11B0
 	PowerToggleMode = false; // +0x11B2
@@ -340,6 +347,12 @@ void DisplayClass::SetRepairMode(int mode)
 	}
 	if (want == now || CurrentBuildingType != nullptr) { // +0x11A8
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 89 (NPatch Extended): no superweapon aimed.
+		if (want) {
+			Library::Beta4::Drop_Super();
+		}
 	}
 	SellMode = false;        // +0x11B1
 	PowerToggleMode = false; // +0x11B2

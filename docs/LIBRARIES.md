@@ -607,7 +607,7 @@ followed and the row says so.
 | Fix 31. Dolphins and squids are not repaired by shipyards | fix | planned |
 | Fix 32. Aircraft are repaired by the Machine Shop unless MissileSpawn=yes | fix | planned |
 | Fix 33. A spy entering a friendly building is not kicked out | fix | planned |
-| Fix 34. A red-health Battle Bunker can be garrisoned | fix | planned |
+| Fix 34. A red-health Battle Bunker can be garrisoned | fix | built 12-20 (beta4shared.cpp; BuildingClass::CanBeOccupiedBy, beside Ares's): a garrisonable building at red health takes infantry unless its TechLevel is -1 (the civilian ones that throw occupants out). Beta 4 to 6. Not checked in a game |
 | Fix 35. The Repair IFV does not repair the building under it | fix | planned |
 | Fix 36. The Repair IFV repairs fighters in an airforce command | fix | planned |
 | Fix 37. The Repair IFV cannot repair Organic=yes vehicles (dolphins, squids) | fix | planned |
@@ -622,10 +622,10 @@ followed and the row says so.
 | Fix 46. Dying and crashing infantry cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): infantry in a death sequence, and anything crashing (#171's helicopters). Beta 4 and 5. Not checked in a game |
 | Fix 47. The AI's prism resumes firing on a unit after its iron curtain ends | fix | planned |
 | Fix 48. Prism Tank scatter beams (ShrapnelWeapon) cannot hit paradropping infantry | fix | planned |
-| Fix 49. A primary factory not done deploying receives no units | fix | planned |
+| Fix 49. A primary factory not done deploying receives no units | fix | built 12-20 (beta4shared.cpp; ObjectTypeClass::FindFactory): a primary factory still in its build-up is passed over while another factory can take the unit (it is the last choice, so a lone one still works). Beta 4 to 6. Not checked in a game |
 | Fix 50. No Alt-forced fighter landing on any building | fix | planned |
 | Fix 51. SEALs and Tanya in an OpenTopped vehicle play no water sounds at shores | fix | built 12-20 (Gamma 1's, InfantryClass::PlayAnim): Beta 4 to 6. Sound untested |
-| Fix 52. Occupants blocked from leaving do not empty the building | fix | planned |
+| Fix 52. Occupants blocked from leaving do not empty the building | fix | built 12-20 (beta4shared.cpp; BuildingClass::EjectOccupants, beside Phobos's): occupants with nowhere to go stay in a standing building. Beta 4 to 6. Not checked in a game |
 | Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | planned |
 | Fix 54. No endless burst fire after a stop or a lost target | fix | planned |
 | Fix 55. Promotion cost ratio from each side's own owner (Industrial Plant) | fix | planned |
@@ -645,7 +645,7 @@ followed and the row says so.
 | Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::FreeUnit): played only when the player is the controller's, the unit's or its first house. Beta 4 and 5. Not checked in a game |
 | Fix 71. The Industrial Plant does not discount Organic=yes vehicles | fix | built 12-20 (beta4small.cpp; HouseClass::GetFactoryPlantCostMultiplier): no discount for an Organic=yes vehicle. Beta 4 and 5. Not checked in a game |
 | Fix 72. NavalTargeting=6 units cannot attack open water | fix | planned |
-| Fix 73. A sold firing Gatling cannon stops its sound | fix | planned |
+| Fix 73. A sold firing Gatling cannon stops its sound | fix | built 12-20 (beta4shared.cpp; BuildingClass::Mission_Selling): a building sold while its Gatling sound plays stops it. Beta 4 to 6. Not checked in a game |
 | Fix 74/75. A Magnetron stopped (S) drops the lifted unit; no lifting without a drawn beam | fix | planned |
 | Fix 76. Skirmish "no superweapons" does not carry into a campaign | fix | built 12-20 (beta4small.cpp; the two superweapon-allowed tests): a campaign has its superweapons whatever the last skirmish chose. Beta 4 and 5. Not checked in a game |
 | Fix 77. LandTargeting=1 submarines and dolphins cannot attack trees | fix | planned |
@@ -660,7 +660,7 @@ followed and the row says so.
 | Fix 86. Secret Lab boons: even odds, no empty lab while boons remain, no duplicates | fix | built 12-20 (Gamma 1's ScenarioClass::Assign_Secret_Labs): Beta 4, 5. Not checked in a game |
 | Fix 87. The AI's repair vehicles repair friendly units | fix | planned |
 | Fix 88. An infantry type redefined by a map or mode without Pip=/OccupyPip= shows the right pip | fix | planned |
-| Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | planned |
+| Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | built 12-20 (beta4shared.cpp; DisplayClass::SetRepairMode, SetSellMode, the group keys' Modes_Off): turning repair or sell on, or a group key, drops the superweapon being aimed. Beta 4 to 6. Not checked in a game |
 | Fix 90. Held scroll keys stop while battlefield control is offline | fix | planned |
 | Fix 91. An elite Boomer's cruise missile stays elite | fix | built 12-20 (beta4fire.cpp; SpawnManagerClass::Update's launch): a MissileSpawn missile takes its carrier's rank when that is higher. Beta 4 and 5. Not checked in a game |
 | Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError, which the cursor, orders and force-fire ask): poison on ImmuneToPoison, psychic damage on ImmuneToPsionicWeapons, RadLevel= on ImmuneToRadiation, DoesntAffectEnemies=, RockPatch ImmunityType= (Alpha 5); the secondary refused when the primary cannot; Beta 4 and 5 (Beta 6: also MindControl on ImmuneToPsionics, no secondary rule). Force-fire refused too (modelled: the manual names the cursor and the order). Not checked in a game |

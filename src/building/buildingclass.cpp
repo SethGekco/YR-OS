@@ -10,6 +10,7 @@
 #include "library/alpha3.h"
 #include "library/alpha5.h"
 #include "library/beta3.h"
+#include "library/beta4.h"
 #include "library/delta1.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -576,19 +577,21 @@ bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
 			// LIBRARY Gamma1 Bunker.Raidable= (Ares 0.1): an empty one takes
 			// anybody's.
 			if (Library::Gamma1::Raidable_By(this, infantry)) {
-				return GetOccupantCount() != Type->MaxNumberOccupants && !Library::Gamma6::Red_Refuses(this)
+				return GetOccupantCount() != Type->MaxNumberOccupants
+					&& !(Library::Gamma6::Red_Refuses(this) && !Library::Beta4::Red_Takes(this))
 					&& !infantry->IsMindControlled();
 			}
 		}
 		// Room is tested with "not equal", so a building that somehow holds
 		// more than MaxNumberOccupants would still let people in. LIBRARY
-		// Gamma6 (Ares 0.6): a Battle Bunker at red health takes infantry.
+		// Gamma6 (Ares 0.6), Beta4 fix 34 (NPatch Extended): a Battle Bunker
+		// at red health takes infantry.
 		// LIBRARY Gamma12 (Ares 3.0p1): in a campaign, player-controlled
 		// allies' infantry count as the owner's.
 		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive
 				   || (Library::Points && Library::Gamma12::Campaign_Occupier(this, infantry)))
 			&& GetOccupantCount() != Type->MaxNumberOccupants
-			&& !(Library::Points ? Library::Gamma6::Red_Refuses(this) : IsRedHP())
+			&& !(Library::Points ? Library::Gamma6::Red_Refuses(this) && !Library::Beta4::Red_Takes(this) : IsRedHP())
 			&& !infantry->IsMindControlled();
 	}
 	if (soldier->Assaulter) {

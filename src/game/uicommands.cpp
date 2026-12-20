@@ -12,6 +12,7 @@
 #include "game/typeselecting.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
@@ -59,6 +60,11 @@ void Modes_Off()
 	display.SetRepairMode(0);           // 0x4AC8C0
 	display.SetSellMode(0);             // 0x4AC660
 	display.SetPlaceBeaconMode(0);      // 0x4AC960
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 89 (NPatch Extended): a group key drops the
+		// superweapon aimed.
+		Library::Beta4::Drop_Super();
+	}
 }
 
 // A command sound: VocClass::PlayGlobal with the panning 0x2000 and the

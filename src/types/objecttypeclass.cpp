@@ -5,6 +5,7 @@
 #include "library/gamma2.h"
 #include "mix/mixfileclass.h"
 #include "scenario/scenarioclass.h"
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "theater/theater.h"
@@ -184,10 +185,15 @@ BuildingClass * ObjectTypeClass::FindFactory(bool allowOccupied, bool requirePow
 
 		// The primary factory ends the search; any other candidate is
 		// remembered, so the last one in the house's list wins.
-		if (building->IsPrimaryFactory) {
+		// LIBRARY Beta4 fix 49 (NPatch Extended): one still deploying only
+		// when there is no other.
+		bool const deploying = Library::Points && Library::Beta4::Still_Deploying(building);
+		if (building->IsPrimaryFactory && !deploying) {
 			return building;
 		}
-		found = building;
+		if (!deploying || found == nullptr) {
+			found = building;
+		}
 	}
 	return found;
 }

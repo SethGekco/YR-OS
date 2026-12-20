@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -65,6 +66,10 @@ int BuildingClass::Mission_Selling()
 	bool const wasSelected = IsSelected; // +0x83
 
 	if (MissionStatus == 0) { // +0xBC
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 fix 73 (NPatch Extended): the Gatling sound stops.
+			Library::Beta4::Sold_Quiet(this);
+		}
 		// CanUndeploy is inlined twice; the second time the type's
 		// UndeploysInto is asked once more.
 		if (CanUndeploy() && (Type->Artillary || Type->TickTank)) { // +0x520; +0x16CA, +0x16C4
