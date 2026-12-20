@@ -15,7 +15,7 @@
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
-// batch 28 (TestBatch28) and batch 29 (TestBatch29).
+// batch 28 (TestBatch28), batch 29 (TestBatch29) and batch 30 (TestBatch30).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2328,6 +2328,54 @@ void TestBatch29()
 	Library::Clear();
 }
 
+// Batch 30: NPatch Extended's fixes 8, 14, 21 and 45.
+void TestBatch30()
+{
+	BuildingTypeClass & yardType = *new BuildingTypeClass("B4NAVALYARD"); // kept
+	BuildingTypeClass & plantType = *new BuildingTypeClass("B4WARPLANT"); // kept
+	yardType.Naval = true;
+	FakeBuilding yard;
+	yard.Type = &yardType;
+	FakeBuilding plant;
+	plant.Type = &plantType;
+	UnitTypeClass & hoverType = *new UnitTypeClass("B4HOVERIFV"); // kept
+	FakeUnit hover;
+	hover.Type = &hoverType;
+	FakeUnit squid;
+	squid.Type = &hoverType;
+	static char waveKey = 0;
+	WaveClass const * const wave = reinterpret_cast<WaveClass const *>(&waveKey);
+
+	Library::Clear();
+	hover.ParasiteEatingMe = &squid;
+	Library::Gamma1::Note_Beam(&hover, 1);
+	Library::Gamma1::Note_Wave(wave, 1);
+	Check("unchosen: gamemd's", !Library::Beta4::Shipyard_Exposes(&yard) && !Library::Beta4::Transport_Held(&hover)
+		&& Library::Gamma1::Beam_Weapon(&hover) == 0 && Library::Gamma1::Wave_Weapon(wave) == 0
+		&& !Library::Beta4::Fix(45));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id != Library::Id::Beta6;
+		Check("fix 8: a ship in a naval factory", Library::Beta4::Shipyard_Exposes(&yard) == npext);
+		Check("fix 8: a war factory as before", !Library::Beta4::Shipyard_Exposes(&plant));
+		Check("fix 21: a transport a Squid holds", Library::Beta4::Transport_Held(&hover) == npext);
+		hover.ParasiteEatingMe = nullptr;
+		Check("fix 21: a free one as before", !Library::Beta4::Transport_Held(&hover));
+		hover.ParasiteEatingMe = &squid;
+		// Clear forgets the noted ones.
+		Library::Gamma1::Note_Beam(&hover, 1);
+		Library::Gamma1::Note_Wave(wave, 1);
+		Check("fix 14: the beam's weapon", Library::Gamma1::Beam_Weapon(&hover) == (npext ? 1 : 0));
+		Check("fix 14: the wave's weapon", Library::Gamma1::Wave_Weapon(wave) == (npext ? 1 : 0));
+		Check("fix 45: no deploy types in type select", Library::Beta4::Fix(45) == npext);
+	}
+	hover.ParasiteEatingMe = nullptr;
+	Library::Gamma1::Note_Beam(nullptr, 0);
+	Library::Gamma1::Forget_Wave(wave);
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2561,6 +2609,7 @@ int main()
 	TestBatch27();
 	TestBatch28();
 	TestBatch29();
+	TestBatch30();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

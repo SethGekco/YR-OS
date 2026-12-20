@@ -141,7 +141,8 @@ void Note_Beam(TechnoClass const * firer, int weapon)
 
 int Beam_Weapon(TechnoClass const * firer)
 {
-	return In_Series() && firer != nullptr && firer == BeamFirer ? BeamWeapon : 0;
+	// Beta 4's fix 14 (NPatch Extended) the same.
+	return (In_Series() || Beta4::Fix(14)) && firer != nullptr && firer == BeamFirer ? BeamWeapon : 0;
 }
 
 void Note_Wave(WaveClass const * wave, int weapon)
@@ -153,7 +154,7 @@ void Note_Wave(WaveClass const * wave, int weapon)
 
 int Wave_Weapon(WaveClass const * wave)
 {
-	if (!In_Series()) {
+	if (!In_Series() && !Beta4::Fix(14)) {
 		return 0;
 	}
 	auto const found = WaveWeapons.find(wave);

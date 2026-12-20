@@ -58,8 +58,10 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 			if (cell->GetBuilding() == link) { // 0x47C520
 				if constexpr (Library::Points) {
 					// LIBRARY Gamma6 (Ares 0.6): not on a shipyard that is
-					// repairing it.
-					if (Library::Gamma6::Factory_Shelters(static_cast<BuildingClass *>(link))) {
+					// repairing it. Beta4 fix 8 (NPatch Extended): not on a
+					// naval one.
+					if (Library::Gamma6::Factory_Shelters(static_cast<BuildingClass *>(link))
+						&& !Library::Beta4::Shipyard_Exposes(static_cast<BuildingClass *>(link))) {
 						return DamageState::Unaffected;
 					}
 				} else {

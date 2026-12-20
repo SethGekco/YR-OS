@@ -337,8 +337,9 @@ DynamicVectorClass<char const *> * SelectedTypeNames()
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma5 [General] TypeSelectUseDeploy=, GroupAs= (Ares
-			// 0.5): the deploy types' groups, or none.
-			if (!Library::Gamma5::Type_Select_Use_Deploy()) {
+			// 0.5): the deploy types' groups, or none. Beta4 fix 45 (NPatch
+			// Extended): none.
+			if (!Library::Gamma5::Type_Select_Use_Deploy() || Library::Beta4::Fix(45)) {
 				continue;
 			}
 		}

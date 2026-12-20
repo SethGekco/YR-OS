@@ -581,20 +581,20 @@ followed and the row says so.
 | Fix 5. A map's or mode's [General] no longer multiplies PrismSupportModifier by 100 each read | fix | built 12-20 (beta4.cpp; RulesClass's [General] read, after Gamma 1's same fix, never twice): Beta 4 to 6 |
 | Fix 6. MCV repacking: no free infantry from selling then repacking; a Crewed=yes building that can be sold does not repack; a repacking building's crew once | fix | planned |
 | Fix 7. Temporal warheads: no experience for friendly kills, no double experience | fix | built 12-20 (gamma1.cpp's Temporal_Gains, as Ares 0.2's: none from the erasing itself, the kill pays once and never for an ally's; TemporalClass::Update): Beta 4, 5. Not checked in a game |
-| Fix 8. Ships in a shipyard can be hurt | fix | planned |
+| Fix 8. Ships in a shipyard can be hurt | fix | built 12-20 (beta4repair.cpp; UnitClass::ReceiveDamage's factory shelter): a ship on the cell of the naval factory it is linked to is hurt as anywhere (gamemd shelters a vehicle there; Ares's Gamma 6 only while a shipyard repairs it). Beta 4 and 5. Not checked in a game |
 | Fix 9. The AI's nukes and storms ignore cloaked units | fix | built 12-20 (Gamma 1's, HouseClass::PickIonCannonTarget): Beta 4, 5. Not checked in a game |
 | Fix 10. No guard order on enemy harvesters | fix | built 12-20 (Gamma 1's, Game::GuardSelected: only the player's own units take it): Beta 4, 5. Not checked in a game |
 | Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | built 12-20 (beta4shared.cpp; SuperClass::SetOnHold): a Chronosphere put on hold while its owner (the player) aims the ChronoWarp drops the aim and the source's animation, so no target can be picked. Beta 4 to 6. Not checked in a game |
 | Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | built 12-20 (Ares's sensor tracking, gamma5sensors.cpp's Sensors_Tracked; BuildingClass::SensorArrayActivate/Deactivate and Update): a Powered=yes SensorArray senses while powered, off when it loses power and on again when power returns, over its SensorsSight both ways. Beta 4 and 5. Not checked in a game |
 | Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | built 12-20 (beta4fire.cpp; UnitClass::Receive_Notice's crash landing): a crashable vehicle that is no BalloonHover (a helicopter) fires its DeathWeapon after its explosion. Vehicles only: an AircraftType's crash is unchanged (modelled). Beta 4 to 6 (NPSE 2.0 lists it as NPExt's). Not checked in a game |
-| Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
+| Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | built 12-20 in part (Ares's fix shared: gamma1type2.cpp's Beam_Weapon and Wave_Weapon): a radiation beam is drawn from the FLH of the weapon fired, and a sonic or magnetic wave takes its FLH, Warhead= and AmbientDamage= from the weapon that made it (gamemd: weapon 0's). Not built: NPatch's own beams. Beta 4 and 5. Not checked in a game |
 | Fix 15. Spawned aircraft cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): an aircraft with a spawner. Beta 4 to 6. Not checked in a game |
 | Fix 16. Alternative factory exits from every building with the same Factory= and Naval=, not only the same type | fix | built 12-20 (Gamma 1's, BuildingClass::KickOutUnit): Beta 4, 5. Not checked in a game |
 | Fix 17. Shipyards take no land rally point | fix | built 12-20 (beta4small.cpp; BuildingClass::SetRallypoint): a Naval factory looks for its rally point as a ship (Float, Water zone). Beta 4 and 5. Not checked in a game |
 | Fix 18. Prism towers being built or sold do not support | fix | built 12-20 (beta4.cpp; BuildingClass::Mission_Attack's support search skips a tower on Construction or Selling): Beta 4 to 6. Not checked in a game |
 | Fix 19. Units a Magnetron lifts play no MoveSound; lifted jumpjets keep their speed and do not crash when killed; lifted helicopters make no crash sound and break up in the air | fix | built 12-20 in part (Gamma 1's, FootClass::Update: no MoveSound while lifted; Beta 4, 5). The lifted jumpjet's speed and crash and the helicopter's break-up: planned. Not checked in a game |
 | Fix 20. No stray sounds while a map loads | fix | planned |
-| Fix 21. No orders into a hover transport a Squid holds | fix | planned |
+| Fix 21. No orders into a hover transport a Squid holds | fix | built 12-20 (beta4repair.cpp; UnitClass's QueryCanEnter answer): a transport a Squid holds lets no one in, so there is no order into it (gamemd refuses only a held passenger). Beta 4 and 5. Not checked in a game |
 | Fix 22. NPatch lasers: IsBigLaser only where set, LaserSize= in every colour | fix | planned |
 | Fix 23. The war factory's roof after a helicopter | fix | planned |
 | Fix 24. Units still inside a factory cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): a vehicle on a factory's cell in the factory's radio contact. Beta 4 to 6. Not checked in a game |
@@ -618,7 +618,7 @@ followed and the row says so.
 | Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | built 12-20 (beta4score.cpp; TechnoClass::ReceiveDamage's retaliation): a computer player's object under fire keeps a living target still in reach instead of turning on each attacker, so a charging prism or tesla tower is not reset and units do not switch back and forth. Beta 4 to 6. Not checked in a game |
 | Fix 43. Aegis missiles symmetric | fix | planned |
 | Fix 44. Suicide=yes works on any weapon (the DeathWeapon fired) | fix | built 12-20 (beta4fire.cpp; TechnoClass::Fire, TechnoClass::ReceiveDamage's Explodes test): a Suicide weapon in any slot kills the passengers and fires the DeathWeapon, as a Primary one does. Beta 4 and 5. Not checked in a game |
-| Fix 45. Type select on a construction yard does not pick MCVs and back | fix | planned |
+| Fix 45. Type select on a construction yard does not pick MCVs and back | fix | built 12-20 (typeselecting.cpp's SelectedTypeNames): type select adds no deploy types, so a construction yard does not pick MCVs or an MCV construction yards (nor a Slave Miner its refinery). Beta 4 and 5. Not checked in a game |
 | Fix 46. Dying and crashing infantry cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): infantry in a death sequence, and anything crashing (#171's helicopters). Beta 4 and 5. Not checked in a game |
 | Fix 47. The AI's prism resumes firing on a unit after its iron curtain ends | fix | planned |
 | Fix 48. Prism Tank scatter beams (ShrapnelWeapon) cannot hit paradropping infantry | fix | built 12-20 (beta4shared.cpp; BulletClass::Shrapnel's target pick): no shrapnel at infantry that is still falling. Beta 4 to 6. Not checked in a game |
@@ -681,7 +681,7 @@ are true with it; `Beta_Series()` is 5). Nothing of its own.
 
 | Change | Kind | State |
 |---|---|---|
-| Every Beta 4 change on AE | series | planned |
+| Every Beta 4 change on AE | series | built 12-20: Beta 4's and Beta 3's series tests both count Beta 5, so each Beta 4 row's change runs on AE's (each as its row says) |
 | AE #172, #173: the naval AI broken by the copy, fixed | none | nothing to build: the copy's own fault |
 
 ### Beta 6 (NPSE 2.0)

@@ -2,18 +2,30 @@
 // (31 no shipyard repair for organic units, 32 aircraft healed by the
 // Machine Shop unless MissileSpawn=yes, 53 the sensor array's ring its
 // SensorsSight, 95 a tech building without its engineer keeps its
-// animations stopped); beta4.h.
+// animations stopped; 8 ships in a shipyard can be hurt, 21 no one enters
+// a transport a Squid holds); beta4.h.
 
 #include "library/beta4.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "unit/unitclass.h"
 #include "ini/cciniclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
 namespace Library {
 namespace Beta4 {
+
+bool Shipyard_Exposes(BuildingClass const * link)
+{
+	return Fix(8) && link != nullptr && link->Type->Naval;
+}
+
+bool Transport_Held(UnitClass const * transport)
+{
+	return Fix(21) && transport != nullptr && transport->ParasiteEatingMe != nullptr;
+}
 
 bool Shipyard_Refuses(BuildingClass const * shipyard, TechnoClass const * from)
 {

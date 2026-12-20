@@ -425,6 +425,17 @@ bool No_Prone(InfantryClass * infantry);
 // without its engineer keeps its Powered animations stopped, the damaged
 // ones too (Ares's Gamma 6 rule).
 bool Shipyard_Refuses(BuildingClass const * shipyard, TechnoClass const * from);
+
+// Batch 30 (beta4repair.cpp; Beta 4 and 5). Fix 8: a ship on its naval
+// factory's cell is hurt as anywhere (gamemd shelters a vehicle on the
+// cell of the factory it is linked to; Ares's Gamma 6 only while a
+// shipyard repairs it). Fix 21: a transport a Squid holds lets no one in
+// (UnitClass's QueryCanEnter answer; gamemd refuses a held passenger
+// only). Fix 14 shares Ares's beam and wave weapon (Gamma 1's
+// Beam_Weapon, Wave_Weapon); fix 45 adds no deploy types to type select
+// (typeselecting.cpp).
+bool Shipyard_Exposes(BuildingClass const * link);
+bool Transport_Held(UnitClass const * transport);
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

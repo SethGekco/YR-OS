@@ -168,6 +168,13 @@ RadioCommand UnitClass::ReceiveCommand(TechnoClass * from, RadioCommand command,
 			&& static_cast<FootClass *>(from)->ParasiteEatingMe != nullptr) { // +0x694
 			return RadioCommand::AnswerInvalid;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 fix 21 (NPatch Extended): not into one a Squid
+			// holds.
+			if (Library::Beta4::Transport_Held(this)) {
+				return RadioCommand::AnswerInvalid;
+			}
+		}
 		// LIBRARY Beta4 fix 61 (NPatch Extended): a controller may.
 		if (from->CaptureManager != nullptr && from->CaptureManager->IsControllingSomething() // +0x2BC; 0x4722C0
 			&& !(Library::Points && Library::Beta4::Controller_Enters())) {

@@ -3241,3 +3241,24 @@ falling, not only deployers; "lifted" is a magnetron's hold
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 30 (fixes 8, 14, 21, 45)
+
+**Files:** `src/library/beta4repair.cpp` (Shipyard_Exposes,
+Transport_Held), `beta4.h`, `gamma1type2.cpp` (Beam_Weapon and
+Wave_Weapon answer for Beta 4's fix 14 too). Hooks: `unit/unitdamage.cpp`
+(the factory shelter), `unit/unitslots13.cpp` (QueryCanEnter),
+`game/typeselecting.cpp` (no deploy types). Test: `beta4_test`
+(TestBatch30).
+
+**What it changes:** Beta 4 and 5, as the LIBRARIES rows say. Beta 5's
+"every Beta 4 change on AE" row is marked built (the series tests).
+
+**Judgement calls:** fix 8 exposes ships on any naval factory, always
+(Ares's only while repairing); fix 45 drops every deploy type from type
+select, not only MCVs and yards.
+
+**Checked:** 10 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.
