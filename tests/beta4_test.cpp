@@ -9,8 +9,8 @@
 // batch 4 (TestBatch4), batch 5 (TestBatch5*),
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
-// batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12) and
-// batch 13 (TestBatch13).
+// batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
+// batch 13 (TestBatch13) and batch 14 (TestBatch14).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -41,6 +41,7 @@
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "session/sessionclass.h"
+#include "side/sideclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/warheadtypeclass.h"
@@ -1289,6 +1290,88 @@ void TestBatch13()
 	SessionClass::Instance.GameMode = savedMode;
 }
 
+// Batch 14: defeat fixes (56, 57, 58, 60).
+void TestBatch14()
+{
+	static HouseTypeClass playerType;
+	static HouseTypeClass passiveType;
+	static HouseTypeClass civilianType;
+	SideClass & civilianSide = *new SideClass("Civilian"); // kept
+	(void)civilianSide;
+	civilianType.SideIndex = SideClass::FindIndex("Civilian");
+	passiveType.MultiplayPassive = true;
+	HouseClass & loser = *new HouseClass;    // kept
+	HouseClass & civilians = *new HouseClass; // kept
+	HouseClass & neutral = *new HouseClass;  // kept
+	loser.Type = &playerType;
+	civilians.Type = &civilianType;
+	neutral.Type = &passiveType;
+	BuildingTypeClass & churchType = *new BuildingTypeClass("B4CHURCH"); // kept
+	churchType.CanBeOccupied = true;
+	BuildingTypeClass & derrickType = *new BuildingTypeClass("B4DERRICK"); // kept
+	derrickType.Capturable = true;
+	BuildingTypeClass & barracksType = *new BuildingTypeClass("B4BARRACK"); // kept
+	FakeBuilding church;
+	church.Type = &churchType;
+	church.Owner = &loser;
+	FakeBuilding derrick;
+	derrick.Type = &derrickType;
+	derrick.Owner = &loser;
+	FakeBuilding barracks;
+	barracks.Type = &barracksType;
+	barracks.Owner = &loser;
+	InfantryTypeClass & giType = *new InfantryTypeClass("B4GIDEF"); // kept
+	FakeInfantry gi;
+	gi.Type = &giType;
+	gi.Owner = &loser;
+	UnitTypeClass & squidType = *new UnitTypeClass("B4SQUIDD"); // kept
+	FakeUnit squid;
+	squid.Type = &squidType;
+	squid.Owner = &loser;
+	HouseClass * houses[3] = {&loser, &civilians, &neutral};
+	HouseClass ** const savedItems = HouseClass::ArrayItems;
+	int const savedCount = HouseClass::ArrayCount;
+	HouseClass::ArrayItems = houses;
+	HouseClass::ArrayCount = 3;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 5;
+	church.Occupants.AddItem(&gi);
+	BuildingClass::Array.AddItem(&church);
+	loser.Defeated = true;
+
+	Library::Clear();
+	Check("unchosen: gamemd's", Library::Beta4::Neutral_Owner(&church, &loser) == nullptr
+		&& !Library::Beta4::Garrison_Alive(&loser) && !Library::Beta4::Squid_Lets_Go(&squid)
+		&& !Library::Beta4::No_Base_Plan(&neutral));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		SessionClass::Instance.GameMode = 5;
+		Check("fix 56: a garrisoned one to the civilians", Library::Beta4::Neutral_Owner(&church, &loser) == (npext ? &civilians : nullptr));
+		Check("fix 56: a tech building too", Library::Beta4::Neutral_Owner(&derrick, &loser) == (npext ? &civilians : nullptr));
+		Check("fix 56: a barracks destroyed", Library::Beta4::Neutral_Owner(&barracks, &loser) == nullptr);
+		SessionClass::Instance.GameMode = 0;
+		Check("fix 56: not in a campaign", Library::Beta4::Neutral_Owner(&church, &loser) == nullptr);
+		Check("fix 57: a garrison keeps the player in", Library::Beta4::Garrison_Alive(&loser) == npext);
+		Check("fix 57: not another house's", !Library::Beta4::Garrison_Alive(&neutral));
+		Check("fix 58: a defeated player's squid lets go", Library::Beta4::Squid_Lets_Go(&squid) == npext);
+		loser.Defeated = false;
+		Check("fix 58: a living player's holds on", !Library::Beta4::Squid_Lets_Go(&squid));
+		loser.Defeated = true;
+		Check("fix 60: no base plan for a passive house", Library::Beta4::No_Base_Plan(&neutral) == npext);
+		Check("fix 60: a player's as before", !Library::Beta4::No_Base_Plan(&loser));
+	}
+	Library::Clear();
+	BuildingClass::Array.RemoveItem(BuildingClass::Array.Count - 1);
+	church.Occupants.Clear();
+	loser.Defeated = false;
+	SessionClass::Instance.GameMode = savedMode;
+	HouseClass::ArrayItems = savedItems;
+	HouseClass::ArrayCount = savedCount;
+}
+
 } // namespace
 
 int main()
@@ -1506,6 +1589,7 @@ int main()
 	TestBatch11();
 	TestBatch12();
 	TestBatch13();
+	TestBatch14();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

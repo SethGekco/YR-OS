@@ -17,6 +17,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha4.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -414,7 +415,8 @@ void HouseClass::Update()
 			if (third != nullptr) {
 				total += ActiveBuildingTypes.GetItemCount(third->ArrayIndex);
 			}
-			beaten = total == 0;
+			// LIBRARY Beta4 fix 57 (NPatch Extended): a garrison counts.
+			beaten = total == 0 && !(Library::Points && Library::Beta4::Garrison_Alive(this));
 		}
 		if (beaten) {
 			DestroyAll();

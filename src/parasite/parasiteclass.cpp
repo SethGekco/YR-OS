@@ -1,5 +1,6 @@
 #include "parasite/parasiteclass.h"
 
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
@@ -488,7 +489,9 @@ void ParasiteClass::UpdateSquid()
 	// Off the water (a victim on a cell whose tile is not water) the squid
 	// lets go; the owner is held no longer.
 	CellClass * const cell = Victim->GetCell(); // slot 111
-	if (cell != nullptr && !cell->Tile_Is_Water()) { // 0x485060
+	// LIBRARY Beta4 fix 58 (NPatch Extended): also for a defeated owner.
+	if ((cell != nullptr && !cell->Tile_Is_Water()) // 0x485060
+		|| (Library::Points && Library::Beta4::Squid_Lets_Go(Owner))) {
 		ExitUnit(); // 0x62A4A0
 		if (Owner != nullptr) {
 			Owner->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0; 0xA8ED84

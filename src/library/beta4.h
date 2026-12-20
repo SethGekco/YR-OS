@@ -356,6 +356,18 @@ bool Plant_Skips(TechnoTypeClass const * type);
 bool Campaign_Super_Weapons();
 bool C4_Alarm(BuildingClass const * building, ObjectClass const * attacker);
 
+// Batch 14 (beta4defeat.cpp). Fix 56: in a multiplayer game a defeated
+// player's garrisonable or capturable building is emptied and goes to the
+// civilians instead of being destroyed. Fix 57: a player whose soldiers
+// garrison a building is not beaten (no short game). Fix 58: the squid of
+// a defeated player lets its ship go. Fix 60: a MultiplayPassive house
+// given a construction yard plans no base.
+HouseClass * Neutral_Owner(TechnoClass const * techno, HouseClass const * defeated);
+void Give_Building(TechnoClass * techno, HouseClass * civilians);
+bool Garrison_Alive(HouseClass const * house);
+bool Squid_Lets_Go(TechnoClass const * squid);
+bool No_Base_Plan(HouseClass const * house);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

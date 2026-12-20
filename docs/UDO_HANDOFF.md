@@ -2912,3 +2912,23 @@ too); fix 81 announces when the delayed kill is set.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 14 (defeat fixes)
+
+**Files:** new `src/library/beta4defeat.cpp`; `beta4.h`. Hooks:
+`house/housediplomacy.cpp` (DestroyAll, after Ares's
+Return_Building), `house/houseupdate.cpp` (the defeat test),
+`house/houseenemy.cpp` (PlanBaseOnDeploy), `parasite/parasiteclass.cpp`
+(UpdateSquid's letting go). Test: `beta4_test` (TestBatch14).
+
+**What it changes:** fixes 56, 57, 58, 60 (Beta 4, 5), as the
+LIBRARIES rows say.
+
+**Judgement calls:** fix 56's "neutral" is the first Civilian-side
+house; fix 60 skips the base plan of a MultiplayPassive house (the
+crash itself was not reproduced).
+
+**Checked:** 9 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

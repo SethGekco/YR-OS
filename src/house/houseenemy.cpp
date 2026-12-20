@@ -1,6 +1,8 @@
 #include "house/houseclass.h"
 
 #include "game/globals.h"
+#include "library/beta4.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -86,7 +88,8 @@ void HouseClass::PlanBaseOnDeploy()
 	if (!human && !campaign) {
 		AllyAIHouses(); // 0x501640
 	}
-	if (Base.BaseNodes.Count == 0) { // +0x5714
+	// LIBRARY Beta4 fix 60 (NPatch Extended): none for a passive house.
+	if (Base.BaseNodes.Count == 0 && !(Library::Points && Library::Beta4::No_Base_Plan(this))) { // +0x5714
 		int const saved = Unsorted::ScenarioInit; // 0xA8E7AC
 		Unsorted::ScenarioInit = 0;
 		GenerateBaseNodes(); // 0x5054B0

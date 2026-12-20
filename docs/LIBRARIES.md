@@ -629,11 +629,11 @@ followed and the row says so.
 | Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | planned |
 | Fix 54. No endless burst fire after a stop or a lost target | fix | planned |
 | Fix 55. Promotion cost ratio from each side's own owner (Industrial Plant) | fix | planned |
-| Fix 56. A defeated player's garrisoned civilian buildings emptied, tech buildings back to civilians, not destroyed | fix | planned |
-| Fix 57. Garrisoning the last soldier is no defeat with Short Game off | fix | planned |
-| Fix 58. A ship held by a defeated player's Squid is let go | fix | planned |
+| Fix 56. A defeated player's garrisoned civilian buildings emptied, tech buildings back to civilians, not destroyed | fix | built 12-20 (beta4defeat.cpp; HouseClass::DestroyAll, after Ares's ReturnStructures): in a multiplayer game a defeated player's garrisonable (CanBeOccupied) or capturable building has its occupants killed and goes to the first house of the Civilian side. Beta 4 and 5. Not checked in a game |
+| Fix 57. Garrisoning the last soldier is no defeat with Short Game off | fix | built 12-20 (beta4defeat.cpp; HouseClass::Update's defeat test without a short game): a house with soldiers garrisoning any building is not beaten. Beta 4 and 5. Not checked in a game |
+| Fix 58. A ship held by a defeated player's Squid is let go | fix | built 12-20 (beta4defeat.cpp; ParasiteClass::UpdateSquid): a defeated player's squid lets go as it does off the water. Beta 4 and 5. Not checked in a game |
 | Fix 59. The veteran and elite ROF bonus for weapons with a sonic wave or particle system | fix | built 12-20 (beta4fire.cpp; TechnoClass::GetROF): VeteranROF also for a sonic, spark, fire or railgun weapon while its wave or system runs (the lifetime condition not modelled). Beta 4 and 5. Not checked in a game |
-| Fix 60. A neutral house given a construction yard (an MCV freed when its owner was defeated): no internal error | fix | planned |
+| Fix 60. A neutral house given a construction yard (an MCV freed when its owner was defeated): no internal error | fix | built 12-20 (beta4defeat.cpp; HouseClass::PlanBaseOnDeploy): a MultiplayPassive house makes no base plan. The internal error itself was not reproduced here (modelled). Beta 4 and 5. Not checked in a game |
 | Fix 61. A Yuri Clone controlling a unit can enter vehicles again | fix | built 12-20 (beta4mind.cpp; UnitClass::ReceiveCommand's can-enter answer): a mind controller is let into a transport. Beta 4 and 5. Not checked in a game |
 | Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::DrawLinks, NeedsToDrawLinks): a controller in a transport in a transport draws its links from the outermost carrier, and they show while any carrier is selected. Beta 4 and 5. Not checked in a game |
 | Fix 64. A cloaked mind-controlled unit has no ring | fix | built 12-20 (beta4mind.cpp; TechnoClass::Update): the ring hidden while it cloaks or is cloaked, shown again uncloaked. Beta 4 and 5. Not checked in a game |

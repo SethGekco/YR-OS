@@ -350,6 +350,12 @@ void HouseClass::DestroyAll()
 			if (Library::Gamma6::Return_Building(techno, this)) {
 				continue;
 			}
+			// LIBRARY Beta4 fix 56 (NPatch Extended): to the civilians.
+			HouseClass * const civilians = Library::Beta4::Neutral_Owner(techno, this);
+			if (civilians != nullptr) {
+				Library::Beta4::Give_Building(techno, civilians);
+				continue;
+			}
 		}
 		// Its own health as damage; the walk stays on the index (the
 		// object is expected to leave the list) and moves on only when
