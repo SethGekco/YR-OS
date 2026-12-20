@@ -11,7 +11,7 @@
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15) and
-// batch 16 (TestBatch16) and batch 17 (TestBatch17).
+// batch 16 (TestBatch16), batch 17 (TestBatch17) and batch 18 (TestBatch18).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -48,6 +48,8 @@
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
 #include "tactical/tacticalclass.h"
+#include "terrain/terrainclass.h"
+#include "terraintype/terraintypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -1562,6 +1564,63 @@ void TestBatch17()
 	SessionClass::Instance.GameMode = savedMode;
 }
 
+// Batch 18: ground fixes (69, 72, 77).
+void TestBatch18()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	UnitTypeClass & boatType = *new UnitTypeClass("B4NOSEA"); // kept
+	boatType.NavalTargeting = 6;
+	UnitTypeClass & subType = *new UnitTypeClass("B4NOLAND"); // kept
+	subType.LandTargeting = 1;
+	FakeUnit boat;
+	boat.Type = &boatType;
+	boat.Owner = &side;
+	FakeUnit sub;
+	sub.Type = &subType;
+	sub.Owner = &side;
+	CellClass * const sea = MapClass::Instance.GetCellAt(CellStruct{4, 4});
+	CellClass * const shore = MapClass::Instance.GetCellAt(CellStruct{6, 6});
+	LandType const seaLand = sea->Land;
+	LandType const shoreLand = shore->Land;
+	sea->Land = LandType::Water;
+	shore->Land = LandType::Clear;
+	static TerrainTypeClass treeType;
+	static FakeTerrain tree;
+	tree.Type = &treeType;
+	tree.Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 0};
+	InfantryTypeClass & sealType = *new InfantryTypeClass("B4SEALW"); // kept
+	FakeInfantry seal;
+	seal.Type = &sealType;
+	seal.Owner = &side;
+	seal.Location = CoordStruct{4 * 256 + 128, 4 * 256 + 128, 0};
+
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Ground_Illegal(&boat, sea) && !Library::Beta4::Ground_Illegal(&sub, &tree)
+		&& !Library::Beta4::No_Prone(&seal));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 72: no open water", Library::Beta4::Ground_Illegal(&boat, sea) == npext);
+		Check("fix 72: land as before", !Library::Beta4::Ground_Illegal(&boat, shore));
+		Check("fix 77: no tree on land", Library::Beta4::Ground_Illegal(&sub, &tree) == npext);
+		Check("fix 77: a land cell as before", !Library::Beta4::Ground_Illegal(&sub, shore));
+		seal.Location = CoordStruct{4 * 256 + 128, 4 * 256 + 128, 0};
+		Check("fix 69: no prone on water", Library::Beta4::No_Prone(&seal) == npext);
+		seal.OnBridge = true;
+		Check("fix 69: on a bridge as before", !Library::Beta4::No_Prone(&seal));
+		seal.OnBridge = false;
+		seal.Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 0};
+		Check("fix 69: on land as before", !Library::Beta4::No_Prone(&seal));
+	}
+	Library::Clear();
+	sea->Land = seaLand;
+	shore->Land = shoreLand;
+}
+
 } // namespace
 
 int main()
@@ -1783,6 +1842,7 @@ int main()
 	TestBatch15();
 	TestBatch16();
 	TestBatch17();
+	TestBatch18();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

@@ -322,7 +322,8 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		if constexpr (Library::Points) {
 			// LIBRARY Delta4 (Phobos 0.4): LandTargeting=1 against a tree on
 			// land, NavalTargeting=6 against water and a tree there.
-			if (Library::Delta4::Ground_Illegal(this, target)) {
+			// LIBRARY Beta4 fixes 72, 77 (NPatch Extended): the same.
+			if (Library::Delta4::Ground_Illegal(this, target) || Library::Beta4::Ground_Illegal(this, target)) {
 				return ILLEGAL;
 			}
 		}

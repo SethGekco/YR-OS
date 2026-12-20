@@ -641,14 +641,14 @@ followed and the row says so.
 | Fix 66. Garrison experience to the soldier who fired | fix | built 12-20 (beta4score.cpp; TechnoClass::RegisterDestruction): a garrison's experience goes to the occupant who fired (the index moves on when a shot leaves). Beta 4 and 5. Not checked in a game |
 | Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | built 12-20 (beta4.cpp; TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker compare Verses with the doubles 0.01 and 0.02, not the floats; RockPatch's EVerses kept): Beta 4, 5. Not checked in a game |
 | Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | built 12-20 (beta4mind.cpp; the engineer's capture, beside Phobos's): freed from its controller first. Beta 4 and 5. Not checked in a game |
-| Fix 69. Tanya and SEALs on water do not go prone | fix | planned |
+| Fix 69. Tanya and SEALs on water do not go prone | fix | built 12-20 (beta4ground.cpp; InfantryClass::PlayAnim): infantry on water or a beach (not on a bridge) refuses the Down sequence, so Tanya and SEALs swimming do not go prone. Beta 4 and 5. Not checked in a game |
 | Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::FreeUnit): played only when the player is the controller's, the unit's or its first house. Beta 4 and 5. Not checked in a game |
 | Fix 71. The Industrial Plant does not discount Organic=yes vehicles | fix | built 12-20 (beta4small.cpp; HouseClass::GetFactoryPlantCostMultiplier): no discount for an Organic=yes vehicle. Beta 4 and 5. Not checked in a game |
-| Fix 72. NavalTargeting=6 units cannot attack open water | fix | planned |
+| Fix 72. NavalTargeting=6 units cannot attack open water | fix | built 12-20 (beta4ground.cpp; TechnoClass::GetFireError, Phobos's test): a NavalTargeting=6 firer cannot attack a water or beach cell or a tree there. Beta 4 and 5. Not checked in a game |
 | Fix 73. A sold firing Gatling cannon stops its sound | fix | built 12-20 (beta4shared.cpp; BuildingClass::Mission_Selling): a building sold while its Gatling sound plays stops it. Beta 4 to 6. Not checked in a game |
 | Fix 74/75. A Magnetron stopped (S) drops the lifted unit; no lifting without a drawn beam | fix | planned |
 | Fix 76. Skirmish "no superweapons" does not carry into a campaign | fix | built 12-20 (beta4small.cpp; the two superweapon-allowed tests): a campaign has its superweapons whatever the last skirmish chose. Beta 4 and 5. Not checked in a game |
-| Fix 77. LandTargeting=1 submarines and dolphins cannot attack trees | fix | planned |
+| Fix 77. LandTargeting=1 submarines and dolphins cannot attack trees | fix | built 12-20 (beta4ground.cpp; TechnoClass::GetFireError, Phobos's test): a LandTargeting=1 firer cannot attack a tree on land. Beta 4 and 5. Not checked in a game |
 | Fix 78. Type select on buildings; every war factory of any side together; Cloning Vats count as barracks | fix | planned |
 | Fix 79. Screen shake does not carry into the next game | fix | built 12-20 (beta4.cpp; ScenarioClass::Clear_Scenario zeroes MapClass's ScreenShakeX/Y): Beta 4, 5. Not checked in a game |
 | Fix 80. Psychic Dominator kills by buildings counted | fix | built 12-20 (beta4score.cpp; PsyDom::Fire's damage): dealt in the dominator owner's name, so its kills count (gamemd: the Lightning Storm's house). Beta 4 and 5. Not checked in a game |

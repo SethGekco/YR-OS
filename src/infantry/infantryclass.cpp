@@ -1,6 +1,7 @@
 #include "infantry/infantryclass.h"
 
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -216,7 +217,9 @@ bool InfantryClass::PlayAnim(Sequence index, bool force, bool randomStartFrame)
 	}
 	if (full && sequence == static_cast<int>(Sequence::Walk)) {
 		sequence = static_cast<int>(Sequence::Carry);
-	} else if (sequence == static_cast<int>(Sequence::Down) && !Type->Crawls) { // +0xEBD
+	} else if (sequence == static_cast<int>(Sequence::Down)
+		&& (!Type->Crawls || (Library::Points && Library::Beta4::No_Prone(this)))) { // +0xEBD
+		// LIBRARY Beta4 fix 69 (NPatch Extended): not on water.
 		return false;
 	}
 

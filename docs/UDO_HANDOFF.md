@@ -2991,3 +2991,21 @@ players only); fix 66 credits the occupant before the firing index.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 18 (ground fixes)
+
+**Files:** new `src/library/beta4ground.cpp`; `beta4.h`. Hooks:
+`techno/technofire.cpp` (GetFireError's ground check, beside Phobos's
+Ground_Illegal), `infantry/infantryclass.cpp` (PlayAnim's Down refusal).
+Test: `beta4_test` (TestBatch18).
+
+**What it changes:** fixes 69, 72, 77 (Beta 4 and 5), as the LIBRARIES
+rows say.
+
+**Judgement calls:** fix 69 counts beaches as water (as GetFireError
+does) and spares a bridge.
+
+**Checked:** 9 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

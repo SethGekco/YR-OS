@@ -15,8 +15,10 @@ class AnimTypeClass;
 class BuildingClass;
 class BulletClass;
 class BuildingTypeClass;
+class AbstractClass;
 class AircraftClass;
 class HouseClass;
+class InfantryClass;
 class BulletTypeClass;
 class CCINIClass;
 class INIClass;
@@ -405,6 +407,14 @@ bool Keeps_Target(TechnoClass * techno, ObjectClass const * attacker);
 HouseClass * Earner_House(TechnoClass const * earner, HouseClass * victimHouse);
 int Firing_Occupant(BuildingClass const * garrison, int index);
 HouseClass * Dominator_House(HouseClass * dominator, HouseClass * stock);
+
+// Batch 18 (beta4ground.cpp). Fix 69: infantry on water (not on a
+// bridge) does not go prone (the Down sequence refused). Fix 72: a
+// NavalTargeting=6 firer cannot attack a water or beach cell or a tree
+// there. Fix 77: a LandTargeting=1 firer cannot attack a tree on land
+// (Phobos's Ground_Illegal, the same tests).
+bool Ground_Illegal(TechnoClass const * techno, AbstractClass * target);
+bool No_Prone(InfantryClass * infantry);
 
 // Forgets every key read (Library::Clear).
 void Reset();
