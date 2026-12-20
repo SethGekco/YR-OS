@@ -43,6 +43,7 @@ void Reset()
 	Reset_Keys();
 	Reset_Targeting();
 	Reset_Combat();
+	Reset_Anims();
 }
 
 } // namespace Delta6

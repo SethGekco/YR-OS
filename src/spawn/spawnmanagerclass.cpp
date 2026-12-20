@@ -582,7 +582,9 @@ void SpawnManagerClass::Update()
 				where.X -= TakeOff.X;
 				where.Y -= TakeOff.Y;
 			}
-			unsigned const raw = Owner->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
+			// LIBRARY Delta6 Spawner.UseTurretFacing= (Phobos 0.5): the turret's.
+			unsigned const raw = Library::Points ? Library::Delta6::Spawn_Facing(Owner, Owner->PrimaryFacing.Current().Raw)
+												 : Owner->PrimaryFacing.Current().Raw; // +0x388; 0x4C93D0
 			unit->Unlimbo(where, static_cast<DirType>((((raw >> 7) + 1) >> 1) & 0xFF)); // slot 54
 			if constexpr (Library::Points) {
 				// LIBRARY Beta4 fix 91 (NPatch Extended): the carrier's rank.

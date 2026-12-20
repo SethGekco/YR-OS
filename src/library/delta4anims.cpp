@@ -14,6 +14,8 @@
 // a techno; gamemd: VoiceMove=).
 
 #include "library/delta4.h"
+#include "library/delta6.h"
+#include "library/library.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -87,6 +89,10 @@ void Promote_Anim(TechnoClass * techno, int was, int now)
 	if (!In_Series() || techno == nullptr || was == -1 || now >= was || now > 1) {
 		return;
 	}
+	// Delta 6 (Phobos 0.5): lists, and a type's own.
+	if (Delta6::Promote_Anim(techno, now == 0)) {
+		return;
+	}
 	AnimTypeClass * const type = now == 0 && eliteAnim != nullptr ? eliteAnim : veteranAnim;
 	if (type == nullptr) {
 		return;
@@ -138,6 +144,9 @@ void Read_Promote_Rules(CCINIClass * ini)
 {
 	if (!In_Series() || ini == nullptr) {
 		return;
+	}
+	if (Delta_Series() >= 6) {
+		return; // lists, read by Delta 6
 	}
 	bool has = false;
 	Read_Anim(ini, "AudioVisual", "Promote.VeteranAnimation", has, veteranAnim);

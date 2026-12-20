@@ -993,6 +993,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Keys_Techno(type, ini);
 			Delta6::Read_Targeting_Techno(type, ini);
 			Delta6::Read_Combat_Techno(type, ini);
+			Delta6::Read_Anims_Techno(type, ini);
 			Delta6::Read_Deploy_Techno(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
@@ -1199,6 +1200,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Keys_Rules(ini);
 			Delta6::Read_Targeting_Rules(ini);
 			Delta6::Read_Combat_Rules(ini);
+			Delta6::Read_Anims_Rules(ini);
 			Delta4::Read_Weed_Rules(ini);
 			Delta4::Read_Effect_Types(ini);
 			Delta4::Read_Variable_Rules(ini);

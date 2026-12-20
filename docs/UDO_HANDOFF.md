@@ -3699,3 +3699,30 @@ and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) promotion animation lists and spawn facing
+
+**Files:** src/library/delta6anims.cpp (new), delta6.h, delta6.cpp,
+library.cpp, delta4anims.cpp (Delta 4's Promote_Anim hands over to
+Delta 6; its [AudioVisual] reader stands aside from Delta 6);
+src/spawn/spawnmanagerclass.cpp (the launch's facing);
+tests/delta6anims_test.cpp (new).
+
+**What:** read only when Delta 6 is chosen:
+- `Promote.VeteranAnimation=` / `Promote.EliteAnimation=` are lists, in
+  [AudioVisual] and per TechnoType (the type's over the global). No
+  elite list anywhere: the veteran one's. More than one entry: one at
+  random from ScenarioClass::Instance->Random (a single entry draws no
+  number, so lockstep is unchanged for one-name setups).
+- `Spawner.UseTurretFacing=` ([General] and per TechnoType, no): a spawn
+  launched by a carrier with Turret=yes takes TechnoClass::TurretFacing
+  in place of the body's facing.
+
+**Judgement calls:** the random pick uses the scenario's synced numbers.
+
+**Checked:** delta6anims_test, delta4_test, delta2spawns_test and
+w18u_technoupdate_test pass on native and win32. Nothing was checked in
+a game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 4 and Delta 6 plugin files.

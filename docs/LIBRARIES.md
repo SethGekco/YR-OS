@@ -2376,11 +2376,11 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Prone speed customization (0.5) | tags | built 12-19 (`[General] ProneSpeed.Crawls=` (0.67), `ProneSpeed.NoCrawls=` (1.5), `[InfantryType] ProneSpeed=` (the [General] one for its Crawls= when not given or empty); delta6speed.cpp Prone_Speed in InfantryClass::GetCurrentSpeed: a prone soldier's speed times it, cut to a whole number (modelled; speed 10 crawls at 6 where gamemd's third off gives 7); tests/delta6fixes_test.cpp, w12l_infantryslots_test.cpp) |
 | Customize damaged speed ratio of drive/ship loco (0.5) | tags | built 12-19 (`[General] DamagedSpeed=` (0.75), `[TechnoType] DamagedSpeed=`; delta6speed.cpp Damaged_Speed in DriveTrack's Start_Next_Track, Drive and Ship locomotors at yellow health or below, as gamemd's 0.75; above 1 counts as 1; tests/delta6fixes_test.cpp, w12m_drivetrack_test.cpp) |
 | Customize overpower logic (0.5) | tags | planned |
-| Promotion animation deglobalization (0.5) | tags | planned |
+| Promotion animation deglobalization (0.5) | tags | built 12-20 (delta6anims.cpp Promote_Anim_Type, Promote_Anim; Delta 4's Promote_Anim from TechnoClass::Update: from Delta 6, `[AudioVisual]` and a TechnoType's own `Promote.VeteranAnimation=` and `Promote.EliteAnimation=` are lists; the type's list over [AudioVisual]'s; no elite list anywhere: the veteran one's; with more than one entry, one at random from the scenario's numbers (modelled), a single entry takes no number; `none` is no animation; Delta 4 and 5 keep their one global name; tests/delta6anims_test.cpp). Not checked in a game |
 | Enhanced reveal & gap warhead (0.5) | tags | planned |
 | Forcing specific weapon by range and target type (0.5) | tags | planned |
 | Jumpjet Tilts While Moving (0.5) | tags | planned |
-| Spawned aircraft facing to match turret toggle (0.5) | tags | planned |
+| Spawned aircraft facing to match turret toggle (0.5) | tags | built 12-20 (delta6anims.cpp Spawn_Facing; SpawnManagerClass's launch: from Delta 6, `[General]` and a TechnoType's `Spawner.UseTurretFacing=` (no): yes, a spawn launched by a carrier with Turret=yes faces the way its turret does (TechnoClass::TurretFacing) instead of the carrier's body; tests/delta6anims_test.cpp). Not checked in a game |
 | Removed dependency on blowfish.dll (0.5) | tags | planned |
 | Warhead that can not kill (0.5) | tags | built 12-19 (`[Warhead] CanKill=` (yes); delta6keys.cpp Spared_Damage in ObjectClass::ReceiveDamage, after the armor: no, the damage leaves at least 1 health, and a target at 1 takes nothing (modelled); tests/w10a_trigger_test.cpp) |
 | Customize parasite culling targets (0.5) | tags | planned |

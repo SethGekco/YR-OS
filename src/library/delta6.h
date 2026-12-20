@@ -282,6 +282,21 @@ int Repaired_Sound(TechnoClass const * techno, int sound);
 // each frame, holds the rearm or reload timer of a techno under EMP or
 // held by a temporal weapon.
 void Hold_Timers(TechnoClass * techno);
+// Promotion animations and the spawns' facing (delta6anims.cpp):
+// [AudioVisual] and a TechnoType's Promote.VeteranAnimation= and
+// Promote.EliteAnimation= (lists), [General] and a TechnoType's
+// Spawner.UseTurretFacing= (no).
+// - Promote_Anim (Delta 4's Promote_Anim): plays the promoted techno's
+//   animation; false before Delta 6 (Delta 4's own then).
+// - Promote_Anim_Type: the animation for a promotion of `type` (one of
+//   its list, picked at random when there are more).
+// - Spawn_Facing (SpawnManagerClass's launch): the turret's facing in
+//   place of `raw` (the carrier's body).
+void Read_Anims_Rules(CCINIClass * ini);
+void Read_Anims_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Promote_Anim(TechnoClass * techno, bool elite);
+AnimTypeClass * Promote_Anim_Type(TechnoTypeClass const * type, bool elite);
+unsigned Spawn_Facing(TechnoClass const * owner, unsigned raw);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -292,6 +307,7 @@ void Reset_Speed();
 void Reset_Keys();
 void Reset_Targeting();
 void Reset_Combat();
+void Reset_Anims();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

@@ -39,6 +39,9 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): `NoRearm.UnderEMP=`, `NoRearm.Temporal=`,
   `NoReload.UnderEMP=` and `NoReload.Temporal=`. Tested by unit tests
   only, not in a game.
+- Phobos 0.5 (`Delta6`): `Promote.VeteranAnimation=` and
+  `Promote.EliteAnimation=` as lists and per type, and
+  `Spawner.UseTurretFacing=`. Tested by unit tests only, not in a game.
 
 ## 2026.12.20
 
