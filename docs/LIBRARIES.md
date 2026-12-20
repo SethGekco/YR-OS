@@ -2393,7 +2393,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed an issue that laser, electric bolt and rad beam not support Inviso=true projectiles with FlakScatter=true to scatter (0.5) | vanilla fix | planned |
 | Separated the AirstrikeClass pointer between the attacker/aircraft and the target to avoid erroneous overwriting issues (0.5) | vanilla fix | planned |
 | Fixed the bug that buildings will always be tinted as airstrike owner (0.5) | vanilla fix | planned |
-| Fixed an issue where computer players did not search for new enemies after defeating them or forming alliances with them (0.5) | vanilla fix | planned |
+| Fixed an issue where computer players did not search for new enemies after defeating them or forming alliances with them (0.5) | vanilla fix | built 12-19 (HouseClass::AI_Think's search for an enemy, Delta 6: allies are left out and each candidate is measured from its own base; gamemd's pick could be an ally, whom UpdateAngerNodes never takes, so no new enemy was found; with the two rows below; tests/w18m_middlemisc_test.cpp) |
 | Fixed an issue where airstrike flare line drawn to target at lower elevation would clip (0.5) | vanilla fix | planned |
 | Fixed the bug that damaged particle dont disappear after building has repaired by engineer (0.5) | vanilla fix | planned |
 | Projectiles with Vertical=true now drop straight down if fired off by AircraftTypes instead of behaving erratically (0.5) | vanilla fix | built 12-19 (with the Vertical.AircraftFix= migration row above) |
@@ -2429,8 +2429,8 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed an issue that rockets do not consider the destination altitude during climbing (0.5) | vanilla fix | planned |
 | Fixed the bug that if object has been removed from LogicClass in Update(), next object will be skip (0.5) | vanilla fix | built 12-19 (LogicClass::Update's object loop, Delta 6: an object Update took out of the logic, itself or one before it, leaves the next one at its index, which is updated in its turn; tests/w17m_logic_test.cpp) |
 | Increased cursor update frequency by setting interval to 1ms instead of 16ms (0.5) | vanilla fix | planned |
-| Fixed an issue that the AI would set anger towards friendly houses, causing it to act stupidly (0.5) | vanilla fix | planned |
-| Fixed an issue that the AI would look for the first house in the array as an enemy instead of the nearest one when there were no enemies (0.5) | vanilla fix | planned |
+| Fixed an issue that the AI would set anger towards friendly houses, causing it to act stupidly (0.5) | vanilla fix | built 12-19 (with the enemy-search row above: the search no longer angers an ally; modelled: the anger from damage, TechnoClass::ReceiveDamage, is left as gamemd's) |
+| Fixed an issue that the AI would look for the first house in the array as an enemy instead of the nearest one when there were no enemies (0.5) | vanilla fix | built 12-19 (with the enemy-search row above: each candidate's own BaseCenter, else BaseSpawnCell, measured from this house's base) |
 | Fixed the issue that weapon selection don’t check if secondary’s warhead has IsLocomotor=yes (0.5) | vanilla fix | built 12-19 (TechnoClass's weapon choice, Delta 6: a locomotor primary against a building picks the secondary only when its warhead is not IsLocomotor= too; tests/w8u_selectweapon_test.cpp) |
 | Fixed the issue that warhead with IsLocomotor=yes can be used to vehicles who is in tank bunker (0.5) | vanilla fix | built 12-19 (TechnoClass::GetFireError, Delta 6: an IsLocomotor= warhead at a vehicle in a tank bunker is illegal; tests/w11u_fire_test.cpp) |
 | Fixed an issue where miners affected by Passengers/DeployFire were unable to unload minerals (0.5) | vanilla fix | planned |

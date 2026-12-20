@@ -49,6 +49,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "mix/mixfileclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
@@ -64,6 +65,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -971,6 +973,65 @@ void TestAIThink()
 	house.EnemyHouseIndex = 1;
 	think(0, 100, -1000);
 	CheckIs("think: an enemy alive kept", house.EnemyHouseIndex, 1);
+	house.EnemyHouseIndex = -1;
+	house.AngerNodes.Clear();
+
+	// In a multiplayer game, without an enemy: gamemd measures every
+	// candidate from this house's own base (all 0 away), so the first one,
+	// an ally here, is chosen; the anger goes to the ally and no enemy is
+	// found. LIBRARY Delta6 (Phobos 0.5's fixes): from each one's own base,
+	// allies left out: the nearest enemy.
+	HouseClass ally;
+	HouseClass far;
+	HouseClass near;
+	HouseClass * const all[4] = {&house, &ally, &far, &near};
+	for (int i = 1; i < 4; ++i) {
+		all[i]->Type = &country.Type;
+		all[i]->ArrayIndex = i;
+	}
+	house.BaseCenter = CellStruct{5, 5};
+	ally.BaseCenter = CellStruct{6, 5};
+	far.BaseSpawnCell = CellStruct{18, 18}; // no BaseCenter: the spawn cell
+	near.BaseCenter = CellStruct{9, 5};
+	house.Allies = 1u << 1;
+	HouseClass * mp[4] = {&house, &ally, &far, &near};
+	HouseClass::ArrayItems = mp;
+	HouseClass::ArrayCount = 4;
+	SessionClass::Instance.GameMode = 3;
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		house.AngerNodes.Clear();
+		for (int i = 1; i < 4; ++i) {
+			house.AngerNodes.AddItem(AngerStruct{all[i], 0});
+		}
+		house.EnemyHouseIndex = -1;
+		Library::Clear();
+		Library::Select(id);
+		think(0, 100, -1000);
+		Library::Clear();
+		if (id == Library::Id::Delta5) {
+			Check("think, delta5: the first house, the ally, angered", house.AngerNodes.Items[0].AngerLevel == 1
+				&& house.AngerNodes.Items[1].AngerLevel == 0 && house.AngerNodes.Items[2].AngerLevel == 0);
+			CheckIs("think, delta5: no enemy found", house.EnemyHouseIndex, -1);
+		} else {
+			Check("think, delta6: the nearest enemy angered", house.AngerNodes.Items[0].AngerLevel == 0
+				&& house.AngerNodes.Items[1].AngerLevel == 0 && house.AngerNodes.Items[2].AngerLevel == 1);
+			CheckIs("think, delta6: it is the enemy", house.EnemyHouseIndex, 3);
+		}
+	}
+	// Delta 6, the near one defeated: the far one, from its spawn cell.
+	near.Defeated = true;
+	house.AngerNodes.Clear();
+	for (int i = 1; i < 4; ++i) {
+		house.AngerNodes.AddItem(AngerStruct{all[i], 0});
+	}
+	house.EnemyHouseIndex = -1;
+	Library::Select(Library::Id::Delta6);
+	think(0, 100, -1000);
+	Library::Clear();
+	CheckIs("think, delta6: the far one next", house.EnemyHouseIndex, 2);
+	SessionClass::Instance.GameMode = 0;
+	house.Allies = 0;
+	house.BaseCenter = CellStruct{0, 0};
 	house.EnemyHouseIndex = -1;
 	house.AngerNodes.Clear();
 	HouseClass::ArrayItems = savedItems;

@@ -14,6 +14,7 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -411,6 +412,9 @@ int HouseClass::AI_Think()
 	// distance to each candidate is measured from this house's own base
 	// again, so every candidate is 0 away and the first house of the
 	// array that is not this one, not passive and not defeated is chosen.
+	// LIBRARY Delta6 (Phobos 0.5's fixes): each candidate is measured from
+	// its own base, and an ally is not one (gamemd's pick may be an ally:
+	// the anger goes to a friend and no enemy is ever found).
 	if (Unknown_Timer_5640.GetTimeLeft() == 0 && EnemyHouseIndex == -1 // +0x5640, +0x5600
 		&& session.GameMode != 0 && !Type->MultiplayPassive) { // 0xA8B238; +0x1A6
 		auto baseCell = [this] {
@@ -429,7 +433,13 @@ int HouseClass::AI_Think()
 					if (house == this || house->Type->MultiplayPassive || house->Defeated) { // +0x1F5
 						continue;
 					}
-					CellStruct const cell = baseCell();
+					bool const fixed = Library::Points && Library::Delta6::In_Series();
+					if (fixed && IsAlliedWith(house)) {
+						continue;
+					}
+					CellStruct const cell = fixed
+						? ((house->BaseCenter.X == 0 && house->BaseCenter.Y == 0) ? house->BaseSpawnCell : house->BaseCenter)
+						: baseCell();
 					CoordStruct there{0, 0, 0};
 					if (!(cell.X == 0 && cell.Y == 0)) {
 						MapClass::Instance.GetCellAt(cell)->GetCoords(&there);

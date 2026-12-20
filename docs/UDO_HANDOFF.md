@@ -1531,3 +1531,30 @@ The two deploy hooks aren't run by any test, only the helper they call.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches three engine files.
+
+### Delta 6: the AI's search for an enemy (2026-12-19)
+
+**Files:**
+- `src/house/houseaithink.cpp` (`HouseClass::AI_Think`).
+- `tests/w18m_middlemisc_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** Three vanilla fixes from Phobos 0.5's changelog come from one
+gamemd quirk. In a multiplayer game, a computer house without an enemy
+measures every candidate from its own base. All of them come out 0 away,
+so it picks the first house in the array. That can be an ally: the anger
+goes to a friend, `UpdateAngerNodes` never takes an ally as the enemy, and
+no new enemy is ever found, after defeating the old one or allying with
+it.
+
+**What it changes in the game (Delta 6 only):** the search leaves allies
+out and measures each candidate from that house's own `BaseCenter` (else
+its `BaseSpawnCell`). The nearest enemy gets the anger point and becomes
+the enemy.
+- Modelled: the anger from damage (`TechnoClass::ReceiveDamage`) is left
+  as gamemd's.
+
+**Checked:** `w18m_middlemisc_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
