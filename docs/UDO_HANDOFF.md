@@ -4246,3 +4246,46 @@ a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files; the new .cpp is globbed.
+
+## 2026-12-20: Performance: the OpenGL renderer and helper threads
+
+**Files:** new src/library/performancegpu.h, performancegpu.cpp;
+src/library/performance.cpp (Reset calls Gpu_Shutdown); src/game/winmain.cpp
+(Video_Settings after the `[Video]` settings, under Library::Points);
+src/platform/bink.cpp (Bink_DD_Surface_Type: a surface that is not
+DirectDraw's answers from its pixel format, 10 for 5-6-5, 9 for 5-5-5, as
+BinkDDSurfaceType's own mask checks do); src/CMakeLists.txt (opengl32);
+tests/performancegpu_test.cpp, tests/w28e_bink_test.cpp.
+
+**What:** RA2MD.INI `[Performance] Renderer=OpenGL`, `VSync=`, `Threads=`,
+read when Performance is chosen. With OpenGL and not `-WIN`, the plugin
+installs its own Platform DirectDraw hooks (DirectDrawCreate,
+SetCooperativeLevel, SetDisplayMode, CreatePalette, RestoreDisplayMode,
+ReleaseDirectDraw, GetDisplayMode, EnumDisplayModes; any object not its own
+goes to the hook that was there). Its surfaces are 16-bit 5-6-5 memory
+(DIB sections on Windows, so GetDC works): Lock, colour fills, copies
+(onto themselves through a copy), nearest stretch; caps report blits,
+stretch and fills. SetDisplayMode changes the display with
+ChangeDisplaySettings when its size differs and sizes the game's window
+to the mode (HWND_TOPMOST at 0,0) as DirectDraw does: the game centres
+movies in its client area and draws them on the primary, so a window
+larger than the primary overran it (Bink wrote past the surface). A thread
+with a WGL context shows the primary in a child window of the game's,
+kept on top of the other children (the game's window has
+WS_CLIPCHILDREN, so a picture on it leaves out the dialogs) and
+HTTRANSPARENT to the mouse. Threads= helpers share the rows of copies and
+fills of 128K pixels or more (Parallel_Rows).
+
+**Not built:** scaling when the display keeps its own size (the picture
+sits at the top left at its size); archives preloaded into RAM; lasers
+drawn by the graphics card.
+
+**Checked:** performancegpu_test, performance_test, w28e_ddraw_test and
+w28e_bink_test pass on native and win32. Run under Wine (Mesa software
+OpenGL, nested X): movies, menus, a skirmish started with the mouse, the
+cursor; the same speed as DirectDraw there (2,641 to 3,279 ticks a second
+against 2,221 to 3,511, speed 21). Not on Windows or a graphics card.
+
+**Port:** Udo's Revenge can take performancegpu.* as they are if it has
+the Platform DirectDraw hooks (platform/ddraw.h, ddrawmode.h); the
+bink.cpp change is needed for movies with the renderer.

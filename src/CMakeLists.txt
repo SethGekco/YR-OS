@@ -8,5 +8,5 @@ if(WIN32)
     # The executable's imports beyond mingw's default libraries (kernel32,
     # user32, advapi32): the multimedia timer (WINMM) and the version
     # resource (VERSION).
-    target_link_libraries(openyr PUBLIC winmm version gdi32 comctl32 imm32 ddraw wsock32 ole32 oleaut32 uuid shell32)
+    target_link_libraries(openyr PUBLIC winmm version gdi32 comctl32 imm32 ddraw wsock32 ole32 oleaut32 uuid shell32 opengl32)
 endif()

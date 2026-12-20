@@ -2781,7 +2781,11 @@ engine to fully utilize RAM, CPU, GPU, etc. which I think could also be
 turned into a plugin." Udo's Revenge's own notes claim no GPU renderer,
 parallel world update or 64-bit build; what it has is CPU-side pacing,
 ported here from its desktop build 33 (`src/udo/performance.h` and
-`.cpp` and their calls). Sources `src/library/performance.cpp`;
+`.cpp` and their calls). The owner (12-20): "Does the performance
+plug-in support gpu, ram, and cpu core amount upgrades? If not, do so.
+Gpu is necessary for new lasers and graphics as well increasing game
+speed". The OpenGL renderer and the helper threads are YR OS's own.
+Sources `src/library/performance.cpp`, `performancegpu.cpp`;
 `Library::Id::Performance`. Skirmish and campaign only (`Local()`):
 network games keep the original's speeds and timer.
 
@@ -2792,6 +2796,9 @@ network games keep the original's speeds and timer.
 | The map drawn at most `RenderFPS=` (120) times a second while the ticks come faster, `BusyRenderFPS=` (60) with 1,500 objects or more; the interface updated every tick the mouse, a key or a held button needs it | change | built 12-20 (Game::MainLoop: Draw_Due, Interface_Due; a key or a band box ending draws at once; a recording draws every tick). Run in the same skirmish (the map drawn, the game over and score screens shown); mouse and keys not tried |
 | Animations at the 30-a-second speed's column at every speed | change | built 12-20 (GameOptionsClass::GetAnimSpeed) |
 | 16-bit fills of rows 32 pixels or wider with SSE2 or AVX2 stores (the same pixels) | change | built 12-20 (XSurface::FillRectEx; a colour above 0xFFFF keeps the original's loops) |
+| RA2MD.INI `[Performance] Renderer=OpenGL` (default `DirectDraw`), `VSync=` (yes): full screen only (`-WIN` keeps DirectDraw); the platform's DirectDraw hooks answered by a stand-in of memory surfaces (16-bit 5-6-5, DIB sections so GetDC works; colour fills, copies, copies onto themselves, nearest stretch); its primary surface shown by a thread of its own with OpenGL in a child window over the game's other children (the game's window clips its children: the dialogs), which lets the mouse through (HTTRANSPARENT); the display set to the game's size with ChangeDisplaySettings and back at the end; the game's window sized to the mode as DirectDraw does | change | built 12-20 (performancegpu.cpp; winmain.cpp after `[Video]`; platform/bink.cpp: Bink's surface type, 10 for 5-6-5, for a surface that is not DirectDraw's). Run 12-20 under Wine (Mesa's software OpenGL, a nested X server): the intro and menu movies, the menus, a skirmish started by clicks through the menus, the game's cursor, the same pictures as DirectDraw's. The same no-input skirmish at speed 21 ran 2,641 to 3,279 ticks a second with it against 2,221 to 3,511 with DirectDraw (drawing is capped at 120 a second there). Not on Windows, not on a graphics card, not alt-tab, not a mode change in a game. Not built: the picture scaled when the display cannot take the game's size (it sits at the top left at its own size; the mouse would need the same scaling) |
+| `Threads=` (0: one fewer than the processor's cores, at most 16 threads in all; 1: none): helper threads share the rows of the stand-in's copies and fills of 128K pixels or more | change | built 12-20 (performancegpu.cpp Parallel_Rows; a job already running elsewhere runs on its caller alone). Idle with DirectDraw, whose driver does those copies; the game's own drawing (shapes, voxels, the map) and its logic stay on one core |
+| Archives preloaded into RAM; lasers drawn with the graphics card | change | not built |
 
 ## Open decisions (the owner's)
 

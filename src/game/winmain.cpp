@@ -6,6 +6,7 @@
 #include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/library.h"
+#include "library/performancegpu.h"
 #include "runtime/comerror.h"
 #include "runtime/fixes.h"
 #include "audio/audiocontroller.h"
@@ -625,6 +626,11 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 	Game::VideoBackBuffer = ini.ReadBool("Video", "VideoBackBuffer",
 		Library::Points ? Library::Beta4::Back_Buffer_Default() : true); // 0x5295F0; 0x840A6C
 	Game::AllowModeToggle = ini.ReadBool("Video", "AllowModeToggle", false); // 0xA8ED63
+	if constexpr (Library::Points) {
+		// LIBRARY Performance (YR OS's own) [Performance] Renderer=, VSync=
+		// and Threads=: the OpenGL renderer in place of DirectDraw.
+		Library::Performance::Video_Settings(ini);
+	}
 	options.ScreenWidth = ini.ReadInteger("Video", "ScreenWidth", options.ScreenWidth);    // 0x5276D0; +0x24
 	options.ScreenHeight = ini.ReadInteger("Video", "ScreenHeight", options.ScreenHeight); // +0x28
 	int socket = ini.ReadInteger("Network", "Socket", 0);

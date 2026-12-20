@@ -206,8 +206,22 @@ int Bink_DD_Surface_Type(void * surface)
 	// IDirectDrawSurface, 0x432A3A) or null: Bink is given the real one; a
 	// test's double is a surface Bink cannot write.
 	if (auto const surfaceType = Real(&BinkLibrary::DDSurfaceType)) {
-		::IDirectDrawSurface * const real = Native::Of(static_cast<IDirectDrawSurface *>(surface));
+		auto * const ours = static_cast<IDirectDrawSurface *>(surface);
+		::IDirectDrawSurface * const real = Native::Of(ours);
 		if (real == nullptr && surface != nullptr) {
+			// Not DirectDraw's (the Performance plugin's stand-in): the type
+			// Bink gives a DirectDraw surface of the same pixel format, 10
+			// for 5-6-5 and 9 for 5-5-5 (BinkDDSurfaceType's own masks).
+			DDSurfaceDesc desc{};
+			if (ours->GetSurfaceDesc(&desc) == DD_OK && desc.PixelFormat.RGBBitCount == 16
+				&& desc.PixelFormat.BBitMask == 0x1F) {
+				if (desc.PixelFormat.RBitMask == 0xF800 && desc.PixelFormat.GBitMask == 0x7E0) {
+					return 10;
+				}
+				if (desc.PixelFormat.RBitMask == 0x7C00 && desc.PixelFormat.GBitMask == 0x3E0) {
+					return 9;
+				}
+			}
 			return -1;
 		}
 		return surfaceType(real);

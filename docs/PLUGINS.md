@@ -200,10 +200,42 @@ RenderFPS=120     ; the draw cap; 0: none, else 30 to 1000
 BusyRenderFPS=60  ; the cap with 1,500 objects or more; 0: none
 ```
 
-What it is not: it does not draw with the graphics card, run the game
-on several processor cores or use more memory. The game's logic stays
-the original's, one tick after another on one core; this plugin only
-stops the original's timer and drawing from holding it back.
+**The OpenGL renderer.** With `Renderer=OpenGL` in `[Performance]` of
+`RA2MD.INI`, a full screen game draws without DirectDraw: the game's
+surfaces are the plugin's own memory surfaces, and a thread of its own
+shows the screen's picture with OpenGL (through the graphics card)
+whenever it changes, in a window of its own over the game's, the menus
+and dialogs included. The mouse goes through it to the game. Windows 8
+and later run DirectDraw in software, slowly and with flicker in some
+setups; this takes DirectDraw out of the way. With `-WIN` (a window) the
+game keeps DirectDraw.
+
+**Helper threads.** `Threads=` sets how many threads share large copies
+and fills of the renderer's surfaces (0, the default: one fewer than the
+processor's cores, at most 16 threads in all; 1: none). With DirectDraw
+they have nothing to do: its driver makes those copies.
+
+```ini
+[Performance]
+Renderer=OpenGL   ; or DirectDraw (the default)
+VSync=yes         ; wait for the display's refresh
+Threads=0         ; 0: the cores less one; 1: none; else that many
+```
+
+What they are not: the game's own drawing (units, buildings, the map)
+and its logic still run one tick after another on one processor core;
+the graphics card shows the finished picture. Under Wine with software
+OpenGL the same game ran at the same speed with either renderer (drawing
+is capped at 120 pictures a second, a small part of the time); on
+Windows with a graphics card it has not been measured. When the display
+cannot take the game's size, the picture sits at the top left at its own
+size: scaling it is not built. Lasers drawn by the graphics card and
+archives kept in memory are not built yet.
+
+Tested: unit tests, and under Wine (software OpenGL): the intro and
+menu movies, the menus, starting a skirmish with the mouse, the game's
+cursor. Not tested: Windows, a real graphics card, alt-tab, changing the
+resolution during a game, a whole game.
 
 ## 2. Making a library of your own
 

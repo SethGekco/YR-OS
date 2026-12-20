@@ -94,6 +94,15 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): `BuildingSell=`, `BuildingSell.IgnoreUnsellable=`
   and `BuildingUndeploy=` (not `.Leave=`). Tested by unit tests only, not
   in a game.
+- `Performance` grows an OpenGL renderer (`Renderer=OpenGL`, full screen
+  only): the screen's picture is shown through the graphics card instead
+  of DirectDraw, which Windows 8 and later emulate in software; and
+  helper threads (`Threads=`) that share its large copies and fills.
+  Run under Wine with software OpenGL (the movies, the menus, a skirmish
+  started with the mouse); not on Windows or a graphics card. The game's
+  own drawing and logic still use one core; archives in memory and
+  graphics-card lasers are not built. See "Performance" in
+  `docs/PLUGINS.md`.
 
 ## 2026.12.20
 

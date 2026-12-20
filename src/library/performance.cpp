@@ -5,6 +5,7 @@
 #include "game/globals.h"
 #include "ini/iniclass.h"
 #include "library/library.h"
+#include "library/performancegpu.h"
 #include "platform/sleep.h"
 #include "session/sessionclass.h"
 #include "ui/gadgetclass.h"
@@ -196,6 +197,8 @@ void Reset()
 	draws = DrawClock{};
 	lastX = -1;
 	lastY = -1;
+	// The renderer and the helper threads (performancegpu.cpp).
+	Gpu_Shutdown();
 }
 
 bool Chosen()

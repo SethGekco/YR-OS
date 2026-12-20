@@ -265,6 +265,36 @@ void Surfaces()
 		int Unlock(void *) override { return 0; }
 	} doubled;
 	Check("BinkDDSurfaceType double", Platform::Bink_DD_Surface_Type(&doubled) == -1);
+	// A surface that is not DirectDraw's but says its pixel format (the
+	// Performance plugin's stand-in): the type Bink gives that format.
+	class FormatSurface final : public Platform::IDirectDrawSurface
+	{
+	public:
+		unsigned Release() override { return 0; }
+		int Blt(Platform::DDRect *, IDirectDrawSurface *, Platform::DDRect *, unsigned, Platform::DDBltFX *) override { return 0; }
+		int GetBltStatus(unsigned) override { return 0; }
+		int GetSurfaceDesc(Platform::DDSurfaceDesc * desc) override
+		{
+			desc->PixelFormat.RGBBitCount = 16;
+			desc->PixelFormat.RBitMask = Red;
+			desc->PixelFormat.GBitMask = Green;
+			desc->PixelFormat.BBitMask = 0x1F;
+			return 0;
+		}
+		int IsLost() override { return 0; }
+		int Lock(Platform::DDRect *, Platform::DDSurfaceDesc *, unsigned, void *) override { return 0; }
+		int Restore() override { return 0; }
+		int SetClipper(Platform::IDirectDrawClipper *) override { return 0; }
+		int Unlock(void *) override { return 0; }
+		unsigned Red = 0xF800;
+		unsigned Green = 0x7E0;
+	} formatted;
+	Check("BinkDDSurfaceType 5-6-5 stand-in", Platform::Bink_DD_Surface_Type(&formatted) == 10);
+	formatted.Red = 0x7C00;
+	formatted.Green = 0x3E0;
+	Check("BinkDDSurfaceType 5-5-5 stand-in", Platform::Bink_DD_Surface_Type(&formatted) == 9);
+	formatted.Red = 0xFF0000;
+	Check("BinkDDSurfaceType other stand-in", Platform::Bink_DD_Surface_Type(&formatted) == -1);
 	Platform::ReleaseDirectDraw(dd);
 }
 
