@@ -3,7 +3,8 @@
 // health, 71 no Industrial Plant discount for Organic vehicles, 76
 // superweapons in a campaign after a skirmish without them, 81 a planted
 // C4 announced; 29 passengers out of a helicopter killed on the ground,
-// 74 the stop command drops what a Magnetron holds); beta4.h.
+// 74 the stop command drops what a Magnetron holds; the keys no longer
+// read; 97 VideoBackBuffer=; build note #172 a Robot Tank's EMP); beta4.h.
 
 #include "library/beta4.h"
 
@@ -61,6 +62,16 @@ bool Stop_Drops(TechnoClass const * techno)
 bool Withdrawn()
 {
 	return In_Series();
+}
+
+bool Back_Buffer_Default()
+{
+	return !Fix(97);
+}
+
+bool Emp_Keeps_Off(TechnoClass const * techno)
+{
+	return In_Series() && techno != nullptr && techno->Deactivated;
 }
 
 } // namespace Beta4

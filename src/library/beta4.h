@@ -472,6 +472,13 @@ bool Stop_Drops(TechnoClass const * techno);
 // DistributedWeaponFire=; projectile Arm=; warhead Veinhole= keep their
 // defaults (each reader skips them while Withdrawn answers yes).
 bool Withdrawn();
+
+// Batch 35 (beta4small.cpp; Beta 4 and 5). Fix 97: RA2MD.INI [Video]
+// VideoBackBuffer= defaults to no (WinMain; the library is chosen before
+// it is read). Build note #172: an EMP running out does not switch a
+// deactivated Robot Tank's locomotor back on (TechnoClass::Update).
+bool Back_Buffer_Default();
+bool Emp_Keeps_Off(TechnoClass const * techno);
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

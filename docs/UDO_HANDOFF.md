@@ -3346,3 +3346,22 @@ stays read (#171 restored it).
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 35 (fix 97, build notes #170 to #172)
+
+**Files:** `src/library/beta4small.cpp` (Back_Buffer_Default,
+Emp_Keeps_Off), `beta4.h`. Hooks: `game/winmain.cpp` (the [Video]
+VideoBackBuffer= default), `techno/technoupdate.cpp` (an EMP running out
+on a foot). Test: `beta4_test` (TestBatch35).
+
+**What it changes:** Beta 4 and 5, as the LIBRARIES rows say. #170 and
+#171 needed no new code: fix 14 (batch 30), the withdrawn keys (batch 34,
+Sparky= kept) and fix 46 already cover them.
+
+**Judgement calls:** #172 keeps every deactivated foot off when its EMP
+runs out, not only the Robot Tank (the stock one that deactivates).
+
+**Checked:** 5 touched tests pass natively, 4 on win32 (the WinMain test
+is POSIX only). Nothing was checked in a game.
+
+**Port:** yes.

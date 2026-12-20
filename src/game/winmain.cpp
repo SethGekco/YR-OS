@@ -2,6 +2,7 @@
 // foundation) and the small pieces only it calls.
 #include "game/winmain.h"
 
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/gamma1.h"
 #include "library/library.h"
@@ -620,7 +621,9 @@ int System::WinMain(void * instance, void * previous, char * commandLine, int sh
 		ini.ReadCCFile(settings, false, false); // 0x4741F0
 	}
 	GameOptionsClass & options = GameOptionsClass::Instance; // 0xA8EB60
-	Game::VideoBackBuffer = ini.ReadBool("Video", "VideoBackBuffer", true); // 0x5295F0; 0x840A6C
+	// LIBRARY Beta4 fix 97 (NPatch Extended): the default is no.
+	Game::VideoBackBuffer = ini.ReadBool("Video", "VideoBackBuffer",
+		Library::Points ? Library::Beta4::Back_Buffer_Default() : true); // 0x5295F0; 0x840A6C
 	Game::AllowModeToggle = ini.ReadBool("Video", "AllowModeToggle", false); // 0xA8ED63
 	options.ScreenWidth = ini.ReadInteger("Video", "ScreenWidth", options.ScreenWidth);    // 0x5276D0; +0x24
 	options.ScreenHeight = ini.ReadInteger("Video", "ScreenHeight", options.ScreenHeight); // +0x28

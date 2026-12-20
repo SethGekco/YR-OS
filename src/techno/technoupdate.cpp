@@ -691,7 +691,9 @@ void TechnoClass::Update()
 				}
 			} else if (IsFoot(*this)) {
 				FootClass * const foot = static_cast<FootClass *>(this);
-				if (foot->Locomotor != nullptr) { // +0x674
+				// LIBRARY Beta4 #172 (NPatch Extended): not a deactivated
+				// Robot Tank.
+				if (foot->Locomotor != nullptr && !(Library::Points && Library::Beta4::Emp_Keeps_Off(this))) { // +0x674
 					// The smart pointer's null check (_com_issue_error
 					// E_POINTER) cannot fire after the test above.
 					foot->Locomotor->Power_On(); // ILocomotion slot 22

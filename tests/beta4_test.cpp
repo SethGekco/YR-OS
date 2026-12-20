@@ -16,8 +16,8 @@
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
 // batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30),
-// batch 31 (TestBatch31), batch 32 (TestBatch32), batch 33 (TestBatch33) and
-// batch 34 (TestBatch34).
+// batch 31 (TestBatch31), batch 32 (TestBatch32), batch 33 (TestBatch33),
+// batch 34 (TestBatch34) and batch 35 (TestBatch35).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2529,6 +2529,28 @@ void TestBatch34()
 	Library::Clear();
 }
 
+// Batch 35: NPatch Extended's fix 97 and build note #172.
+void TestBatch35()
+{
+	UnitTypeClass & robotType = *new UnitTypeClass("B4ROBOT"); // kept
+	FakeUnit robot;
+	robot.Type = &robotType;
+	robot.Deactivated = true;
+	FakeUnit tank;
+	tank.Type = &robotType;
+	Library::Clear();
+	Check("unchosen: gamemd's", Library::Beta4::Back_Buffer_Default() && !Library::Beta4::Emp_Keeps_Off(&robot));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 97: VideoBackBuffer= defaults to no", Library::Beta4::Back_Buffer_Default() == !npext);
+		Check("#172: a deactivated Robot Tank stays off", Library::Beta4::Emp_Keeps_Off(&robot) == npext);
+		Check("#172: an active one powers on", !Library::Beta4::Emp_Keeps_Off(&tank));
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2767,6 +2789,7 @@ int main()
 	TestBatch32();
 	TestBatch33();
 	TestBatch34();
+	TestBatch35();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;
