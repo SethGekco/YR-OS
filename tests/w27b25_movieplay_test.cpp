@@ -38,6 +38,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "library/library.h"
 #include "movie/binkmoviehandle.h"
 #include "movie/binkplayer.h"
 #include "movie/movie.h"
@@ -552,6 +553,28 @@ void TestSidebar()
 	}
 	list.Clear();
 	Check("sidebar: the players closed", Bink.Closes == 2);
+
+	// By index (trigger actions 100 and 117): only in a campaign; LIBRARY
+	// Delta6 (Phobos 0.5's fix): in any game mode.
+	DynamicVectorClass<char const *> & names = MovieInfo::Array;
+	int const savedNames = names.Count;
+	names.AddItem("w27b25bink");
+	int const index = names.Count - 1;
+	SessionClass::Instance.GameMode = 3;
+	Game::PlayMovieInSidebar(index, true);
+	Check("sidebar by index: not a campaign, nothing", list.Count == 0);
+	Library::Select(Library::Id::Delta6);
+	Game::PlayMovieInSidebar(index, true);
+	Library::Clear();
+	Check("sidebar by index, delta6: a skirmish, listed", list.Count == 1 && list.Items[0]->State);
+	SessionClass::Instance.GameMode = 0;
+	Game::PlayMovieInSidebar(index, false);
+	Check("sidebar by index: a campaign, listed", list.Count == 2 && !list.Items[1]->State);
+	for (int i = 0; i < list.Count; ++i) {
+		delete list.Items[i];
+	}
+	list.Clear();
+	names.Count = savedNames;
 }
 
 void WriteByte(char const * name)

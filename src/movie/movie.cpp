@@ -5,6 +5,7 @@
 #include "game/gameoptionsclass.h"
 #include "display/displayclass.h"
 #include "graphics/surface.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -236,7 +237,10 @@ void Game::PlayMovieInSidebar(int index, bool pauseGame)
 		return;
 	}
 	char const * const name = MovieInfo::Array.Items[index]; // 0xABF394
-	if (SessionClass::Instance.GameMode != 0) { // 0xA8B238
+	// LIBRARY Delta6 (Phobos 0.5's fix): in any game mode (trigger
+	// actions 100 and 117, the callers).
+	if (SessionClass::Instance.GameMode != 0 // 0xA8B238
+		&& !(Library::Points && Library::Delta6::In_Series())) {
 		return;
 	}
 	MovieHandle * const movie = OwnerDraw::InitMovieHandle(name, DSurface::Sidebar, nullptr); // 0x887300; 0x5C07D0

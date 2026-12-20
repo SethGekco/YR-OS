@@ -2458,7 +2458,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the incorrect mission switching in infantry EnterIdleMode (0.5) | vanilla fix | planned |
 | Fixed BalloonHover incorrectly considering ground factors when pathfinding (0.5) | vanilla fix | planned |
 | Fixed the issue where the sidebar would not refresh when an unit dies in limbo (0.5) | vanilla fix | planned |
-| Enabled playing ingame movie in non-campaign modes (i.e. trigger action 100 Play Sidebar Movie... and 117 Play Sidebar Movie and pause...) (0.5) | vanilla fix | planned |
+| Enabled playing ingame movie in non-campaign modes (i.e. trigger action 100 Play Sidebar Movie... and 117 Play Sidebar Movie and pause...) (0.5) | vanilla fix | built 12-19 (Game::PlayMovieInSidebar by index, the movie of trigger actions 100 and 117: in Delta 6 in any game mode, gamemd only in a campaign; modelled: the by-name copy, which nothing in the game calls, keeps gamemd's campaign test; tests/w27b25_movieplay_test.cpp) |
 | ElectricAssault weapons can now auto acquire allies’ overpowerable defenses (0.5) | vanilla fix | planned |
 | Fixed the issue that the time for units in the area guard mission to reacquire targets after eliminating the target is significantly longer than that in other missions (0.5) | vanilla fix | planned |
 | Purely visual animations and particles excluded from sync checks (0.5) | vanilla fix | planned |

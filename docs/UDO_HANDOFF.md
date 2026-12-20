@@ -1558,3 +1558,25 @@ the enemy.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: sidebar movies outside the campaign (2026-12-19)
+
+**Files:**
+- `src/movie/movie.cpp` (`Game::PlayMovieInSidebar(int, bool)`).
+- `tests/w27b25_movieplay_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):** trigger actions 100
+(Play Sidebar Movie) and 117 (Play Sidebar Movie and pause) now play their
+movie in skirmish and multiplayer games too. gamemd plays it only in a
+campaign.
+- Modelled: the by-name copy of the function, which nothing in the game
+  calls, keeps gamemd's campaign-only test.
+
+**Checked:** `w27b25_movieplay_test` passes on native and win32.
+`w11x_execute_test` passes on native. Nothing was checked in a game,
+including whether a pausing movie behaves in a networked game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
