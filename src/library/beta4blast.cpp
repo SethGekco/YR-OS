@@ -75,6 +75,7 @@ void Read_Projectile(BulletTypeClass const * type, INIClass * ini)
 	if (ini == CCINIClass::INI_Rules) {
 		Scatter.erase(type);
 	}
+	Read_Npse_Projectile(type, ini);
 	if (ini->Exists(type->ID, "ScatterRadius")) {
 		Scatter[type] = ini->ReadLeptons(type->ID, "ScatterRadius", 0);
 	}

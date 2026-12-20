@@ -3130,3 +3130,21 @@ facilities.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 25 (AirShrapnelWeapon=, ShrapnelWeapons=, ActiveAttack=)
+
+**Files:** `src/library/beta4npse.cpp` (Read_Npse_Projectile,
+Shrapnel_Allowed, Active_Attack), `beta4blast.cpp` (the projectile
+reader chained), `beta4.h`. Hooks: `bullet/bulletshrapnel.cpp` (the
+hold beside Phobos's Shrapnel_Held), `techno/technoautotarget.cpp` (the
+player's unarmed-building rule). Test: `beta4_test` (TestBatch25).
+The "Fixes as NPExt's" Beta 6 row is marked built in part (no code).
+
+**What it changes:** Beta 6 only, as the LIBRARIES rows say.
+
+**Judgement calls:** "an air target" is anything IsInAir or on a bridge.
+
+**Checked:** 8 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

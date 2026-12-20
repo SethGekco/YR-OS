@@ -356,7 +356,8 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	if (!footInTeam && Owner->IsControlledByHuman() && !target->IsStrange() && what == AbstractType::Building) {
 		WeaponStruct * const turret = target->GetTurretWeapon(); // slot 253
 		bool const armed = turret != nullptr && turret->WeaponType != nullptr && target->GetThreatValue() != 0; // slot 176
-		if (!armed && !isEngineer) {
+		// LIBRARY Beta6 ActiveAttack= (NPSE 2.0): unarmed ones too.
+		if (!armed && !isEngineer && !(Library::Points && Library::Beta4::Active_Attack(this))) {
 			return false;
 		}
 	}

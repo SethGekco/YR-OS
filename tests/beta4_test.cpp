@@ -13,7 +13,8 @@
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
-// batch 22 (TestBatch22), batch 23 (TestBatch23) and batch 24 (TestBatch24).
+// batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24) and
+// batch 25 (TestBatch25).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -1946,6 +1947,78 @@ void TestBatch24()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 25: NPSE 2.0's AirShrapnelWeapon=, ShrapnelWeapons= and ActiveAttack=.
+void TestBatch25()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BulletTypeClass & flak = *new BulletTypeClass("B6AIRFRAG"); // kept
+	BulletTypeClass & frag = *new BulletTypeClass("B6ALLFRAG"); // kept
+	BulletTypeClass & plain = *new BulletTypeClass("B6NOFRAG"); // kept
+	UnitTypeClass & tankType = *new UnitTypeClass("B6ACTIVE"); // kept
+	UnitTypeClass & quietType = *new UnitTypeClass("B6PASSIVE"); // kept
+	FakeUnit tank;
+	tank.Type = &tankType;
+	tank.Owner = &side;
+	FakeUnit quiet;
+	quiet.Type = &quietType;
+	quiet.Owner = &side;
+	CCINIClass rules;
+	rules.WriteString("B6AIRFRAG", "AirShrapnelWeapon", "yes");
+	rules.WriteString("B6ALLFRAG", "ShrapnelWeapons", "yes");
+	rules.WriteString("B6ACTIVE", "ActiveAttack", "yes");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	int const savedMode = SessionClass::Instance.GameMode;
+	TypedFakeBullet bullet;
+	auto read = [&]() {
+		for (BulletTypeClass * type : {&flak, &frag, &plain}) {
+			Library::Beta4::Read_Projectile(type, &rules);
+		}
+		Library::Beta4::Read_Techno_Type(&tankType, &rules);
+		Library::Beta4::Read_Techno_Type(&quietType, &rules);
+	};
+
+	Library::Clear();
+	read();
+	bullet.Type = &frag;
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	Check("unchosen: gamemd's", !Library::Beta4::Shrapnel_Allowed(&bullet) && !Library::Beta4::Active_Attack(&tank));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		read();
+		bullet.Target = nullptr;
+		bullet.Type = &frag;
+		Check("ShrapnelWeapons=yes: over anything", Library::Beta4::Shrapnel_Allowed(&bullet) == npse);
+		bullet.Type = &flak;
+		Check("AirShrapnelWeapon=yes: no target, held as before", !Library::Beta4::Shrapnel_Allowed(&bullet));
+		quiet.OnBridge = true;
+		bullet.Target = &quiet;
+		Check("AirShrapnelWeapon=yes: a bridge counts as air", Library::Beta4::Shrapnel_Allowed(&bullet) == npse);
+		quiet.OnBridge = false;
+		Check("AirShrapnelWeapon=yes: a ground target as before", !Library::Beta4::Shrapnel_Allowed(&bullet));
+		bullet.Type = &plain;
+		quiet.OnBridge = true;
+		Check("neither key: as before", !Library::Beta4::Shrapnel_Allowed(&bullet));
+		quiet.OnBridge = false;
+		bullet.Target = nullptr;
+		SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+		Check("ActiveAttack=yes in a skirmish", Library::Beta4::Active_Attack(&tank) == npse);
+		Check("ActiveAttack left out", !Library::Beta4::Active_Attack(&quiet));
+		SessionClass::Instance.GameMode = static_cast<int>(GameMode::LAN);
+		Check("ActiveAttack=yes: not in a network game", !Library::Beta4::Active_Attack(&tank));
+	}
+	bullet.Type = nullptr;
+	Library::Clear();
+	read();
+	SessionClass::Instance.GameMode = savedMode;
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2174,6 +2247,7 @@ int main()
 	TestBatch22();
 	TestBatch23();
 	TestBatch24();
+	TestBatch25();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

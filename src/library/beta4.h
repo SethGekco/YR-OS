@@ -479,6 +479,16 @@ int Occupy_Range(WeaponTypeClass const * weapon, int global);
 int Occupy_Acquire(int global);
 bool Bridges_Destroyable(bool flag);
 
+// Batch 25 (beta4npse.cpp; NPSE 2.0 only). Projectile AirShrapnelWeapon=
+// (no): hitting something in the air (or on a bridge) lets the
+// ShrapnelWeapon out, which gamemd holds back with no object in the cell
+// below; ShrapnelWeapons= (no): over an empty cell or a building too.
+// ActiveAttack= (no), skirmish games only: the player's object picks
+// unarmed enemy buildings as targets by itself.
+void Read_Npse_Projectile(BulletTypeClass const * type, INIClass * ini);
+bool Shrapnel_Allowed(BulletClass const * bullet);
+bool Active_Attack(TechnoClass const * techno);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

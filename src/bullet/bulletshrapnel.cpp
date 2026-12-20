@@ -141,7 +141,8 @@ void BulletClass::Shrapnel()
 	// Nothing over an empty cell or a building.
 	if constexpr (Library::Points) {
 		// LIBRARY Delta3 Shrapnel.AffectsGround=, Shrapnel.AffectsBuildings= (Phobos 0.3).
-		if (Library::Delta3::Shrapnel_Held(this)) {
+		// LIBRARY Beta6 AirShrapnelWeapon=, ShrapnelWeapons= (NPSE 2.0).
+		if (Library::Delta3::Shrapnel_Held(this) && !Library::Beta4::Shrapnel_Allowed(this)) {
 			return;
 		}
 	} else {

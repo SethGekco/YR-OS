@@ -3,12 +3,16 @@
 // negative SuppressionThreshold= keeps a parasite alive past its host;
 // warhead TreeTargeting=, infantry FlyingDeath=, vehicle and aircraft
 // IsCrewed= with CrewEscape=; [General] OccupyBuildingRange=, weapon
-// OccupyWeaponRange=, [CombatDamage] DestroyableBridges=); beta4.h.
+// OccupyWeaponRange=, [CombatDamage] DestroyableBridges=; projectile
+// AirShrapnelWeapon=, ShrapnelWeapons=; ActiveAttack=); beta4.h.
 // [General] AIBuildWalls= is read in beta4ai.cpp.
 
 #include "library/beta4.h"
 
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "foot/footclass.h"
+#include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "locomotion/locomotionclass.h"
@@ -27,6 +31,7 @@ namespace {
 
 struct NpseTechno
 {
+	bool ActiveAttack = false; // ActiveAttack=
 	bool FlyingDeath = false; // FlyingDeath=
 	bool Crewed = false;      // IsCrewed=
 	double CrewEscape = -1.0; // CrewEscape= (below 0: the rules')
@@ -35,6 +40,14 @@ std::unordered_map<TechnoTypeClass const *, NpseTechno> NpseTechnos;
 
 // Warhead TreeTargeting= (no).
 std::unordered_map<WarheadTypeClass const *, bool> TreeWarheads;
+
+// Projectile AirShrapnelWeapon=, ShrapnelWeapons=.
+struct NpseProjectile
+{
+	bool Air = false;
+	bool Everywhere = false;
+};
+std::unordered_map<BulletTypeClass const *, NpseProjectile> NpseProjectiles;
 
 // Weapon OccupyWeaponRange= (cells, at most 255).
 std::unordered_map<WeaponTypeClass const *, int> OccupyRanges;
@@ -57,10 +70,12 @@ void Read_Npse_Techno(TechnoTypeClass const * type, INIClass * ini)
 		return;
 	}
 	char const * const section = type->ID;
-	if (!ini->Exists(section, "FlyingDeath") && !ini->Exists(section, "IsCrewed") && !ini->Exists(section, "CrewEscape")) {
+	if (!ini->Exists(section, "FlyingDeath") && !ini->Exists(section, "IsCrewed") && !ini->Exists(section, "CrewEscape")
+		&& !ini->Exists(section, "ActiveAttack")) {
 		return;
 	}
 	NpseTechno & own = NpseTechnos[type];
+	own.ActiveAttack = ini->ReadBool(section, "ActiveAttack", own.ActiveAttack);
 	AbstractType const kind = type->WhatAmI();
 	if (kind == AbstractType::InfantryType) {
 		own.FlyingDeath = ini->ReadBool(section, "FlyingDeath", own.FlyingDeath);
@@ -68,6 +83,56 @@ void Read_Npse_Techno(TechnoTypeClass const * type, INIClass * ini)
 		own.Crewed = ini->ReadBool(section, "IsCrewed", own.Crewed);
 		own.CrewEscape = ini->ReadDouble(section, "CrewEscape", own.CrewEscape);
 	}
+}
+
+void Read_Npse_Projectile(BulletTypeClass const * type, INIClass * ini)
+{
+	if (ini == CCINIClass::INI_Rules) {
+		NpseProjectiles.erase(type);
+	}
+	if (!NPSE2() || type == nullptr || ini == nullptr) {
+		return;
+	}
+	char const * const section = type->ID;
+	if (!ini->Exists(section, "AirShrapnelWeapon") && !ini->Exists(section, "ShrapnelWeapons")) {
+		return;
+	}
+	NpseProjectile & own = NpseProjectiles[type];
+	own.Air = ini->ReadBool(section, "AirShrapnelWeapon", own.Air);
+	own.Everywhere = ini->ReadBool(section, "ShrapnelWeapons", own.Everywhere);
+}
+
+bool Shrapnel_Allowed(BulletClass const * bullet)
+{
+	if (!NPSE2() || bullet == nullptr || NpseProjectiles.empty()) {
+		return false;
+	}
+	auto const found = NpseProjectiles.find(bullet->Type);
+	if (found == NpseProjectiles.end()) {
+		return false;
+	}
+	if (found->second.Everywhere) {
+		return true;
+	}
+	if (!found->second.Air || bullet->Target == nullptr) {
+		return false;
+	}
+	// An aircraft (anything in the air) or something on a bridge.
+	AbstractClass const * const target = bullet->Target;
+	if (target->IsInAir()) {
+		return true;
+	}
+	return (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0
+		&& static_cast<ObjectClass const *>(target)->OnBridge;
+}
+
+bool Active_Attack(TechnoClass const * techno)
+{
+	if (!NPSE2() || techno == nullptr || SessionClass::Instance.GameMode != static_cast<int>(GameMode::Skirmish)) {
+		return false;
+	}
+	auto const found = NpseTechnos.find(techno->GetTechnoType());
+	return found != NpseTechnos.end() && found->second.ActiveAttack;
 }
 
 void Read_Npse_Warhead(WarheadTypeClass const * warhead, INIClass * ini)
@@ -177,6 +242,7 @@ void Reset_Npse()
 	NpseTechnos.clear();
 	TreeWarheads.clear();
 	OccupyRanges.clear();
+	NpseProjectiles.clear();
 	Npse = NpseGeneral{};
 }
 
