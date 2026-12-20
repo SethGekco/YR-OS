@@ -704,7 +704,7 @@ Sources `src/library/beta6*.cpp`.
 |---|---|---|
 | [UISettings] `UseNewMainMenu=` defaults to no (SE: yes) | change | built 12-20 (beta2menu.cpp's read: the default is no for Beta 6 only). Not checked in a game |
 | As NPExt: TrainPassengers=, DecloakSound= and per-type CloakSound=/DecloakSound=, animation Warhead=, aircraft Explodes=, IsLocalShake=, UseRippleEffect=, ScatterRadius=, SuppressesInfantryDeathWeapon=, DoesntAffectEnemies=, IsCyclicGattling=, MindControllerGainExperienceRatio=, [General] PrismSupportDelayVeteran=/Elite=, EMP sounds and EMEffect= duration, VideoBackBuffer no, helicopters' DeathWeapon= on crash | tags | planned |
-| `CloakStop=` (cloaked only standing still) | tag | planned |
+| `CloakStop=` (cloaked only standing still) | tag | built 12-20 (beta4npse.cpp; TechnoClass::ShouldNotBeCloaked): a CloakStop=yes object's own Cloakable flag no longer bypasses IsCloakable's standing-still test, so moving reveals it. Not checked in a game |
 | Building `CloningFacility=` (clones vehicles from war factories; not shipyards), `CreateUnitSound=` per building; techno `Cloneable=` (yes) | tags | planned |
 | Projectile `AirShrapnelWeapon=` (an air target fires the ShrapnelWeapon), `ShrapnelWeapons=` (ground and buildings too) | tags | planned |
 | [AudioVisual] `ShakeScreen=`: a building or vehicle destroyed on screen with Strength at least it shakes the screen locally by [General] `ShakeXlo=` to `ShakeYhi=` (0: none) | tags | built 12-20 (beta4.cpp; BuildingClass's death, UnitClass::Explode): on screen, Strength= at least ShakeScreen= (above 0), a random shake in [General] ShakeXlo= to ShakeYhi=. Not checked in a game |
@@ -713,10 +713,10 @@ Sources `src/library/beta6*.cpp`.
 | Projectile `Cluster=`: as NPExt, but Airburst=yes still needed | tag | built 12-20 (beta4blast.cpp): as NPExt's row 20, for Airburst=yes projectiles only; others keep gamemd's Cluster=. Not checked in a game |
 | Warhead `AirDamageSettings=`, `AirDamageThreshold=`, `AirExplosion=` | tags | built 12-20 (beta4blast.cpp; MapClass::DamageArea): AirDamageSettings=yes: aircraft are hit from AirDamageThreshold= leptons above the ground; with 0, AirExplosion=yes always and no never; no: gamemd's rule. Not checked in a game |
 | `ActiveAttack=` (the player's units attack harmless enemy buildings; skirmish only) | tag | planned |
-| `SuppressionThreshold=` below 0: a parasite survives its host | change | planned |
+| `SuppressionThreshold=` below 0: a parasite survives its host | change | built 12-20 (beta4npse.cpp; ParasiteClass::PointerExpired): a parasite whose SuppressionThreshold= is below 0 is not killed with its host and leaves as an unsuppressed one does. Not checked in a game |
 | [CombatDamage] `DestroyableBridges=` (no) restored; only a map's [CombatDamage] overrides | change | planned |
 | [General] `OccupyBuildingRange=`; weapon `OccupyWeaponRange=` (up to 255) | tags | planned |
-| Weapon `FireWhileMoving=` (yes) for every weapon | tag | planned |
+| Weapon `FireWhileMoving=` (yes) for every weapon | tag | built 12-20 (beta4npse.cpp; AircraftClass::GetFireError): an aircraft's FireWhileMoving=no weapon fires only while the aircraft is not moving (vehicles keep gamemd's test; infantry stop to fire anyway). Not checked in a game |
 | `CanBeDetected=` (no: never on the radar map, no psychic sensor line) | tag | planned |
 | Warhead `TreeTargeting=` | tag | planned |
 | Infantry `FlyingDeath=` | tag | planned |
@@ -725,7 +725,7 @@ Sources `src/library/beta6*.cpp`.
 | `ImmuneToEMP=` (NPExt's EMPHardened); EMP_PROOF veteran and elite abilities; weapon and [General] `EMPulsePower=`, [General] `EMPulsePowerTime=` (1000): EMP on a power plant blacks out the grid | tags | built 12-20 (beta4emp.cpp): ImmuneToEMP= in EMPHardened='s place; EMP_PROOF in VeteranAbilities= (veteran and elite) or EliteAbilities= (elite); warhead EMPulsePower= (the manual's "local warhead": read on the warhead, modelled) else [General]'s: a Power= above 0 building reached starts its owner's PowerBlackoutTimer for EMPulsePowerTime= frames. Not checked in a game |
 | Building `AIPlanningCount=` (0; NPExt's AIBasePlanningCount, not limited by BuildLimit) | tag | built 12-20 (beta4.cpp, with NPExt's AIBasePlanningCount=; no BuildLimit cap). Not checked in a game |
 | Building `PrismType=` with `PrismSupportModifier=`, `PrismSupportMax=`, `PrismSupportDelay=`, `PrismSupportDuration=`, `PrismGroup=`, `PrismSupportDelayVeteran=`, `PrismSupportDelayElite=` | tags | planned |
-| [General] `AIBuildWalls=` (yes; walls only for ProtectWithWall=yes buildings) | tag | planned |
+| [General] `AIBuildWalls=` (yes; walls only for ProtectWithWall=yes buildings) | tag | built 12-20 in part (beta4ai.cpp; HouseClass's base-wall node): no, and the computer builds no base walls; its yes (walls only around ProtectWithWall=yes buildings) is not built: gamemd's walls around the base stay. Not checked in a game |
 | Fixes as NPExt's: 2, 3, 4, 5, 11, 15, 18, 24, 28, 34, 42, 48, 49, 51, 52, 73, 89, 92 (its list: DoesntAffectEnemies, radiation, mind control, EMP on infantry, NPatch immunity; force-fire refused too), 93, 94, the Robot Tank deactivate sound, Tanya and Boris on a captured building | fixes | planned |
 | Chronosphere fixes: a vehicle sent onto an iron-curtained unit; waypoints keeping cells; lifted vehicles not teleported | fixes | planned |
 | Chrono Legionnaire cells left blocked; entering a vehicle on a bridge | fixes | planned |

@@ -890,7 +890,9 @@ void ParasiteClass::PointerExpired(AbstractClass * object, bool removed)
 	}
 	// CDTimerClass::GetTimeLeft inlined, tested as signed above 0: still
 	// suppressed, an owner that is not iron-curtained dies with the victim.
-	if (SuppressionTimer.GetTimeLeft() > 0 && !Owner->IsIronCurtained()) { // +0x2C; slot 88
+	// LIBRARY Beta6 (NPSE 2.0): a SuppressionThreshold= below 0 survives.
+	if (SuppressionTimer.GetTimeLeft() > 0 && !Owner->IsIronCurtained() // +0x2C; slot 88
+		&& !(Library::Points && Library::Beta4::Parasite_Survives(Owner))) {
 		// A null object announced to a parasite without a victim lands
 		// here too, and the victim is written through unchecked.
 		if constexpr (Fixes::Enabled) {

@@ -14,6 +14,7 @@
 #include "library/alpha3.h"
 #include "library/alpha7.h"
 #include "library/alpha8.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
@@ -881,7 +882,10 @@ int HouseClass::AI_BaseConstructionUpdate()
 	}
 	if (node->BuildingTypeIndex == -3) {
 		nodes.RemoveItem(nodes.GetItemIndex(node));
-		PlanBaseWalls();
+		// LIBRARY Beta6 AIBuildWalls=no (NPSE 2.0): no walls.
+		if (!(Library::Points && Library::Beta4::No_Walls())) {
+			PlanBaseWalls();
+		}
 		return 1;
 	}
 

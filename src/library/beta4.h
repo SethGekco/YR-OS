@@ -21,6 +21,7 @@ class HouseClass;
 class InfantryClass;
 class BulletTypeClass;
 class CCINIClass;
+class FootClass;
 class INIClass;
 class ObjectClass;
 class SuperClass;
@@ -436,6 +437,20 @@ bool Tech_Anim_Down(BuildingClass const * building, int slot);
 // up as an index into its names: green turned yellow).
 bool Erased_Quiet(BuildingClass const * building);
 bool Pip_Kept(CCINIClass * ini, char const * section, char const * key);
+
+// Batch 21 (beta4npse.cpp, beta4ai.cpp; NPSE 2.0 only). CloakStop=: a
+// CloakStop=yes object is cloaked only standing still (gamemd took the
+// object's Cloakable flag past IsCloakable's CloakStop test). An aircraft
+// weapon with FireWhileMoving=no fires only while the aircraft is not
+// moving (vehicles keep gamemd's test; infantry stop to fire anyway). A
+// parasite whose SuppressionThreshold= is below 0 is not killed with its
+// host. [General] AIBuildWalls= (yes): no, and the computer builds no
+// base walls (its yes, walls only around ProtectWithWall=yes buildings,
+// is not built).
+bool Cloak_Stopped(TechnoClass const * techno);
+bool Must_Stop(FootClass * foot, WeaponTypeClass const * weapon);
+bool Parasite_Survives(TechnoClass const * parasite);
+bool No_Walls();
 
 // Forgets every key read (Library::Clear).
 void Reset();

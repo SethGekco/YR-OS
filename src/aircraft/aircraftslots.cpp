@@ -728,6 +728,13 @@ int AircraftClass::GetFireError(AbstractClass * target, int weaponIndex, bool ch
 	if (error != 0) {
 		return error;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta6 FireWhileMoving= (NPSE 2.0): for aircraft too.
+		WeaponStruct const * const weapon = GetWeapon(weaponIndex); // slot 254
+		if (Library::Beta4::Must_Stop(this, weapon != nullptr ? weapon->WeaponType : nullptr)) {
+			return 7; // MOVING
+		}
+	}
 	if (HasPassengers && Passengers.FirstPassenger == nullptr) { // +0x6C9; +0x118
 		return 1; // AMMO
 	}

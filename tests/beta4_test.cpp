@@ -12,7 +12,7 @@
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
-// batch 19 (TestBatch19) and batch 20 (TestBatch20).
+// batch 19 (TestBatch19), batch 20 (TestBatch20) and batch 21 (TestBatch21).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -1735,6 +1735,68 @@ void TestBatch20()
 	CheckIs("unchosen: gamemd's index quirk (green read as yellow)", rules.ReadPip("B4PIPGI", "Pip", 1), 2);
 }
 
+// Batch 21: NPSE 2.0's CloakStop=, FireWhileMoving=, SuppressionThreshold=
+// and AIBuildWalls=.
+void TestBatch21()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	UnitTypeClass & stealthType = *new UnitTypeClass("B6STEALTH"); // kept
+	stealthType.Cloakable = true;
+	stealthType.CloakStop = true;
+	UnitTypeClass & drone = *new UnitTypeClass("B6DRONE"); // kept
+	drone.SuppressionThreshold = -1;
+	UnitTypeClass & plain = *new UnitTypeClass("B6PLAIN"); // kept
+	FakeUnit stealth;
+	stealth.Type = &stealthType;
+	stealth.Owner = &side;
+	FakeUnit parasite;
+	parasite.Type = &drone;
+	parasite.Owner = &side;
+	FakeUnit other;
+	other.Type = &plain;
+	other.Owner = &side;
+	AircraftTypeClass & heliType = *new AircraftTypeClass("B6HELI"); // kept
+	FakeAircraft heli;
+	heli.Type = &heliType;
+	heli.Owner = &side;
+	WeaponTypeClass & still = *new WeaponTypeClass("B6STILL"); // kept
+	still.FireWhileMoving = false;
+	WeaponTypeClass & moving = *new WeaponTypeClass("B6MOVING"); // kept
+	CCINIClass rules;
+	rules.WriteString("General", "AIBuildWalls", "no");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+
+	Library::Clear();
+	Library::Beta4::Read_Ai_General(&rules);
+	Check("unchosen: gamemd's", !Library::Beta4::Cloak_Stopped(&stealth) && !Library::Beta4::Parasite_Survives(&parasite)
+		&& !Library::Beta4::No_Walls() && !Library::Beta4::Must_Stop(&heli, &still));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		Library::Beta4::Read_Ai_General(&rules);
+		Check("CloakStop=: the flag only standing still", Library::Beta4::Cloak_Stopped(&stealth) == npse);
+		Check("CloakStop=: another type as before", !Library::Beta4::Cloak_Stopped(&other));
+		Check("SuppressionThreshold below 0: the parasite lives", Library::Beta4::Parasite_Survives(&parasite) == npse);
+		Check("SuppressionThreshold 0 as before", !Library::Beta4::Parasite_Survives(&other));
+		Check("AIBuildWalls=no: no walls", Library::Beta4::No_Walls() == npse);
+		Check("FireWhileMoving=: no locomotor, not moving", !Library::Beta4::Must_Stop(&heli, &still));
+		Check("FireWhileMoving=yes as before", !Library::Beta4::Must_Stop(&heli, &moving));
+	}
+	Library::Clear();
+	rules.WriteString("General", "AIBuildWalls", "yes");
+	Library::Select(Library::Id::Beta6);
+	Library::Beta4::Read_Ai_General(&rules);
+	Check("AIBuildWalls=yes: walls", !Library::Beta4::No_Walls());
+	Library::Clear();
+	Library::Beta4::Read_Ai_General(&rules);
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -1959,6 +2021,7 @@ int main()
 	TestBatch18();
 	TestBatch19();
 	TestBatch20();
+	TestBatch21();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

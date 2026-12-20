@@ -3050,3 +3050,23 @@ SuperLowPower one PowerDownAnims puts up.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 21 (CloakStop=, FireWhileMoving=, SuppressionThreshold=, AIBuildWalls=)
+
+**Files:** new `src/library/beta4npse.cpp`; `beta4ai.cpp` ([General]
+AIBuildWalls= for series 6, No_Walls), `beta4.h`. Hooks:
+`techno/technostate.cpp` (ShouldNotBeCloaked's own-flag test),
+`aircraft/aircraftslots.cpp` (GetFireError),
+`parasite/parasiteclass.cpp` (PointerExpired's suppressed kill),
+`house/housebaseplan.cpp` (the -3 wall node). Test: `beta4_test`
+(TestBatch21).
+
+**What it changes:** Beta 6 only, as the LIBRARIES rows say.
+
+**Judgement calls:** FireWhileMoving= is extended to aircraft only;
+AIBuildWalls=yes keeps gamemd's base walls (per-building walls not built).
+
+**Checked:** 14 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

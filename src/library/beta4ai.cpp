@@ -29,6 +29,7 @@ struct AiKeys
 	// AIIonCannonSpecialOneValue= to ...ThreeValue=, per difficulty (the
 	// manual gives no default: 0).
 	int Special[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+	bool Walls = true; // NPSE 2.0's AIBuildWalls=
 };
 AiKeys Ai;
 
@@ -68,6 +69,9 @@ void Read_Ai_General(CCINIClass * ini)
 {
 	if (ini == CCINIClass::INI_Rules) {
 		Ai = AiKeys{};
+	}
+	if (NPSE2()) {
+		Ai.Walls = ini->ReadBool("General", "AIBuildWalls", Ai.Walls);
 	}
 	if (!In_Series()) {
 		return;
@@ -147,6 +151,11 @@ void Reset_Ai()
 {
 	Ai = AiKeys{};
 	SpecialTargets.clear();
+}
+
+bool No_Walls()
+{
+	return NPSE2() && !Ai.Walls;
 }
 
 } // namespace Beta4

@@ -6,6 +6,7 @@
 #include "anim/animclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma4.h"
@@ -282,7 +283,8 @@ bool TechnoClass::ShouldNotBeCloaked() const
 			return verdict == 1;
 		}
 	}
-	if ((IsCloakable() || Cloakable) // slot 162; +0x3D2
+	// LIBRARY Beta6 CloakStop= (NPSE 2.0): the flag too only standing still.
+	if ((IsCloakable() || (Cloakable && !(Library::Points && Library::Beta4::Cloak_Stopped(this)))) // slot 162; +0x3D2
 		&& !IsUnderEMP() && !IsParalyzed() && !IsBeingWarpedOut() && !IsWarpingIn()) { // slots 223, 224, 117, 118
 		return false;
 	}
