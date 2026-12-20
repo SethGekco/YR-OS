@@ -598,7 +598,7 @@ followed and the row says so.
 | Fix 22. NPatch lasers: IsBigLaser only where set, LaserSize= in every colour | fix | planned |
 | Fix 23. The war factory's roof after a helicopter | fix | planned |
 | Fix 24. Units still inside a factory cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): a vehicle on a factory's cell in the factory's radio contact. Beta 4 to 6. Not checked in a game |
-| Fix 25. SEALs and Tanya cannot plant C4 through the radar map | fix | planned |
+| Fix 25. SEALs and Tanya cannot plant C4 through the radar map | fix | built 12-20 (beta4repair.cpp; RTacticalClass::Action): the radar map drops the C4 action, so a click there plants no C4. Beta 4 and 5. Not checked in a game |
 | Fix 26. A terror drone from a destroyed helicopter falls and dies | fix | built 12-20 (Gamma 1's, ParasiteClass::ExitUnit: dropped from the host's height): Beta 4, 5. Not checked in a game |
 | Fix 27. The Repair IFV answers VoiceIFVRepair, not ChronoLegionAttack | fix | open (the manual names no case: gamemd reads [AudioVisual] VoiceIFVRepair= into the field TechnoClass::VoiceAttack answers for a repairing IFV; where ChronoLegionAttack comes from needs a game to find) |
 | Fix 28. Ctrl+Alt on a unit still warping in gives the guard cursor | fix | planned |
@@ -609,8 +609,8 @@ followed and the row says so.
 | Fix 33. A spy entering a friendly building is not kicked out | fix | planned |
 | Fix 34. A red-health Battle Bunker can be garrisoned | fix | built 12-20 (beta4shared.cpp; BuildingClass::CanBeOccupiedBy, beside Ares's): a garrisonable building at red health takes infantry unless its TechLevel is -1 (the civilian ones that throw occupants out). Beta 4 to 6. Not checked in a game |
 | Fix 35. The Repair IFV does not repair the building under it | fix | planned |
-| Fix 36. The Repair IFV repairs fighters in an airforce command | fix | planned |
-| Fix 37. The Repair IFV cannot repair Organic=yes vehicles (dolphins, squids) | fix | planned |
+| Fix 36. The Repair IFV repairs fighters in an airforce command | fix | built 12-20 (beta4repair.cpp; UnitClass::MouseOverObject's healer cursor, TechnoClass's auto target and Update's target drop): a vehicle that heals repairs an aircraft standing on a building's cell (a fighter on its pad; gamemd passes it over). Still not one in the air. Beta 4 and 5. Not checked in a game |
+| Fix 37. The Repair IFV cannot repair Organic=yes vehicles (dolphins, squids) | fix | built 12-20 (beta4repair.cpp; the same healer cursor and auto target): a vehicle that heals does not repair an Organic=yes vehicle; the cursor selects it instead. Beta 4 and 5. Not checked in a game |
 | Fix 38. Irradiated infantry killed by InfDeath 1 or 2 not killed twice | fix | planned |
 | Fix 39. The chrono erase shows no power-off animation (EMP does) | fix | built 12-20 (beta4repair.cpp; BuildingClass::PowerDownAnims): a building being erased by a Chrono Legionnaire puts up no SuperLowPower animation as its power goes; EMP still does. Beta 4 to 6 (NPSE 2.0's "frozen ones no longer"). Not checked in a game |
 | Fix 40. `VoiceSecondaryEliteWeaponAttack=` defaults to VoiceSecondaryWeaponAttack= | fix | built 12-20 (beta4.cpp; TechnoClass::VoiceAttack): with the obsolete VoicePrimaryWeaponAttack= and VoicePrimaryEliteWeaponAttack= no longer used (the primary answers VoiceAttack=); Beta 4 and 5. Sound untested |

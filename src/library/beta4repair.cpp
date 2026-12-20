@@ -3,13 +3,15 @@
 // Machine Shop unless MissileSpawn=yes, 53 the sensor array's ring its
 // SensorsSight, 95 a tech building without its engineer keeps its
 // animations stopped; 8 ships in a shipyard can be hurt, 21 no one enters
-// a transport a Squid holds); beta4.h.
+// a transport a Squid holds; 36 and 37 the Repair IFV's targets, 25 no C4
+// through the radar map); beta4.h.
 
 #include "library/beta4.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 #include "ini/cciniclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -25,6 +27,22 @@ bool Shipyard_Exposes(BuildingClass const * link)
 bool Transport_Held(UnitClass const * transport)
 {
 	return Fix(21) && transport != nullptr && transport->ParasiteEatingMe != nullptr;
+}
+
+bool Repairs_On_Pads()
+{
+	return Fix(36);
+}
+
+bool Organic_Unrepaired(ObjectClass const * object)
+{
+	return Fix(37) && object != nullptr && object->WhatAmI() == AbstractType::Unit
+		&& static_cast<UnitClass const *>(object)->Type->Organic;
+}
+
+bool Radar_Drops(int action)
+{
+	return Fix(25) && action == 16;
 }
 
 bool Shipyard_Refuses(BuildingClass const * shipyard, TechnoClass const * from)

@@ -3262,3 +3262,23 @@ select, not only MCVs and yards.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 31 (fixes 25, 36, 37)
+
+**Files:** `src/library/beta4repair.cpp` (Repairs_On_Pads,
+Organic_Unrepaired, Radar_Drops), `beta4.h`. Hooks:
+`unit/unitmouse.cpp` (the healer cursor), `techno/technoautotarget.cpp`
+(the allied healing rules), `techno/technoupdate.cpp` (the healer's
+aircraft drop), `radar/radarclass.cpp` (RTacticalClass::Action). Test:
+`beta4_test` (TestBatch31).
+
+**What it changes:** Beta 4 and 5, as the LIBRARIES rows say.
+
+**Judgement calls:** fixes 36 and 37 apply to every vehicle that heals
+(the Repair IFV is the stock one); fix 25 drops only the C4 action
+(engineers still capture from the radar, as gamemd).
+
+**Checked:** 7 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

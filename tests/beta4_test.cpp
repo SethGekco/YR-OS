@@ -15,7 +15,8 @@
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
-// batch 28 (TestBatch28), batch 29 (TestBatch29) and batch 30 (TestBatch30).
+// batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30) and
+// batch 31 (TestBatch31).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2376,6 +2377,32 @@ void TestBatch30()
 	Library::Clear();
 }
 
+// Batch 31: NPatch Extended's fixes 25, 36 and 37.
+void TestBatch31()
+{
+	UnitTypeClass & dolphinType = *new UnitTypeClass("B4DOLPHIN"); // kept
+	UnitTypeClass & tankType = *new UnitTypeClass("B4REPTANK");    // kept
+	dolphinType.Organic = true;
+	FakeUnit dolphin;
+	dolphin.Type = &dolphinType;
+	FakeUnit tank;
+	tank.Type = &tankType;
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Repairs_On_Pads() && !Library::Beta4::Organic_Unrepaired(&dolphin)
+		&& !Library::Beta4::Radar_Drops(16));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id != Library::Id::Beta6;
+		Check("fix 36: fighters on pads", Library::Beta4::Repairs_On_Pads() == npext);
+		Check("fix 37: an Organic=yes vehicle", Library::Beta4::Organic_Unrepaired(&dolphin) == npext);
+		Check("fix 37: another as before", !Library::Beta4::Organic_Unrepaired(&tank));
+		Check("fix 25: C4 dropped on the radar", Library::Beta4::Radar_Drops(16) == npext);
+		Check("fix 25: an attack kept", !Library::Beta4::Radar_Drops(5));
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2610,6 +2637,7 @@ int main()
 	TestBatch28();
 	TestBatch29();
 	TestBatch30();
+	TestBatch31();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

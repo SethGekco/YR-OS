@@ -202,10 +202,15 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 			}
 			CoordStruct spot;
 			CoordStruct const * const there = target->GetCoords(&spot); // slot 18
-			if (MapClass::Instance.GetTargetCell(Point2D{there->X, there->Y})->GetBuilding() != nullptr) { // 0x47C520
+			// LIBRARY Beta4 fix 36 (NPatch Extended): one on a pad too.
+			if (MapClass::Instance.GetTargetCell(Point2D{there->X, there->Y})->GetBuilding() != nullptr // 0x47C520
+				&& !(Library::Points && Library::Beta4::Repairs_On_Pads())) {
 				return false;
 			}
 		} else if (WhatAmI() == AbstractType::Unit && !target->IsStrange()) { // slot 32
+			return false;
+		} else if (WhatAmI() == AbstractType::Unit && Library::Points && Library::Beta4::Organic_Unrepaired(target)) {
+			// LIBRARY Beta4 fix 37 (NPatch Extended): no Organic=yes vehicle.
 			return false;
 		}
 	}

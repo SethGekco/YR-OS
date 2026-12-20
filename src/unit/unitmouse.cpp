@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -138,12 +139,15 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 			action = 0;
 			decided = true;
 		} else if ((Library::Points ? Library::Gamma9::Heal_Kind(this, object, object->IsStrange()) : object->IsStrange())
-			&& object != this && object->IsSurfaced()) { // slots 32, 31
+			&& object != this && object->IsSurfaced() // slots 32, 31
+			// LIBRARY Beta4 fix 37 (NPatch Extended): no Organic=yes vehicle.
+			&& !(Library::Points && Library::Beta4::Organic_Unrepaired(object))) {
 			// LIBRARY Gamma9 mechanics and ambulances (Ares 0.D): any techno
 			// the warhead's Verses reach; Force Move passes the repair over;
 			// Guard Area stays one.
 			CoordStruct where;
-			if (object->WhatAmI() != AbstractType::Aircraft
+			// LIBRARY Beta4 fix 36 (NPatch Extended): one on a pad too.
+			if (object->WhatAmI() != AbstractType::Aircraft || (Library::Points && Library::Beta4::Repairs_On_Pads())
 				|| MapClass::Instance.GetTargetCell(Point2D{object->GetCoords(&where)->X, where.Y})->GetBuilding() == nullptr) { // slot 18; 0x565730; 0x47C520
 				if ((Library::Points ? !Library::Gamma9::Force_Move(ignoreForce) : true)
 					&& object->GetHealthPercentage() < RulesClass::Instance->unknown_double_16F8) { // 0x5F5C60; +0x16F8

@@ -436,6 +436,16 @@ bool Shipyard_Refuses(BuildingClass const * shipyard, TechnoClass const * from);
 // (typeselecting.cpp).
 bool Shipyard_Exposes(BuildingClass const * link);
 bool Transport_Held(UnitClass const * transport);
+
+// Batch 31 (beta4repair.cpp; Beta 4 and 5). Fix 36: a vehicle that heals
+// (the Repair IFV) repairs an aircraft standing on a building's cell (a
+// fighter on its airforce command's pad; gamemd passes it over in the
+// mouse action, the auto target and TechnoClass::Update's drop). Fix 37:
+// it does not repair an Organic=yes vehicle (a dolphin, a squid). Fix 25:
+// the radar map drops the C4 action (16), so no C4 is planted from it.
+bool Repairs_On_Pads();
+bool Organic_Unrepaired(ObjectClass const * object);
+bool Radar_Drops(int action);
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

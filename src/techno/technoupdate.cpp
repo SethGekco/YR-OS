@@ -546,7 +546,8 @@ void TechnoClass::Update()
 			if (!drop) {
 				CoordStruct const where = aircraft->Location; // +0x9C
 				CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y});
-				drop = cell->GetBuilding() != nullptr; // 0x47C520
+				// LIBRARY Beta4 fix 36 (NPatch Extended): kept on a pad.
+				drop = cell->GetBuilding() != nullptr && !(Library::Points && Library::Beta4::Repairs_On_Pads()); // 0x47C520
 			}
 			if (drop) {
 				SetTarget(nullptr);

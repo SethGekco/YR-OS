@@ -6,6 +6,7 @@
 #include "library/gamma3.h"
 #include "map/mapclass.h"
 #include "game/initialvalues.h"
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -1341,7 +1342,8 @@ bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier
 				}
 			}
 			if (!cursorOnly) {
-				if (!RTactical_KeepsAction(action)) {
+				// LIBRARY Beta4 fix 25 (NPatch Extended): no C4 from here.
+				if (!RTactical_KeepsAction(action) || (Library::Points && Library::Beta4::Radar_Drops(action))) {
 					action = 0;
 					object = nullptr;
 				}
