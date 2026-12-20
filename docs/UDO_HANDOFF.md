@@ -3448,3 +3448,45 @@ paced drawing, SIMD fills) is compiled and selectable since bd2716b5 but
 not hooked into the engine yet; the docs now say so. The hooks come next.
 
 **Port:** nothing to port.
+
+## 2026-12-20: LiveRules live file, health share, change list
+
+**Files:** `src/library/liverules.h`/`.cpp`, `tests/liverules_test.cpp`,
+`tests/w23u_exitwait_test.cpp`, `docs/PLUGINS.md` (the LiveRules
+section), `docs/LIBRARIES.md` (three LiveRules rows),
+`docs/RELEASE_NOTES.md` (an "Unreleased" section). Engine code untouched.
+
+**What it changes (only with `LiveRules` chosen):**
+- `openyr-live.ini` in the game folder: watched with the rules and art
+  files; read last on every reload (`RulesClass::Read_File`), over the
+  rules file and the map; read at a game's first frame when it exists (a
+  new game: the frame went back or jumped ahead more than 30, as a loaded
+  save's does).
+- Health: before a reload each techno type on the map has its
+  `Strength=` noted; after it, every object of a type whose strength
+  changed has Health and EstimatedHealth scaled by new / old (at least 1
+  while alive, no more than the new strength). `[LiveRules]
+  KeepHealthShare=no` in the live file keeps the points (capped).
+- The message names what changed: every key of the rules, art and live
+  files compared before and after ("LiveRules: rules reloaded, 1 change:
+  [MTNK] Speed=10", at most three shown, 150 characters; "nothing
+  changed."); the debug log lists up to 200. A key gone from every file is
+  named "removed (value kept)": nothing reads it again, so the game keeps
+  the value. `[LiveRules]` itself is not listed. `Last_Report()` answers
+  the last message.
+
+**Judgement calls:** the health share is on by default; a key removed
+keeps its value (no default is restored); the map's own keys are not in
+the change list (only the three files).
+
+**Test fix:** `w23u_exitwait_test` failed now and then on a busy machine
+(also 12-18 and in the 12-20 release gate): its modem case expects the
+packet handed over to stay in the link's queue, which holds only while
+the tick stopwatch is under 3 ticks (about 48 ms after the program
+starts). The test now holds the clock still with the stopwatch at 0.
+
+**Checked:** both tests pass on native and win32; the exit-wait test
+passed 15 runs in a row natively. Nothing was checked in a game.
+
+**Port:** yes, if Udo's Revenge keeps LiveRules: the library file and its
+test.

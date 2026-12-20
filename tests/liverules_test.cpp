@@ -18,6 +18,8 @@
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "types/weapontypeclass.h"
+#include "unittype/unittypeclass.h"
+#include "fakes.h"
 #include "w12a_typerules.h"
 
 #include <cstdio>
@@ -91,6 +93,7 @@ void Test()
 	// The files the game started with.
 	Write_Rules(10);
 	Write("W40MAP.MAP", "[Basic]\nName=Live\n");
+	std::remove("OPENYR-LIVE.INI"); // one an interrupted run left
 	CCINIClass rulesIni;
 	{
 		CCFileClass file("W40RULES.INI");
@@ -150,6 +153,63 @@ void Test()
 	Check("LAN: refused", !Library::LiveRules::Reload(true));
 	Check("LAN: the gun as it was", Gun()->Damage == 33);
 	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	Write_Rules(33);
+
+	// The live file: read last, over the rules file and the map; the
+	// message names what changed.
+	Library::LiveRules::Reload(true);
+	Write("OPENYR-LIVE.INI", "[W40GUN]\nDamage=99\n");
+	Library::LiveRules::Reload(true);
+	Check("live: its value over everything", Gun()->Damage == 99);
+	Check("live: the change named",
+		std::strcmp(Library::LiveRules::Last_Report(), "LiveRules: rules reloaded, 1 change: [W40GUN] Damage=99") == 0);
+	Library::LiveRules::Reload(true);
+	Check("live: again: nothing changed",
+		std::strcmp(Library::LiveRules::Last_Report(), "LiveRules: rules reloaded, nothing changed.") == 0);
+	Write_Rules(34);
+	Library::LiveRules::Reload(true);
+	Check("live: still over the rules file", Gun()->Damage == 99);
+	Check("live: the rules file's change named, not applied",
+		std::strstr(Library::LiveRules::Last_Report(), "[W40GUN] Damage=34") == nullptr
+			&& std::strstr(Library::LiveRules::Last_Report(), "nothing changed") != nullptr);
+
+	// Strength=: an object keeps its share.
+	UnitTypeClass & tankType = *new UnitTypeClass("W40TANK"); // kept: types outlive the arrays
+	tankType.Strength = 200;
+	{
+		// Kept alive: ~UnitClass asks its owner house, and these have none.
+		FakeUnit & tank = *new FakeUnit;
+		tank.Type = &tankType;
+		tank.Health = 100;
+		tank.EstimatedHealth = 100;
+		FakeUnit & wreck = *new FakeUnit;
+		wreck.Type = &tankType;
+		wreck.Health = 0;
+		Write("OPENYR-LIVE.INI", "[W40GUN]\nDamage=99\n\n[W40TANK]\nStrength=400\n");
+		Library::LiveRules::Reload(true);
+		Check("health: the new strength", tankType.Strength == 400);
+		Check("health: half of it, as before", tank.Health == 200 && tank.EstimatedHealth == 200);
+		Check("health: a dead one stays dead", wreck.Health == 0);
+		Check("health: the change named", std::strstr(Library::LiveRules::Last_Report(), "[W40TANK] Strength=400") != nullptr);
+		Write("OPENYR-LIVE.INI", "[LiveRules]\nKeepHealthShare=no\n\n[W40GUN]\nDamage=99\n\n[W40TANK]\nStrength=800\n");
+		Library::LiveRules::Reload(true);
+		Check("health: KeepHealthShare=no: the points kept", tankType.Strength == 800 && tank.Health == 200);
+		Check("health: [LiveRules] not named a change",
+			std::strcmp(Library::LiveRules::Last_Report(), "LiveRules: rules reloaded, 1 change: [W40TANK] Strength=800") == 0);
+		Write("OPENYR-LIVE.INI", "[LiveRules]\nKeepHealthShare=no\n\n[W40GUN]\nDamage=99\n\n[W40TANK]\nStrength=150\n");
+		Library::LiveRules::Reload(true);
+		Check("health: KeepHealthShare=no: no more than the strength", tank.Health == 150 && tank.EstimatedHealth == 150);
+		tank.Health = 50;
+		Write("OPENYR-LIVE.INI", "[W40GUN]\nDamage=99\n\n[W40TANK]\nStrength=1\n");
+		Library::LiveRules::Reload(true);
+		Check("health: at least 1 point", tank.Health == 1);
+	}
+	std::remove("OPENYR-LIVE.INI");
+	Library::LiveRules::Reload(true);
+	Check("live: gone: the rules file's value", Gun()->Damage == 34);
+	Check("live: gone: its keys named removed", std::strstr(Library::LiveRules::Last_Report(), "removed") != nullptr);
+	Write_Rules(33);
+	Library::LiveRules::Reload(true);
 
 	// Frame: the files watched by their stamps.
 	auto const savedClock = TimeGetTimeHandler;
@@ -182,6 +242,20 @@ void Test()
 	clock += 2000;
 	Library::LiveRules::Frame();
 	Check("frame: no new stamp, no reload", Gun()->Damage == 60);
+
+	// A new game with a live file: read at its first frame.
+	Write("OPENYR-LIVE.INI", "[W40GUN]\nDamage=65\n");
+	Library::LiveRules::Reset();
+	clock += 2000;
+	Library::LiveRules::Frame();
+	Check("first frame: the live file read", Gun()->Damage == 65);
+	Library::LiveRules::Frame(); // the same game: not again
+	Check("first frame: once a game", Gun()->Damage == 65);
+	std::remove("OPENYR-LIVE.INI");
+	Write_Rules(60);
+	Library::LiveRules::Reload(true);
+	Check("first frame: gone again", Gun()->Damage == 60);
+	Write_Rules(70); // the key below reads it (the stamps stay)
 
 	// The key: at the next frame.
 	int const commands = CommandClass::Array.Count;

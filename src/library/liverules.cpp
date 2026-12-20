@@ -18,12 +18,17 @@
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "techno/technoclass.h"
 #include "text/stringtable.h"
+#include "types/technotypeclass.h"
 
+#include <cctype>
 #include <cstring>
 #include <new>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace Library {
 namespace LiveRules {
@@ -41,6 +46,10 @@ struct Stamp
 std::unordered_map<CCINIClass const *, std::string> rulesFiles; // Note_Rules_File
 Stamp rulesStamp;
 Stamp artStamp;
+Stamp liveStamp;
+int lastFrame = -1;       // the frame Frame saw last (a smaller one: a new game)
+bool liveApplied = false; // the live file read in this game
+std::string report;       // Last_Report
 unsigned lastCheck = 0;
 bool checkedOnce = false;
 bool settling = false; // a change seen, the reload waiting for the file to rest
@@ -52,6 +61,137 @@ constexpr unsigned CheckSettling = 250; // ms between looks while one settles
 constexpr unsigned SettleTime = 500; // ms a changed file must rest
 
 char const ArtFile[] = "ARTMD.INI";
+char const LiveFile[] = "OPENYR-LIVE.INI";
+
+// Every key's value, by "SECTION]KEY" in capitals (`prefix` before it:
+// the art file's keys apart from the rules').
+using Values = std::unordered_map<std::string, std::string>;
+
+// The live file's values as the last reload read them.
+Values & lastLive()
+{
+	static Values values;
+	return values;
+}
+
+std::string Upper(char const * text)
+{
+	std::string out = text != nullptr ? text : "";
+	for (char & c : out) {
+		c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+	}
+	return out;
+}
+
+std::string Key_Of(char const * prefix, char const * section, char const * key)
+{
+	return prefix + Upper(section) + "]" + Upper(key);
+}
+
+// The live file's own settings ([LiveRules]): not a change of the game.
+bool Own_Section(char const * name)
+{
+	return Upper(name) == "LIVERULES";
+}
+
+void Collect(INIClass & ini, char const * prefix, Values & out)
+{
+	for (INIClass::INISection * section = ini.Sections.First(); section != nullptr && section->IsValid();
+		 section = section->Next()) {
+		if (Own_Section(section->Name)) {
+			continue;
+		}
+		for (INIClass::INIEntry * entry = section->Entries.First(); entry != nullptr && entry->IsValid();
+			 entry = entry->Next()) {
+			out[Key_Of(prefix, section->Name, entry->Key)] = entry->Value != nullptr ? entry->Value : "";
+		}
+	}
+}
+
+// The changes from `before` to `after`, in the order of the INIs' lines:
+// "[Section] Key=Value" (from the art file: " (art)" after it), then the
+// keys gone ("[SECTION] KEY removed (value kept)": nothing reads a key
+// that is not there, so the game keeps the value it had).
+void Changes(Values const & before, Values const & after, INIClass * const * inis, char const * const * prefixes,
+	int count, std::vector<std::string> & out)
+{
+	std::unordered_set<std::string> seen;
+	for (int i = 0; i < count; ++i) {
+		if (inis[i] == nullptr) {
+			continue;
+		}
+		for (INIClass::INISection * section = inis[i]->Sections.First(); section != nullptr && section->IsValid();
+			 section = section->Next()) {
+			if (Own_Section(section->Name)) {
+				continue;
+			}
+			for (INIClass::INIEntry * entry = section->Entries.First(); entry != nullptr && entry->IsValid();
+				 entry = entry->Next()) {
+				std::string const key = Key_Of(prefixes[i], section->Name, entry->Key);
+				if (!seen.insert(key).second) {
+					continue;
+				}
+				Values::const_iterator const now = after.find(key);
+				Values::const_iterator const was = before.find(key);
+				if (now == after.end() || (was != before.end() && was->second == now->second)) {
+					continue;
+				}
+				std::string line = std::string("[") + section->Name + "] " + entry->Key + "=" + now->second;
+				if (prefixes[i][0] != '\0') {
+					line += " (art)";
+				}
+				out.push_back(line);
+			}
+		}
+	}
+	for (Values::const_iterator was = before.begin(); was != before.end(); ++was) {
+		if (after.find(was->first) == after.end()) {
+			std::string const & key = was->first;
+			std::size_t const bracket = key.find(']');
+			std::size_t const start = key.compare(0, 4, "ART:") == 0 ? 4 : 0;
+			out.push_back("[" + key.substr(start, bracket - start) + "] " + key.substr(bracket + 1) + " removed (value kept)");
+		}
+	}
+}
+
+// Each techno type's Strength= now, for the types of the objects on the map.
+void Note_Strengths(std::unordered_map<TechnoTypeClass const *, int> & out)
+{
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass const * const techno = TechnoClass::Array.Items[i];
+		TechnoTypeClass const * const type = techno != nullptr ? techno->GetTechnoType() : nullptr;
+		if (type != nullptr) {
+			out.emplace(type, type->Strength);
+		}
+	}
+}
+
+// An object whose type's Strength= changed keeps its share of it: health
+// and estimated health scaled by new / old (at least 1 point while alive,
+// no more than the new strength). With `share` false the points stay,
+// no more than the new strength.
+void Keep_Health_Shares(std::unordered_map<TechnoTypeClass const *, int> const & strengths, bool share)
+{
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		TechnoTypeClass const * const type = techno != nullptr ? techno->GetTechnoType() : nullptr;
+		if (type == nullptr) {
+			continue;
+		}
+		std::unordered_map<TechnoTypeClass const *, int>::const_iterator const found = strengths.find(type);
+		int const old = found != strengths.end() ? found->second : 0;
+		int const now = type->Strength;
+		if (old <= 0 || now <= 0 || old == now || techno->Health <= 0) {
+			continue;
+		}
+		long long health = share ? static_cast<long long>(techno->Health) * now / old : techno->Health;
+		health = health < 1 ? 1 : (health > now ? now : health);
+		long long estimate = share ? static_cast<long long>(techno->EstimatedHealth) * now / old : techno->EstimatedHealth;
+		estimate = estimate > now ? now : estimate;
+		techno->Health = static_cast<int>(health);
+		techno->EstimatedHealth = static_cast<int>(estimate);
+	}
+}
 
 // Whether the file's time or size differs from `stamp` (false the first
 // time, and while the file is missing: an editor may delete and write it
@@ -161,6 +301,11 @@ void Reset()
 {
 	rulesStamp = Stamp{};
 	artStamp = Stamp{};
+	liveStamp = Stamp{};
+	lastFrame = -1;
+	liveApplied = false;
+	report.clear();
+	lastLive().clear();
 	lastCheck = 0;
 	checkedOnce = false;
 	settling = false;
@@ -179,6 +324,12 @@ void Note_Rules_File(CCINIClass const * ini, char const * name)
 	// costs one reload there).
 	Changed(name, rulesStamp);
 	Changed(ArtFile, artStamp);
+	Changed(LiveFile, liveStamp);
+}
+
+char const * Last_Report()
+{
+	return report.c_str();
 }
 
 char const * Rules_File()
@@ -211,6 +362,17 @@ bool Reload(bool quiet)
 		}
 		return false;
 	}
+
+	// What the game has now: every key of the rules, art and live files,
+	// and the strengths of the types on the map.
+	Values before;
+	Collect(*rules, "", before);
+	Collect(CCINIClass::INI_Art, "ART:", before);
+	for (Values::const_iterator live = lastLive().begin(); live != lastLive().end(); ++live) {
+		before[live->first] = live->second;
+	}
+	std::unordered_map<TechnoTypeClass const *, int> strengths;
+	Note_Strengths(strengths);
 
 	// The rules file and the art file, from the disk again.
 	rules->Clear(nullptr, nullptr);
@@ -249,9 +411,61 @@ bool Reload(bool quiet)
 		Read_Rules_Of("TMCJ4F.INI");
 	}
 
-	Debug::Log("LiveRules: %s and %s read again at frame %d\n", Rules_File(), ArtFile, Unsorted::CurrentFrame);
+	// The live file last: a modder's changes over everything.
+	CCINIClass live;
+	bool keepHealth = true;
+	{
+		CCFileClass file(LiveFile);
+		if (file.Exists(false)) {
+			live.ReadCCFile(&file, false, false);
+			game->Read_File(&live);
+			keepHealth = live.ReadBool("LiveRules", "KeepHealthShare", true);
+		}
+	}
+	Keep_Health_Shares(strengths, keepHealth);
+
+	// What changed.
+	Values after;
+	Collect(*rules, "", after);
+	Collect(CCINIClass::INI_Art, "ART:", after);
+	Values liveValues;
+	Collect(live, "", liveValues);
+	for (Values::const_iterator value = liveValues.begin(); value != liveValues.end(); ++value) {
+		after[value->first] = value->second;
+	}
+	lastLive() = liveValues;
+	INIClass * const inis[] = {rules, &CCINIClass::INI_Art, &live};
+	char const * const prefixes[] = {"", "ART:", ""};
+	std::vector<std::string> changes;
+	Changes(before, after, inis, prefixes, 3, changes);
+
+	Debug::Log("LiveRules: %s, %s and %s read again at frame %d: %d changes\n", Rules_File(), ArtFile, LiveFile,
+		Unsorted::CurrentFrame, static_cast<int>(changes.size()));
+	for (std::size_t i = 0; i < changes.size() && i < 200; ++i) {
+		Debug::Log("LiveRules:   %s\n", changes[i].c_str());
+	}
+	if (changes.empty()) {
+		report = "LiveRules: rules reloaded, nothing changed.";
+	} else {
+		report = "LiveRules: rules reloaded, " + std::to_string(changes.size())
+			+ (changes.size() == 1 ? " change: " : " changes: ");
+		for (std::size_t i = 0; i < changes.size() && i < 3; ++i) {
+			report += (i == 0 ? "" : ", ") + changes[i];
+		}
+		if (changes.size() > 3) {
+			report += ", ...";
+		}
+		if (report.size() > 150) {
+			report.resize(147);
+			report += "...";
+		}
+	}
 	if (!quiet) {
-		Show(u"LiveRules: rules reloaded.");
+		std::u16string text;
+		for (char const c : report) {
+			text += static_cast<char16_t>(static_cast<unsigned char>(c));
+		}
+		Show(text.c_str());
 	}
 	return true;
 }
@@ -262,12 +476,34 @@ void Frame()
 		return;
 	}
 	unsigned const now = Platform_TimeGetTime();
+	// A new game (the frame went back, or jumped ahead as a saved game's
+	// does): the live file, when there is one, read at its first frame,
+	// its keys all named.
+	if (Unsorted::CurrentFrame < lastFrame || Unsorted::CurrentFrame > lastFrame + 30) {
+		liveApplied = false;
+		lastLive().clear();
+	}
+	lastFrame = Unsorted::CurrentFrame;
+	if (!liveApplied && Game::IsActive) {
+		liveApplied = true;
+		CCFileClass file(LiveFile);
+		if (file.Exists(false)) {
+			Reload(false);
+			Changed(Rules_File(), rulesStamp);
+			Changed(ArtFile, artStamp);
+			Changed(LiveFile, liveStamp);
+			lastCheck = now;
+			checkedOnce = true;
+			return;
+		}
+	}
 	if (keyAsked) {
 		keyAsked = false;
 		settling = false;
 		Reload(false);
 		Changed(Rules_File(), rulesStamp);
 		Changed(ArtFile, artStamp);
+		Changed(LiveFile, liveStamp);
 		lastCheck = now;
 		checkedOnce = true;
 		return;
@@ -279,6 +515,7 @@ void Frame()
 	lastCheck = now;
 	bool changed = Changed(Rules_File(), rulesStamp);
 	changed = Changed(ArtFile, artStamp) || changed;
+	changed = Changed(LiveFile, liveStamp) || changed;
 	if (changed) {
 		settling = true;
 		settleUntil = now + SettleTime;

@@ -7,10 +7,14 @@
 // way. The global channel is a plain one with nothing on it (the game's
 // callback reads it in a LAN game). The game's callback is seen through tests/w19l_callbackprobe.h.
 // The special dialog is held at 1 (the map is not set up), so the map's
-// step is not run. The system clock is real: the countdowns (15 and 600
-// ticks) do not run out in the few milliseconds a case takes, so the
-// resend and the time-out are not pinned. Expected values by hand from
-// the disassembly.
+// step is not run. The system clock is held still (TimeGetTimeHandler)
+// with the tick stopwatch the connections time their queues on at 0: the
+// countdowns (15 and 600 ticks) never run out, so the resend and the
+// time-out are not pinned, and a queued packet is never sent (that waits
+// for more than 2 ticks), so the packets handed over stay in the queue for
+// the checks. (On the real clock a busy machine now and then let those
+// ticks pass before the modem case, which sent the packet and took it off
+// the queue.) Expected values by hand from the disassembly.
 #include "w19l_callbackprobe.h"
 
 #include "event/eventclass.h"
@@ -25,6 +29,9 @@
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
+#include "platform/time.h"
+#include "runtime/systemtimer.h"
+#include "messagelist/messagelistclass.h"
 #include "ui/inputmanagerclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -305,8 +312,19 @@ void TestModem()
 
 } // namespace
 
+// The clock, held where the test started.
+unsigned heldTime = 0;
+static unsigned Still_Clock()
+{
+	return heldTime;
+}
+
 int main()
 {
+	heldTime = Platform_TimeGetTime();
+	TimeGetTimeHandler = Still_Clock;
+	TickStopwatch::Instance.Started = static_cast<int>(SystemTimer::GetTime()); // its value 0 from here on
+	TickStopwatch::Instance.Accumulated = 0;
 	// A cable game's callback asks the scenario whether its loading
 	// screen is up (no).
 	// The waits call the input manager unchecked (0x87F770: FIX

@@ -3,6 +3,15 @@
 One section per release, newest first. `tools/release.sh <version>` puts
 the section of that version into the release's text on GitHub.
 
+## Unreleased
+
+- `LiveRules` grows: a live file, `openyr-live.ini`, for the values you
+  are trying out (read last, over the mod and the map, and at the start
+  of every game); units keep their share of health when `Strength=`
+  changes; the message names each value that changed.
+- A network test that read the real clock and failed now and then on a
+  busy machine (`w23u_exitwait_test`) now holds its clock still.
+
 ## 2026.12.20
 
 Every change since 2026.12.19 is in a plugin, behind a check that the

@@ -95,26 +95,56 @@ it chosen (`1=LiveRules` beside any other libraries), a skirmish or
 campaign game reads its rules again:
 
 - when you save `rulesmd.ini` (or the `RULEMD*.INI` file the game
-  started with) or `artmd.ini` in the game folder: the game looks about
-  once a second and reloads half a second after the file stops changing;
+  started with), `artmd.ini` or the live file `openyr-live.ini` in the
+  game folder: the game looks about once a second and reloads half a
+  second after the file stops changing;
+- at the first frame of a game, when there is a live file;
 - when you press the **Reload rules** key (Options, Keyboard, Interface;
   it has no key until you give it one).
 
-A message in the game says when it reloaded, and the debug log names the
-files. The reload replays what the game read when the scenario started,
-in the same order: the rules file (with Ares's `[#include]` files when an
+A message in the game says when it reloaded and names what changed, for
+example `LiveRules: rules reloaded, 1 change: [MTNK] Speed=10`; the debug
+log lists every change.
+
+**The live file.** `openyr-live.ini` is yours: put in it only the values
+you are trying out, and they are read last, over the mod's rules and the
+map. Delete it (or a line of it) and the next reload goes back to the
+mod's own values for the keys the mod sets; a key the mod leaves out keeps
+the live file's value until you quit and start YR OS again (nothing reads
+a key that is not there, and the message says "removed (value kept)").
+For example:
+
+```ini
+[MTNK]
+Speed=10
+Strength=500
+
+[105mm]
+Damage=90
+```
+
+**Health.** When a type's `Strength=` changes, its units keep their share
+of it: a tank at half health stays at half. To keep the points as they
+are instead (no more than the new strength), add `KeepHealthShare=no`
+under `[LiveRules]` in the live file.
+
+**A new game.** At the first frame of a game (a saved one too) the live
+file, when there is one, is read and its values named.
+
+**What a reload reads.** It replays what the game read when the scenario
+started, in the same order: the rules file (with Ares's `[#include]` files when an
 Ares series is chosen), `LANGRULE.INI`, the game mode's file, a campaign
-mission's own INI, the map, and `TMCJ4F.INI` where skirmish reads it. So a
-map's own values still win, as they do at the start.
+mission's own INI, the map, and `TMCJ4F.INI` where skirmish reads it, then
+the live file. So a map's own values still win over the rules file, as
+they do at the start, and the live file wins over both.
 
 Every type the files name is read again, so units, weapons and warheads
 already on the map use the new values right away (a tank fires its
 weapon's new `Damage=` on its next shot), and a new section makes a new
 type. Not read again: `aimd.ini` (AI teams and triggers), theaters,
 sounds and music, and what an object copied from its type when it was
-made: a unit keeps its current health and a house its country's
-bonuses. Network games never reload, since every player must run the
-same rules.
+made: a house keeps its country's bonuses. Network games never reload,
+since every player must run the same rules.
 
 Each family (a Greek letter) has one series at a time: choosing `Gamma11`
 and then `Gamma12` keeps only `Gamma12`. Phobos (`Delta`) is a family of
