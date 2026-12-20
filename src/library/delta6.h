@@ -117,6 +117,13 @@ unsigned Tree_Bits(CellClass const * cell);
 // gamemd tints the building for any; false before Delta 6.
 bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike);
 
+// A spawn coming home to a building carrier `dx`, `dy` cells from its
+// top-left cell (GetMapCoords): home when that cell is within its
+// foundation (delta6fixes.cpp); gamemd asks for the top-left cell itself,
+// which a spawn sent to the centre of a building bigger than 1x1 never
+// reaches; false before Delta 6 and for any other carrier.
+bool Spawn_Home(TechnoClass const * owner, int dx, int dy);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

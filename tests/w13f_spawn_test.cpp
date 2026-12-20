@@ -11,7 +11,9 @@
 #include "w12a_typerules.h"
 
 #include "game/globals.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "kamikaze/kamikaze.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
@@ -220,6 +222,51 @@ void TestAircraftCycle()
 	Tick(m, 310);
 	Check("reloading: done, rearmed and repaired", t.Node.Status == SpawnControl::Idle && jet.Ammo == 4
 		&& jet.Health == 120 && jet.EstimatedHealth == 120);
+}
+
+// A building carrier bigger than 1x1 (3x3 from (6, 6)): its spawn is sent
+// to its centre, cell (7, 7). gamemd lands it only in the top-left cell
+// (6, 6), so it circles; LIBRARY Delta6 (Phobos 0.5's fix): any cell of
+// the foundation.
+void TestBuildingHome()
+{
+	Things t;
+	SpawnManagerClass & m = t.Manager;
+	static BuildingTypeClass pad;
+	pad.Shape = Foundation::_3x3;
+	FakeBuilding base;
+	base.Type = &pad;
+	base.Owner = &t.House;
+	Place(base, Centre(6, 6));
+	m.Owner = &base;
+	m.Target = nullptr;
+	t.Node.Status = SpawnControl::Returning;
+	t.Jet.Ammo = 0;
+	Place(t.Jet, Centre(7, 7, 10));
+	Tick(m, 100);
+	Check("building carrier, over its centre: not landed", t.Node.Status == SpawnControl::Returning
+		&& t.Jet.Limbos == 0 && t.Jet.LastDestinationSet == &base);
+	Library::Select(Library::Id::Delta6);
+	Place(t.Jet, Centre(9, 7, 10));
+	Tick(m, 110);
+	Check("building carrier, delta6: beside it, not landed", t.Node.Status == SpawnControl::Returning);
+	Place(t.Jet, Centre(5, 7, 10));
+	Tick(m, 120);
+	Check("building carrier, delta6: the west side, not landed", t.Node.Status == SpawnControl::Returning);
+	Place(t.Jet, Centre(7, 7, 20));
+	Tick(m, 130);
+	Check("building carrier, delta6: 20 up, not landed", t.Node.Status == SpawnControl::Returning);
+	Place(t.Jet, Centre(8, 8, 10));
+	Tick(m, 140);
+	Check("building carrier, delta6: its corner cell, landed", t.Node.Status == SpawnControl::Reloading
+		&& t.Jet.Limbos == 1);
+	t.Node.Status = SpawnControl::Returning;
+	Place(t.Jet, Centre(7, 7, 10));
+	Tick(m, 150);
+	Check("building carrier, delta6: its centre, landed", t.Node.Status == SpawnControl::Reloading
+		&& t.Jet.Limbos == 2);
+	Library::Clear();
+	m.Owner = &t.Ship;
 }
 
 void TestLaunchRefusals()
@@ -559,6 +606,7 @@ int main()
 	TestGate();
 	TestAircraftCycle();
 	TestLaunchRefusals();
+	TestBuildingHome();
 	TestMissiles();
 	TestRespawn();
 	TestFactory();

@@ -2388,7 +2388,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allowed (Pre)ProductionAnim animations to use Powered & PoweredLight/Effect/Special keys (0.5) | tags | planned |
 | Fixed sidebar not updating queued unit numbers when adding or removing units when the production is on hold (0.5) | vanilla fix | planned |
 | Prevent the units with locomotors that cause problems from entering the tank bunker (0.5) | vanilla fix | planned |
-| Buildings with foundation bigger than 1x1 can now recycle spawned correctly (0.5) | vanilla fix | planned |
+| Buildings with foundation bigger than 1x1 can now recycle spawned correctly (0.5) | vanilla fix | built 12-19 (SpawnManagerClass::Update, Returning, Delta 6: a spawn counts as home over any cell of a building carrier's foundation (GetFoundationWidth/Height from its top-left cell), still under 20 leptons above it; gamemd asks for the carrier's GetMapCoords cell, a building's top-left cell, while the spawn is sent to the building's centre (GetCoords), a different cell for anything bigger than 1x1, so it circles there and is never reloaded; library/delta6fixes.cpp Spawn_Home; tests/w13f_spawn_test.cpp) |
 | Fixed an issue that MovementZone=AmphibiousDestroyer and MovementZone=AmphibiousCrusher technos being unable to enter on water structures (0.5) | vanilla fix | planned |
 | Fixed an issue that laser, electric bolt and rad beam not support Inviso=true projectiles with FlakScatter=true to scatter (0.5) | vanilla fix | planned |
 | Separated the AirstrikeClass pointer between the attacker/aircraft and the target to avoid erroneous overwriting issues (0.5) | vanilla fix | planned |

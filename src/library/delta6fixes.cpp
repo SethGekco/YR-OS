@@ -64,6 +64,15 @@ bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike)
 	return In_Series() && strike != nullptr && strike->Target != building; // +0x50
 }
 
+bool Spawn_Home(TechnoClass const * owner, int dx, int dy)
+{
+	if (!In_Series() || owner->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	BuildingTypeClass const * const type = static_cast<BuildingClass const *>(owner)->Type; // +0x520
+	return dx >= 0 && dy >= 0 && dx < type->GetFoundationWidth() && dy < type->GetFoundationHeight(false);
+}
+
 unsigned Tree_Bits(CellClass const * cell)
 {
 	if (!In_Series() || cell == nullptr) {

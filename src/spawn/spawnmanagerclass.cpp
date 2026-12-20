@@ -45,6 +45,7 @@ bool SpawnManagerClass::UpdateTarget()
 }
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma3.h"
 #include "library/gamma6.h"
@@ -660,7 +661,11 @@ void SpawnManagerClass::Update()
 			CellStruct const home = *Owner->GetMapCoords(&ownerCell);
 			CellStruct unitCell;
 			CellStruct const here = *unit->GetMapCoords(&unitCell);
-			if (here.X == home.X && here.Y == home.Y && unit->Location.Z - Owner->Location.Z < 20) { // +0xA4
+			// LIBRARY Delta6 (Phobos 0.5's fix): any cell of a building
+			// carrier's foundation.
+			if (((here.X == home.X && here.Y == home.Y)
+					|| (Library::Points && Library::Delta6::Spawn_Home(Owner, here.X - home.X, here.Y - home.Y)))
+				&& unit->Location.Z - Owner->Location.Z < 20) { // +0xA4
 				unit->Limbo(); // slot 53
 				SpawnControl * const landed = SpawnedNodes.Items[index];
 				landed->Status = SpawnControl::Reloading;

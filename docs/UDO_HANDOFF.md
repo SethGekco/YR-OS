@@ -2226,3 +2226,33 @@ as a chrono miner does. The "full and moving" rule stays chrono-only.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: big buildings take their spawned aircraft back (2026-12-19)
+
+**Files:**
+- `src/spawn/spawnmanagerclass.cpp` (`SpawnManagerClass::Update`,
+  0x6B7230, the Returning state).
+- `src/library/delta6.h` and `src/library/delta6fixes.cpp` (new
+  `Spawn_Home`).
+- `tests/w13f_spawn_test.cpp` (new `TestBuildingHome`).
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- A returning spawn is sent to its carrier. For a building that means
+  the building's centre (`GetCoords`).
+- It counts as landed only in the carrier's `GetMapCoords` cell. For a
+  building that is the top-left cell of its foundation.
+- For any foundation bigger than 1x1 the centre is in another cell. The
+  spawn circles over the centre and is never reloaded.
+
+**What it changes in the game (Delta 6 only):** a spawn over any cell of
+a building carrier's foundation (its width and height from the top-left
+cell, custom foundations included through their size) counts as home.
+It still has to be less than 20 leptons above the building. Unit
+carriers are unchanged.
+
+**Checked:** `w13f_spawn_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.
