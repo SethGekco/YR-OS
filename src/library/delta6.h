@@ -124,6 +124,11 @@ bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike);
 // reaches; false before Delta 6 and for any other carrier.
 bool Spawn_Home(TechnoClass const * owner, int dx, int dy);
 
+// A visitor's MovementZone= that enters naval and land buildings alike as
+// Amphibious (5) does: AmphibiousDestroyer (3) and AmphibiousCrusher (4)
+// (delta6fixes.cpp); false before Delta 6.
+bool Amphibious_Enters(int zone);
+
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();

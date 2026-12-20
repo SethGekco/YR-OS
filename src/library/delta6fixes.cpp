@@ -64,6 +64,11 @@ bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike)
 	return In_Series() && strike != nullptr && strike->Target != building; // +0x50
 }
 
+bool Amphibious_Enters(int zone)
+{
+	return In_Series() && (zone == 3 || zone == 4);
+}
+
 bool Spawn_Home(TechnoClass const * owner, int dx, int dy)
 {
 	if (!In_Series() || owner->WhatAmI() != AbstractType::Building) {

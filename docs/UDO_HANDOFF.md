@@ -2256,3 +2256,30 @@ carriers are unchanged.
 checked in a game.
 
 **Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.
+
+### Delta 6: amphibious crushers and destroyers enter water buildings (2026-12-19)
+
+**Files:**
+- `src/building/buildingreceive.cpp` (`BuildingClass::ReceiveCommand`,
+  0x43C2D0, the naval test).
+- `src/library/delta6.h` and `src/library/delta6fixes.cpp` (new
+  `Amphibious_Enters`).
+- `tests/w11l_receive_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code. A building answers a visitor only when both are
+naval or both are not, unless the visitor's `MovementZone=` is
+`Amphibious` (5). `AmphibiousDestroyer` (3) and `AmphibiousCrusher` (4)
+fall under the naval test, so a land unit of those zones bounces off a
+naval building (a shipyard, a naval repair dock).
+
+**What it changes in the game (Delta 6 only):** zones 3 and 4 pass the
+naval test as zone 5 does. This is the same rule as the Antares fix
+already built for Gamma12A on 12-14; if Udo's Revenge has that one,
+this is the same line with a Delta 6 switch.
+
+**Checked:** `w11l_receive_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.

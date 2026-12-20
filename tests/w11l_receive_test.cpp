@@ -527,6 +527,25 @@ void Test_CanLoad(World &)
 		site.UnitType.MovementZone = 5;
 		Check("can load, amphibious ship into land: positive", site.Ask(&site.Unit, CanLoad) == Positive);
 		site.UnitType.Naval = false;
+		// A land amphibious crusher or destroyer into a naval building:
+		// gamemd says no; LIBRARY Delta6 (Phobos 0.5's fix) as Amphibious.
+		site.Type.Naval = true;
+		for (int const zone : {3, 4}) {
+			site.UnitType.MovementZone = zone;
+			Check(zone == 3 ? "can load, amphibious destroyer into water: negative"
+							: "can load, amphibious crusher into water: negative",
+				site.Ask(&site.Unit, CanLoad) == Negative);
+			Library::Select(Library::Id::Delta6);
+			Check(zone == 3 ? "can load, amphibious destroyer into water, delta6: positive"
+							: "can load, amphibious crusher into water, delta6: positive",
+				site.Ask(&site.Unit, CanLoad) == Positive);
+			Library::Clear();
+		}
+		site.UnitType.MovementZone = 1;
+		Library::Select(Library::Id::Delta6);
+		Check("can load, crusher into water, delta6: negative", site.Ask(&site.Unit, CanLoad) == Negative);
+		Library::Clear();
+		site.Type.Naval = false;
 		site.UnitType.MovementZone = 0;
 		site.UnitType.BalloonHover = true;
 		Check("can load, balloon hover: negative", site.Ask(&site.Unit, CanLoad) == Negative);

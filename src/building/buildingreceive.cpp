@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
 #include "library/gamma12a.h"
@@ -301,9 +302,11 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		}
 		// Ships only into naval buildings and the rest only into land ones,
 		// unless the visitor is amphibious (MovementZone 5). LIBRARY
-		// Gamma12A (Antares): the amphibious crushers and destroyers too.
+		// Gamma12A (Antares) and Delta6 (Phobos 0.5's fix): the amphibious
+		// crushers and destroyers too.
 		if (from->GetTechnoType()->MovementZone != 5 // slot 33; +0x5B4
-			&& !(Library::Points && Library::Gamma12A::Amphibious_Enters(from->GetTechnoType()->MovementZone))) {
+			&& !(Library::Points && (Library::Gamma12A::Amphibious_Enters(from->GetTechnoType()->MovementZone)
+				|| Library::Delta6::Amphibious_Enters(from->GetTechnoType()->MovementZone)))) {
 			bool const naval = GetTechnoType()->Naval; // +0xCCE
 			if (naval != from->GetTechnoType()->Naval) {
 				return RadioCommand::AnswerNegative;
