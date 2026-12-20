@@ -10,6 +10,8 @@
 #
 #   tools/lockstep.sh [SECONDS] [SEED]     (60 seconds of play, seed 12345)
 #   LOCKSTEP_ONLY=ref|ours   one run only (the other's samples are kept)
+#   LOCKSTEP_EXE=path        openyr.exe from elsewhere (an optimized
+#                            build's, build-win32-opt) instead of build-win32's
 #
 # The samples go to build-win32/lockstep/{ref,ours}.txt. The skirmish is
 # the one RA2MD.INI of the run folder sets up (the last one played there),
@@ -91,7 +93,8 @@ play() {
 	if [ "$kind" = ref ]; then
 		OPENYR_REFERENCE=1 OPENYR_NESTED=1 OPENYR_SEED=$seed "$here/tools/launch.sh" >"$out/$kind-launch.txt" 2>&1 &
 	else
-		OPENYR_NESTED=1 OPENYR_SEED=$seed "$here/tools/launch.sh" >"$out/$kind-launch.txt" 2>&1 &
+		# shellcheck disable=SC2086 # no path or one
+		OPENYR_NESTED=1 OPENYR_SEED=$seed "$here/tools/launch.sh" ${LOCKSTEP_EXE:-} >"$out/$kind-launch.txt" 2>&1 &
 	fi
 	local launcher=$!
 	sleep 40

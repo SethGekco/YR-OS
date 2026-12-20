@@ -1019,3 +1019,11 @@ void LegacyScoreClass::Presentation()
 	Copy_To_Screen();          // its body in line (0x690400)
 	ThemeClass::Instance.Queue(-1); // 0x720B20
 }
+
+// Not one of the executable's functions: GCC optimizing (OPENYR_OPTIMIZE)
+// devirtualizes the Sounds list's Clear (through the vtable unoptimized)
+// into a direct call that no unit emits; this instance is that call's
+// target.
+#if defined(__GNUC__)
+template void DynamicVectorClass<ScoreSoundClass *>::Clear();
+#endif

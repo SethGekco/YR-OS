@@ -23,6 +23,19 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND NOT MSVC)
     add_compile_options(-msse2 -mfpmath=sse)
 endif()
 
+# Optimized (-O2) for playing: the downloads and the play copy
+# (tools/release.sh and tools/play.sh build build-win32-opt with it). The
+# same program, two to three times as fast in a large game: in
+# tools/lockstep.sh an 8-player skirmish keeps the original's game state
+# tick for tick with it, as the unoptimized build does. Off, the default,
+# builds unoptimized for the tests and the debugger. The converted code reads memory through the executable's
+# layouts and tests pointers as it does: no strict aliasing, no null-check
+# deletion.
+option(OPENYR_OPTIMIZE "Build optimized (-O2), for playing and the downloads" OFF)
+if(OPENYR_OPTIMIZE AND NOT MSVC)
+    add_compile_options(-O2 -fno-strict-aliasing -fno-delete-null-pointer-checks)
+endif()
+
 # The default build is a carbon copy of the executable; ON builds with the
 # fixes listed in docs/FIXES.md (src/runtime/fixes.h).
 option(OPENYR_FIXES "Build with the fixes that differ from gamemd" OFF)

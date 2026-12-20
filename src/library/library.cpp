@@ -51,6 +51,148 @@ namespace {
 Id Chosen[static_cast<int>(Id::Count)];
 int ChosenCount = 0;
 
+// What the choice answers, worked out again whenever it changes (Select,
+// Clear): a game asks Active and the series millions of times a second,
+// once at every hook.
+struct Answers
+{
+	bool Active[static_cast<int>(Id::Count)] = {};
+	int Alpha = 0;
+	int Beta = 0;
+	int Gamma = 0;
+	int Delta = 0;
+};
+Answers Known;
+
+bool Has(Id id)
+{
+	for (int index = 0; index < ChosenCount; ++index) {
+		if (Chosen[index] == id) {
+			return true;
+		}
+	}
+	return false;
+}
+
+int Compute_Beta()
+{
+	if (Has(Id::Beta6)) {
+		return 6;
+	}
+	if (Has(Id::Beta5)) {
+		return 5;
+	}
+	if (Has(Id::Beta4)) {
+		return 4;
+	}
+	if (Has(Id::Beta3)) {
+		return 3;
+	}
+	if (Has(Id::Beta2)) {
+		return 2;
+	}
+	return Has(Id::Beta1) ? 1 : 0;
+}
+
+int Compute_Alpha()
+{
+	if (Has(Id::Alpha8) || Compute_Beta() > 0) {
+		return 8;
+	}
+	if (Has(Id::Alpha7)) {
+		return 7;
+	}
+	if (Has(Id::Alpha6)) {
+		return 6;
+	}
+	if (Has(Id::Alpha5)) {
+		return 5;
+	}
+	if (Has(Id::Alpha4)) {
+		return 4;
+	}
+	if (Has(Id::Alpha3)) {
+		return 3;
+	}
+	if (Has(Id::Alpha2)) {
+		return 2;
+	}
+	return Has(Id::Alpha1) ? 1 : 0;
+}
+
+int Compute_Gamma()
+{
+	if (Has(Id::Gamma12) || Has(Id::Gamma12A)) {
+		return 12;
+	}
+	if (Has(Id::Gamma11)) {
+		return 11;
+	}
+	if (Has(Id::Gamma10)) {
+		return 10;
+	}
+	if (Has(Id::Gamma9)) {
+		return 9;
+	}
+	if (Has(Id::Gamma8)) {
+		return 8;
+	}
+	if (Has(Id::Gamma7)) {
+		return 7;
+	}
+	if (Has(Id::Gamma6)) {
+		return 6;
+	}
+	if (Has(Id::Gamma5)) {
+		return 5;
+	}
+	if (Has(Id::Gamma4)) {
+		return 4;
+	}
+	if (Has(Id::Gamma3)) {
+		return 3;
+	}
+	if (Has(Id::Gamma2)) {
+		return 2;
+	}
+	return Has(Id::Gamma1) ? 1 : 0;
+}
+
+int Compute_Delta()
+{
+	if (Has(Id::Delta6)) {
+		return 6;
+	}
+	if (Has(Id::Delta5)) {
+		return 5;
+	}
+	if (Has(Id::Delta4)) {
+		return 4;
+	}
+	if (Has(Id::Delta3)) {
+		return 3;
+	}
+	if (Has(Id::Delta2)) {
+		return 2;
+	}
+	return Has(Id::Delta1) ? 1 : 0;
+}
+
+void Work_Out()
+{
+	Known = Answers{};
+	for (int index = 0; index < ChosenCount; ++index) {
+		int const id = static_cast<int>(Chosen[index]);
+		if (id >= 0 && id < static_cast<int>(Id::Count)) {
+			Known.Active[id] = true;
+		}
+	}
+	Known.Beta = Compute_Beta();
+	Known.Alpha = Compute_Alpha();
+	Known.Gamma = Compute_Gamma();
+	Known.Delta = Compute_Delta();
+}
+
 char const * const Names[] = {
 	"Alpha1",
 	"Alpha2",
@@ -173,12 +315,8 @@ Id As_Alpha(Id id)
 
 bool Active(Id id)
 {
-	for (int index = 0; index < ChosenCount; ++index) {
-		if (Chosen[index] == id) {
-			return true;
-		}
-	}
-	return false;
+	int const index = static_cast<int>(id);
+	return index >= 0 && index < static_cast<int>(Id::Count) && Known.Active[index];
 }
 
 bool Any()
@@ -191,97 +329,33 @@ void Select(Id id)
 	if (id == Id::Count || Active(id)) {
 		return;
 	}
+	bool replaced = false;
 	for (int index = 0; index < ChosenCount; ++index) {
 		if (Family(Chosen[index]) == Family(id)) {
 			Chosen[index] = id;
-			return;
+			replaced = true;
+			break;
 		}
 	}
-	Chosen[ChosenCount++] = id;
+	if (!replaced) {
+		Chosen[ChosenCount++] = id;
+	}
+	Work_Out();
 }
 
 int Alpha_Series()
 {
-	if (Active(Id::Alpha8) || Beta_Series() > 0) {
-		return 8;
-	}
-	if (Active(Id::Alpha7)) {
-		return 7;
-	}
-	if (Active(Id::Alpha6)) {
-		return 6;
-	}
-	if (Active(Id::Alpha5)) {
-		return 5;
-	}
-	if (Active(Id::Alpha4)) {
-		return 4;
-	}
-	if (Active(Id::Alpha3)) {
-		return 3;
-	}
-	if (Active(Id::Alpha2)) {
-		return 2;
-	}
-	return Active(Id::Alpha1) ? 1 : 0;
+	return Known.Alpha;
 }
 
 int Beta_Series()
 {
-	if (Active(Id::Beta6)) {
-		return 6;
-	}
-	if (Active(Id::Beta5)) {
-		return 5;
-	}
-	if (Active(Id::Beta4)) {
-		return 4;
-	}
-	if (Active(Id::Beta3)) {
-		return 3;
-	}
-	if (Active(Id::Beta2)) {
-		return 2;
-	}
-	return Active(Id::Beta1) ? 1 : 0;
+	return Known.Beta;
 }
 
 int Gamma_Series()
 {
-	if (Active(Id::Gamma12) || Active(Id::Gamma12A)) {
-		return 12;
-	}
-	if (Active(Id::Gamma11)) {
-		return 11;
-	}
-	if (Active(Id::Gamma10)) {
-		return 10;
-	}
-	if (Active(Id::Gamma9)) {
-		return 9;
-	}
-	if (Active(Id::Gamma8)) {
-		return 8;
-	}
-	if (Active(Id::Gamma7)) {
-		return 7;
-	}
-	if (Active(Id::Gamma6)) {
-		return 6;
-	}
-	if (Active(Id::Gamma5)) {
-		return 5;
-	}
-	if (Active(Id::Gamma4)) {
-		return 4;
-	}
-	if (Active(Id::Gamma3)) {
-		return 3;
-	}
-	if (Active(Id::Gamma2)) {
-		return 2;
-	}
-	return Active(Id::Gamma1) ? 1 : 0;
+	return Known.Gamma;
 }
 
 double Delta_Number(char const * text, char ** end)
@@ -304,27 +378,13 @@ double Delta_Number(char const * text, char ** end)
 
 int Delta_Series()
 {
-	if (Active(Id::Delta6)) {
-		return 6;
-	}
-	if (Active(Id::Delta5)) {
-		return 5;
-	}
-	if (Active(Id::Delta4)) {
-		return 4;
-	}
-	if (Active(Id::Delta3)) {
-		return 3;
-	}
-	if (Active(Id::Delta2)) {
-		return 2;
-	}
-	return Active(Id::Delta1) ? 1 : 0;
+	return Known.Delta;
 }
 
 void Clear()
 {
 	ChosenCount = 0;
+	Work_Out();
 	Alpha1::Reset();
 	Alpha2::Reset();
 	Alpha3::Reset();

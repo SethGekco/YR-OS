@@ -6,9 +6,10 @@
 # writes re/release/<version>/: YR-OS-<version>-windows.zip,
 # YR-OS-<version>-linux.tar.gz, SHA256SUMS.txt and notes.md (the release's
 # text, for tools/publish.sh). Both downloads hold:
-# - openyr.exe, built from build-win32 (brought up to date first, under
-#   the build lock) with build-win32's own link command for it, less the
-#   game's resources (app/gamemd_rsrc.obj), and stripped;
+# - openyr.exe, built optimized from build-win32-opt (OPENYR_OPTIMIZE=ON;
+#   brought up to date first, under the build lock) with that tree's own
+#   link command for it, less the game's resources (app/gamemd_rsrc.obj),
+#   and stripped;
 # - yros-setup, which adds the resources from the player's own gamemd.exe
 #   (tools/setup/yros_setup.cpp; yros-setup.exe in the Windows one);
 # - README.txt (tools/setup/README-PLAY.txt), LICENSE, and THIRD-PARTY.txt
@@ -27,9 +28,15 @@
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
 version=${1:?usage: tools/release.sh <version>}
-tree=$here/build-win32
+# The optimized build (OPENYR_OPTIMIZE=ON, CMakeLists.txt), configured the
+# first time.
+tree=$here/build-win32-opt
 out=$here/re/release/$version
 lock=${XDG_RUNTIME_DIR:-/tmp}/openyr-re-build.lock
+if [ ! -f "$tree/build.ninja" ]; then
+	cmake -S "$here" -B "$tree" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$here/cmake/mingw-i686.cmake" -DOPENYR_OPTIMIZE=ON || exit 1
+fi
+grep -q '^OPENYR_OPTIMIZE:BOOL=ON' "$tree/CMakeCache.txt" || { echo "release.sh: $tree is not configured with OPENYR_OPTIMIZE=ON"; exit 1; }
 flock "$lock" systemd-run --user --scope -q -p MemoryMax=6G nice -n 5 ninja -C "$tree" -j2 app/openyr.exe
 rm -rf "$out"
 mkdir -p "$out/build" "$out/windows/YR-OS" "$out/linux/YR-OS"
@@ -38,7 +45,7 @@ mkdir -p "$out/build" "$out/windows/YR-OS" "$out/linux/YR-OS"
 link=$(ninja -C "$tree" -t commands app/openyr.exe | tail -1)
 case "$link" in
 *" app/gamemd_rsrc.obj "*" -o app/openyr.exe "*) ;;
-*) echo "release.sh: build-win32's link command for app/openyr.exe is not the expected one"; exit 1 ;;
+*) echo "release.sh: $tree's link command for app/openyr.exe is not the expected one"; exit 1 ;;
 esac
 link=$(printf '%s' "$link" | sed -e 's| app/gamemd_rsrc.obj | |' -e "s| -o app/openyr.exe | -o $out/build/openyr.exe |" \
 	-e "s|--out-implib,app/libopenyr.dll.a|--out-implib,$out/build/libopenyr.dll.a|")

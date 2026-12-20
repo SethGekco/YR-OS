@@ -6,11 +6,13 @@
 #   tools/play.sh original    the original executable, for comparison
 #   tools/play.sh update      bring dist/yros up to date without playing,
 #                             full rebuild allowed (the night runs call it)
-#   tools/play.sh freeze      copy build-win32/app/openyr.exe to dist/yros
-#                             as it is (uncommitted work included)
+#   tools/play.sh freeze      copy build-win32-opt/app/openyr.exe to
+#                             dist/yros as it is (uncommitted work included)
 #
 # Update: when src, app and cmake have no uncommitted changes, builds
-# build-win32's openyr.exe (only what changed since its last build, under the
+# build-win32-opt's openyr.exe, the optimized build (OPENYR_OPTIMIZE=ON,
+# configured here the first time; OPENYR_PLAY_TREE names another tree)
+# (only what changed since its last build, under the
 # build lock every build takes) and copies it to dist/yros, with the commit
 # in dist/yros/VERSION (the last commit that changed them). The last good
 # copy is played instead, with a notification saying why, when the code has
@@ -40,6 +42,14 @@ say() {
 
 dist=$here/dist/yros
 late=
+tree=${OPENYR_PLAY_TREE:-$here/build-win32-opt}
+
+# The optimized tree, configured if it is not yet.
+configure() {
+	[ -f "$tree/build.ninja" ] && return 0
+	cmake -S "$here" -B "$tree" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$here/cmake/mingw-i686.cmake" -DOPENYR_OPTIMIZE=ON \
+		>"$dist/configure.log" 2>&1
+}
 
 # update FULL: brings dist/yros up to the newest committed code (above);
 # FULL=1 allows a full rebuild. Sets late to the reason when it could not.
@@ -56,17 +66,18 @@ update() {
 		&& [ "$(cat "$dist/NINJA" 2>/dev/null)" = "$tools" ]; then
 		return
 	fi
-	if [ "$full" != 1 ] && { [ ! -f "$here/build-win32/.ninja_log" ] || [ "$(cat "$dist/NINJA" 2>/dev/null)" != "$tools" ]; }; then
+	if [ "$full" != 1 ] && { [ ! -f "$tree/.ninja_log" ] || [ "$(cat "$dist/NINJA" 2>/dev/null)" != "$tools" ]; }; then
 		late="the build needs a full rebuild, which runs overnight"
 		return
 	fi
+	configure || { late="the optimized build could not be configured (dist/yros/configure.log)"; return; }
 	exec 9>"${XDG_RUNTIME_DIR:-/tmp}/openyr-re-build.lock"
 	if ! flock -n 9; then
 		exec 9>&-
 		late="another build is running"
 		return
 	fi
-	systemd-run --user --scope --quiet -p MemoryMax=10G ninja -C "$here/build-win32" -j6 app/openyr.exe >"$dist/build.log" 2>&1 &
+	systemd-run --user --scope --quiet -p MemoryMax=10G ninja -C "$tree" -j6 app/openyr.exe >"$dist/build.log" 2>&1 &
 	pid=$!
 	sleep 3
 	if kill -0 $pid 2>/dev/null; then
@@ -79,7 +90,7 @@ update() {
 		late="the newest build failed (dist/yros/build.log)"
 		return
 	fi
-	cmp -s "$here/build-win32/app/openyr.exe" "$dist/openyr.exe" || cp -pf "$here/build-win32/app/openyr.exe" "$dist/openyr.exe" || { late="could not copy the build"; return; }
+	cmp -s "$tree/app/openyr.exe" "$dist/openyr.exe" || cp -pf "$tree/app/openyr.exe" "$dist/openyr.exe" || { late="could not copy the build"; return; }
 	echo "$version" >"$dist/VERSION"
 	echo "$tools" >"$dist/NINJA"
 }
@@ -93,8 +104,8 @@ ready() {
 case $engine in
 freeze)
 	mkdir -p "$here/dist/yros"
-	cp -pf "$here/build-win32/app/openyr.exe" "$here/dist/yros/openyr.exe" || exit 2
-	echo "$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M' -- src app cmake CMakeLists.txt) + build-win32 as it is" >"$dist/VERSION"
+	cp -pf "$tree/app/openyr.exe" "$here/dist/yros/openyr.exe" || exit 2
+	echo "$(git -C "$here" log -1 --format='%h %cd' --date=format:'%Y-%m-%d %H:%M' -- src app cmake CMakeLists.txt) + $(basename "$tree") as it is" >"$dist/VERSION"
 	echo "frozen: $(date -r "$here/dist/yros/openyr.exe" '+%Y-%m-%d %H:%M') build in dist/yros"
 	exit 0
 	;;

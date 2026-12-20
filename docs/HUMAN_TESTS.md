@@ -51,6 +51,13 @@ YR OS itself (every mod):
   `play-yros.sh` has run only on this machine. A first run on a clean
   Windows and on another Linux, from unpacking to a skirmish, needs a
   person.
+- **The optimized build** (the commit "Speed up large games", 12-20).
+  The downloads and the play icon now run YR OS built optimized, two
+  to three times as fast in a large game. The game state was checked
+  tick for tick against the original under Wine, but a compiler
+  optimization can still break something no check reached. Play a
+  skirmish and a campaign mission, load a saved game, and watch for
+  anything that the 2026.12.20 download did not do.
 - **Freeze recorder** (2af8ac89). It proves itself only on a real
   freeze: the next time the picture freezes, the `Records` folder of
   the run should hold a dump. Ctrl+Shift+F12 makes one by hand; check

@@ -4607,3 +4607,57 @@ in a game.
 
 **Port:** the file; ShuffleStep's lookup in Udo's Revenge's
 Mission_Attack; the scaling in its Power_Surplus.
+
+## 2026-12-20: speed for large games (exact-arithmetic helpers, plugin answers, optimized build)
+
+**Files:** src/runtime/fpu.h, src/runtime/fpu.cpp, src/library/library.cpp,
+src/score/legacyscore.cpp (one explicit instantiation), CMakeLists.txt
+(OPENYR_OPTIMIZE), tools/play.sh, tools/release.sh, tools/lockstep.sh
+(LOCKSTEP_EXE), README.md, docs/PLUGINS.md. No game behavior changes, so
+nothing is under Fixes::Enabled or Library::Points.
+
+**What:** profiled with the freeze recorder at 200 samples a second in an
+8-player Powder Keg skirmish with 3,600 extra units (path finding is most
+of the time at that size). Three costs were YR OS's own:
+- FPU::Chop_* (the original's round-toward-zero arithmetic) were out of
+  line and asked a mingw thread_local, which goes through
+  __emutls_get_address and pthread_getspecific on every call: a fifth of
+  the time, and the TLS a tenth more. With GCC on x86 the five helpers
+  and Ftol are now inline (OPENYR_FPU_INLINE): in chop mode each is the
+  plain operation; the emulation is Slow_* in fpu.cpp. The chop flag is a
+  TlsAlloc slot read from the thread block (fs:0x18, then +0xE10 + 4 x
+  slot as an ordinary load) on 32-bit Windows, `__thread` elsewhere.
+  Set_Chop_Mode and Nearest set it; it stays per thread
+  (w27_chopmode_test). VC6 keeps the out-of-line functions.
+- Library::Active and the *_Series answers walked the chosen list on
+  every hook: they are now worked out once in Select and Clear (Known).
+- The game and the downloads were built unoptimized (CMAKE_BUILD_TYPE
+  empty). OPENYR_OPTIMIZE=ON adds -O2 -fno-strict-aliasing
+  -fno-delete-null-pointer-checks (the converted code reads through the
+  executable's layouts and tests pointers as it does); release.sh and
+  play.sh now build build-win32-opt with it. GCC -O2 devirtualizes the
+  score screen's Sounds.Clear() into a direct call no unit emitted:
+  legacyscore.cpp instantiates DynamicVectorClass<ScoreSoundClass*>::
+  Clear() (GCC only).
+
+**Checked:** the same seeded game (OPENYR_SEED=4242, 3,600 extra units)
+reached tick 400 in 87 s with the 2026.12.20 download, 83 s unoptimized
+with the first two changes, 41 s optimized without inlining and 30 s
+with all three (tick 1,000 in 125 s; the download reached 473 in the
+same 170 s). tools/lockstep.sh: the default 2-player game the same as
+the original's in every frame with both builds; an 8-player Powder Keg
+skirmish (7 hard AIs, 7,562 frames) keeps the original's synced state
+(the scenario's random numbers, houses, money, objects) in every frame
+with both. Only the unsynced Randomizer::Global parts from the
+original's, at a different frame in each run (26 unoptimized; 121 and
+155 optimized), so it follows timing, not the game. Tests:
+w27_chopmode_test, the A*, bullet, drive, locomotion and aircraft tests,
+library_test and the Alpha/Beta/Gamma/Delta tests, native and win32.
+VC6: astarclass.cpp, bulletclass.cpp, legacyscore.cpp and technothreat.cpp
+byte-match as the baseline. Not on Windows; not a human's game.
+
+**Port:** if Udo's Revenge has the same FPU helpers and plugin lookups,
+the same two changes; build its game with the same -O2 flags (keep
+-fno-strict-aliasing and -fno-delete-null-pointer-checks, and the
+-frounding-math -ffp-contract=off already in CMakeLists.txt) and check it
+with a lockstep run.

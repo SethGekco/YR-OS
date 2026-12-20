@@ -5,6 +5,14 @@ the section of that version into the release's text on GitHub.
 
 ## Unreleased
 
+- Large games run about three times as fast. The downloads are now
+  built optimized (until now they were built unoptimized), and the
+  original's exact arithmetic and the plugin checks cost a fraction of
+  what they did. In an 8-player skirmish with 3,600 extra units hunting
+  each other, under Wine, the first 400 ticks took 30 seconds against 87
+  with 2026.12.20. The game plays out the same: an 8-player skirmish
+  keeps the original's game state in every tick (`tools/lockstep.sh`).
+  To build it yourself, see "Building" in the README.
 - Numbers in rules files are read as the original reads them: YR OS's
   text-to-float reader (`atof`, and `sscanf`'s `%f` behind every float
   key, `Verses=` and the three-number keys) is now the original's own

@@ -229,7 +229,34 @@ OpenGL the same game ran at the same speed with either renderer (drawing
 is capped at 120 pictures a second, a small part of the time); on
 Windows with a graphics card it has not been measured. When the display
 cannot take the game's size, the picture sits at the top left at its own
-size: scaling it is not built.
+size: scaling it is not built. The game's menus are real Windows dialogs
+under the picture, so a scaled picture would put every click in the wrong
+place.
+
+**Large games.** With thousands of units the time goes to the game's
+logic, not to drawing: in a big battle mostly to path finding (routes
+for every moving unit), the rest to targeting and the units' own
+updates. The game draws once a tick, so in such a game the draw rate is
+the tick rate. That logic runs on one core in every build, as in the
+original. Every machine in a network game, and a replay, must make the
+same moves in the same order, and spreading them over cores would change
+the order. What YR OS does instead, with or without this plugin, is make
+that core's work cheaper. The downloads are built optimized, and the
+original's exact arithmetic costs a fraction of what it did. In an
+8-player skirmish with 3,600 extra units hunting each other, under Wine
+on one machine, the first 400 ticks took 30 seconds, against 87 with
+the 2026.12.20 download. The game plays out the same: in
+`tools/lockstep.sh` an 8-player skirmish keeps the original's game state
+in every tick.
+
+Memory: YR OS is a 32-bit program, large-address-aware like the
+original, so it can use up to 4 GB on 64-bit Windows and under Wine
+(2 GB on 32-bit Windows). That 3,600-unit game used about 1 GB, two
+thirds of it the archives kept in memory (`PreloadArchives=`). More
+than 8 players and maps larger than 512 by 512 cells are limits of the
+game's own formats (maps, saves, the network protocol), not of memory or
+the processor. [docs/LIMITS.md](LIMITS.md) lists them for engines that
+change the formats; this plugin does not.
 
 **Archives in memory.** `PreloadArchives=` is how many megabytes of the
 game's archives (its `.mix` files) the plugin reads into memory as the
@@ -294,6 +321,9 @@ ninja -C build-win32 app/openyr.exe
 The full build is large: it takes hours on two cores and up to about
 100 GB of disk, mostly for the test programs. While you work, build only what you
 need: `ninja -C build tests/<name>_test`, or just `app/openyr.exe`.
+That game build is unoptimized, for the debugger. To play or time
+your plugin, add `-DOPENYR_OPTIMIZE=ON` to a game tree of its own (the
+downloads are built so; see the README).
 
 ### The two rules
 

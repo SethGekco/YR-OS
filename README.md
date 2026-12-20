@@ -123,7 +123,15 @@ ninja -C build-win32 app/openyr.exe
 ```
 
 The first line builds and runs the tests (they need no game files); the
-other two build the game, a 32-bit Windows program. With
+other two build the game, a 32-bit Windows program. That build is
+unoptimized, for the tests and the debugger. To play, build it optimized
+(two to three times as fast in a large game; the downloads are built so):
+
+```bash
+cmake -S . -B build-win32-opt -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DOPENYR_OPTIMIZE=ON
+ninja -C build-win32-opt app/openyr.exe
+```
+ With
 `re/gamemd-spawn.exe` (your own copy, never committed) the build links
 the original's resources in; without it, `yros-setup` adds them later.
 `tools/release.sh` makes the two downloads.
