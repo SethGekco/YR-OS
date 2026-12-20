@@ -486,6 +486,15 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
+	if (Delta_Series() >= 6 && Delta6::Sells_Buildings(warhead)) {
+		// Delta 6 (Phobos 0.5): BuildingSell= and BuildingUndeploy= on each
+		// building the effects reach.
+		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+				Delta6::Building_Hit(warhead, techno);
+			}
+		}
+	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl
 			&& (Delta_Series() >= 4 ? Delta4::Attached_Crit(firer, warhead, keys->CritChance) : keys->CritChance) <= 0.0)) {

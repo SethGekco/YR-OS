@@ -24,6 +24,7 @@
 #include "library/library.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
+#include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <algorithm>
@@ -439,6 +440,93 @@ void TestSinkKeys()
 	Library::Clear();
 }
 
+// BuildingSell=, BuildingSell.IgnoreUnsellable= and BuildingUndeploy=.
+void TestBuildingSell()
+{
+	HouseTypeClass & country = *new HouseTypeClass; // kept
+	HouseClass & house = *new HouseClass;           // kept
+	house.Type = &country;
+	WarheadTypeClass * const sell = new WarheadTypeClass("D6BSSELL");   // kept
+	WarheadTypeClass * const force = new WarheadTypeClass("D6BSFORCE"); // kept
+	WarheadTypeClass * const pack = new WarheadTypeClass("D6BSPACK");   // kept
+	BuildingTypeClass & plain = *new BuildingTypeClass("D6BSPLAIN");    // kept
+	BuildingTypeClass & yard = *new BuildingTypeClass("D6BSYARD");      // kept
+	UnitTypeClass & mcv = *new UnitTypeClass("D6BSMCV");                // kept
+	yard.UndeploysInto = &mcv;
+	CCINIClass ini;
+	ini.WriteString("D6BSSELL", "BuildingSell", "yes");
+	ini.WriteString("D6BSFORCE", "BuildingSell", "yes");
+	ini.WriteString("D6BSFORCE", "BuildingSell.IgnoreUnsellable", "yes");
+	ini.WriteString("D6BSPACK", "BuildingUndeploy", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (WarheadTypeClass * warhead : {sell, force, pack}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	FakeBuilding building;
+	building.Owner = &house;
+	building.Location = CoordStruct{10 * 256 + 128, 10 * 256 + 128, 0};
+	auto ready = [&](BuildingTypeClass & type) {
+		building.Type = &type;
+		building.HasBuildUp = true;
+		building.BState = 1;
+		building.CurrentMission = Mission::Guard;
+		building.QueuedMission = Mission::None;
+		building.ArchiveTarget = nullptr;
+		type.Unsellable = false;
+	};
+	auto selling = [&]() {
+		return building.CurrentMission == Mission::Selling || building.QueuedMission == Mission::Selling;
+	};
+
+	read(Library::Id::Delta5);
+	ready(plain);
+	Library::Delta6::Building_Hit(sell, &building);
+	Check("Delta5: not sold", !selling());
+
+	read(Library::Id::Delta6);
+	ready(plain);
+	Library::Delta6::Building_Hit(sell, &building);
+	Check("BuildingSell=yes: sold", selling());
+	ready(plain);
+	plain.Unsellable = true;
+	Library::Delta6::Building_Hit(sell, &building);
+	Check("BuildingSell=yes, Unsellable=yes: not sold", !selling());
+	plain.Unsellable = true;
+	Library::Delta6::Building_Hit(force, &building);
+	Check("IgnoreUnsellable=yes: sold all the same", selling());
+	ready(plain);
+	building.HasBuildUp = false;
+	Library::Delta6::Building_Hit(force, &building);
+	Check("IgnoreUnsellable=yes, no build-up: not sold", !selling());
+	ready(plain);
+	Library::Delta6::Building_Hit(pack, &building);
+	Check("BuildingUndeploy=yes, no UndeploysInto=: nothing", !selling());
+	ready(yard);
+	Library::Delta6::Building_Hit(pack, &building);
+	Check("BuildingUndeploy=yes: packs up on its own cell", selling()
+		&& building.ArchiveTarget == building.GetCell());
+	ready(yard);
+	building.ArchiveTarget = building.GetCell();
+	Library::Delta6::Building_Hit(sell, &building);
+	Check("BuildingSell=yes, an UndeploysInto= one: sold, no cell", selling() && building.ArchiveTarget == nullptr);
+	ready(plain);
+	building.CurrentMission = Mission::Construction;
+	Library::Delta6::Building_Hit(sell, &building);
+	CheckIs("being built: left alone", static_cast<int>(building.QueuedMission), static_cast<int>(Mission::None));
+	FakeUnit tank;
+	Library::Delta6::Building_Hit(sell, &tank);
+	Check("a vehicle: nothing", tank.QueuedMission == Mission::None);
+	building.CurrentMission = Mission::None;
+	building.QueuedMission = Mission::None;
+	building.ArchiveTarget = nullptr;
+	building.Type = &plain;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -453,6 +541,7 @@ int main()
 	TestBunkerable();
 	TestTrackTarget();
 	TestSinkKeys();
+	TestBuildingSell();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

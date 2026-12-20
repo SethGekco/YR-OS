@@ -45,6 +45,7 @@ void Reset()
 	Reset_Sink();
 	Reset_Parasite();
 	Reset_Kill();
+	Reset_Sell();
 	Reset_Combat();
 	Reset_Anims();
 	Reset_Overload();

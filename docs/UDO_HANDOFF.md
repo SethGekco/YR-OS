@@ -4220,3 +4220,29 @@ delta6small_test pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files; the new .cpp is globbed.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) BuildingSell / BuildingUndeploy
+
+**Files:** new src/library/delta6sell.cpp; src/library/delta6.h,
+delta6.cpp (Reset_Sell), library.cpp (Read_Warhead_Type),
+delta2warheads.cpp (Detonated: a loop over Reached like the convert and
+attach-effect loops); tests/delta6small_test.cpp.
+
+**What:** a warhead's `BuildingSell=`, `BuildingSell.IgnoreUnsellable=`
+and `BuildingUndeploy=`, read only when Delta 6 is chosen. Building_Hit
+skips a building in Construction or Selling (current or queued). Sell
+needs HasBuildUp and, unless IgnoreUnsellable, CanBeSold(); an
+UndeploysInto= building that is sold gets ArchiveTarget null so
+Mission_Selling sells it. Undeploy (when it is not sold) sets
+ArchiveTarget to its own cell so Mission_Selling packs it up. Both queue
+Mission::Selling and call NextMission (BuildingClass::Sell(-1) without
+the GenericClick).
+
+**Not built:** `BuildingUndeploy.Leave=`.
+
+**Checked:** delta6small_test, delta2warheads_test, delta4_test and
+w21l_buildingselling_test pass on native and win32. Nothing was checked in
+a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files; the new .cpp is globbed.

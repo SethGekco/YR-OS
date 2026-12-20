@@ -484,6 +484,14 @@ void Kill_Weapons(TechnoClass * victim, ObjectClass * attacker, WarheadTypeClass
 extern void (*Kill_Detonation)(WeaponTypeClass * weapon, Vector3D<int> const & where, TechnoClass * firer,
 	HouseClass * house);
 void Reset_Kill();
+
+// delta6sell.cpp: a warhead's BuildingSell=, BuildingSell.IgnoreUnsellable=
+// and BuildingUndeploy=.
+void Read_Sell_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Sells_Buildings(WarheadTypeClass const * warhead);
+// Delta 2's Detonated: a building the effects reach sold or packed up.
+void Building_Hit(WarheadTypeClass const * warhead, TechnoClass * techno);
+void Reset_Sell();
 void Reset_Looks();
 void Reset_Harvest();
 void Reset_Force();
