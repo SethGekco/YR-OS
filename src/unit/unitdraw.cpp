@@ -5,6 +5,7 @@
 
 #include "library/alpha2.h"
 #include "library/alpha5.h"
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -201,6 +202,10 @@ void UnitClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		// LIBRARY Gamma2 WaterImage= (Ares 0.2): on water the named type,
 		// as UnloadingClass.
 		if (UnitTypeClass * const water = Library::Gamma2::Water_Image(this)) {
+			self->Type = water;
+		}
+		// LIBRARY Beta4 AlternateOnWaterArt= (NPatch Extended).
+		if (UnitTypeClass * const water = Library::Beta4::Water_Art(this)) {
 			self->Type = water;
 		}
 	}

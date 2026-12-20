@@ -7,7 +7,8 @@
 // RegisterDestruction) are checked by the code review. Then batch 2
 // (TestBatch2) batch 3 (TestBatch3),
 // batch 4 (TestBatch4), batch 5 (TestBatch5*),
-// batch 6 (TestBatch6) and batch 7 (TestBatch7).
+// batch 6 (TestBatch6), batch 7 (TestBatch7) and
+// batch 8 (TestBatch8).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -19,6 +20,7 @@
 #include "bullet/bulletclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -801,6 +803,108 @@ void TestBatch7()
 	Platform_ClearComClasses();
 }
 
+// Batch 8: vehicle-to-vehicle deploy (1) and AlternateOnWaterArt= (18).
+void TestBatch8()
+{
+	UnitTypeClass & tankType = *new UnitTypeClass("B4DTANK");   // kept: deploys into B4DTANK2
+	UnitTypeClass & otherType = *new UnitTypeClass("B4DTANK2"); // kept: deploys back
+	UnitTypeClass & plainType = *new UnitTypeClass("B4DPLAIN"); // kept: gamemd's simple deploy
+	UnitTypeClass & apcType = *new UnitTypeClass("B4DAPC");     // kept: AlternateOnWaterArt=yes
+	UnitTypeClass & boatType = *new UnitTypeClass("B4DBOAT");   // kept: the APC's water art
+	for (UnitTypeClass * type : {&tankType, &otherType, &plainType, &apcType, &boatType}) {
+		type->Strength = 100;
+	}
+	tankType.IsSimpleDeployer = true;
+	otherType.IsSimpleDeployer = true;
+	plainType.IsSimpleDeployer = true;
+	tankType.UnloadingClass = &otherType;
+	otherType.UnloadingClass = &tankType;
+	apcType.UnloadingClass = &boatType;
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	CCINIClass rules;
+	rules.WriteString("B4DTANK", "TrueConversion", "yes");
+	rules.WriteString("B4DTANK", "DeployFacing", "2");
+	rules.WriteString("B4DTANK2", "TrueConversion", "yes");
+	rules.WriteString("B4DTANK2", "DeployingFacing", "-2");
+	rules.WriteString("B4DAPC", "AlternateOnWaterArt", "yes");
+	auto read = [&]() {
+		for (UnitTypeClass * type : {&tankType, &otherType, &plainType, &apcType, &boatType}) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+	};
+	FakeUnit unit;
+	unit.Type = &tankType;
+	unit.Owner = &side;
+	unit.Health = 50;
+	FakeUnit plain;
+	plain.Type = &plainType;
+	plain.Owner = &side;
+	FakeUnit apc;
+	apc.Type = &apcType;
+	apc.Owner = &side;
+	apc.Location = CoordStruct{4 * 256 + 128, 4 * 256 + 128, 0};
+	CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{4, 4});
+	LandType const land = cell->Land;
+
+	Library::Clear();
+	read();
+	unit.Deployed = true;
+	Check("unchosen: no conversion", !Library::Beta4::Deploy_Converted(&unit) && unit.Type == &tankType
+		&& unit.Deployed && Library::Beta4::Deploy_Sound(&unit) && Library::Beta4::Deploy_Facing(&unit) == -1);
+	cell->Land = LandType::Water;
+	Check("unchosen: no water art", Library::Beta4::Water_Art(&apc) == nullptr);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		read();
+		unit.Type = &tankType;
+		unit.Deployed = true;
+		unit.Health = 50;
+		if (id == Library::Id::Beta6) {
+			Check("npse2: no TrueConversion=", !Library::Beta4::Deploy_Converted(&unit) && unit.Type == &tankType
+				&& Library::Beta4::Water_Art(&apc) == nullptr && Library::Beta4::Deploy_Facing(&unit) == -1);
+			continue;
+		}
+		Check("deploy: the sound not on each frame", !Library::Beta4::Deploy_Sound(&unit)
+			&& Library::Beta4::Deploy_Sound(&plain));
+		Check("deploy: DeployFacing= read", Library::Beta4::Deploy_Facing(&unit) == 2
+			&& Library::Beta4::Jumpjet_Turns(&unit) && Library::Beta4::Jumpjet_Deploy_Dir(&unit, 160) == 64);
+		DirStruct facing = unit.PrimaryFacing.Current();
+		facing.Raw = 0;
+		unit.PrimaryFacing.SetCurrent(facing);
+		unit.Deploying = false;
+		Check("deploy: turning to it first", Library::Beta4::Deploy_Turn(&unit) == 1 && unit.Deploying);
+		facing.Raw = static_cast<unsigned short>(64 << 8);
+		unit.PrimaryFacing.SetCurrent(facing);
+		Check("deploy: facing it, ready", Library::Beta4::Deploy_Turn(&unit) == 0 && !unit.Deploying);
+		Check("deploy: no facing given, no say", Library::Beta4::Deploy_Turn(&plain) == -1);
+		Check("deploy: becomes its UnloadingClass=", Library::Beta4::Deploy_Converted(&unit) && unit.Type == &otherType
+			&& !unit.Deployed && unit.Health == 50);
+		Check("deploy: no sound of the new type that frame", !Library::Beta4::Deploy_Sound(&unit));
+		Check("deploy: DeployingFacing=-2, a jumpjet lands as it is", !Library::Beta4::Jumpjet_Turns(&unit)
+			&& Library::Beta4::Jumpjet_Deploy_Dir(&unit, 160) == 160);
+		unit.Deployed = true;
+		Check("deploy: and back by its own keys", Library::Beta4::Deploy_Converted(&unit) && unit.Type == &tankType);
+		plain.Deployed = true;
+		Check("deploy: gamemd's simple deploy kept", !Library::Beta4::Deploy_Converted(&plain) && plain.Deployed);
+		tankType.UnloadingClass = nullptr;
+		unit.Deployed = true;
+		Check("deploy: no UnloadingClass=, stays deployed", !Library::Beta4::Deploy_Converted(&unit)
+			&& unit.Type == &tankType && unit.Deployed);
+		tankType.UnloadingClass = &otherType;
+		cell->Land = LandType::Clear;
+		Check("water art: not on land", Library::Beta4::Water_Art(&apc) == nullptr);
+		cell->Land = LandType::Water;
+		Check("water art: its UnloadingClass= on water", Library::Beta4::Water_Art(&apc) == &boatType
+			&& Library::Beta4::Water_Art(&plain) == nullptr);
+	}
+	cell->Land = land;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -1012,6 +1116,7 @@ int main()
 	TestBatch5Buildings();
 	TestBatch6();
 	TestBatch7();
+	TestBatch8();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

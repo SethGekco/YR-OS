@@ -6,6 +6,7 @@
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -855,9 +856,11 @@ void JumpjetLocomotionClass::Process_Descending()
 	UnitClass * const unit = object != nullptr && object->WhatAmI() == AbstractType::Unit ? static_cast<UnitClass *>(object) : nullptr;
 	// LIBRARY Gamma11 DeployDir= (Ares 2.0): only with a DeployingAnim=,
 	// to the type's own direction.
+	// LIBRARY Beta4 DeployFacing= (NPatch Extended): to it, or (-2) not.
 	if (unit != nullptr && unit->Type->IsSimpleDeployer && !foot->IsAttackedByLocomotor // +0x6C4, +0xE13
-		&& (Library::Points ? Library::Gamma11::Turns_To_Deploy(unit) : true)) {
-		int const dir = Library::Points ? Library::Gamma11::Deploy_Dir(unit, Deploy_Dir(RulesClass::Instance))
+		&& (Library::Points ? Library::Gamma11::Turns_To_Deploy(unit) && Library::Beta4::Jumpjet_Turns(unit) : true)) {
+		int const dir = Library::Points ? Library::Beta4::Jumpjet_Deploy_Dir(unit,
+											  Library::Gamma11::Deploy_Dir(unit, Deploy_Dir(RulesClass::Instance)))
 										: Deploy_Dir(RulesClass::Instance);
 		unsigned short const deploy = static_cast<unsigned short>((dir & 0xFF) << 8); // 0x8871E0 +0x48
 		DirStruct facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0

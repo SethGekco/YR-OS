@@ -21,6 +21,8 @@ class CCINIClass;
 class INIClass;
 class ObjectClass;
 class TechnoClass;
+class UnitClass;
+class UnitTypeClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
@@ -259,6 +261,24 @@ bool Cluster_Burst(BulletClass * bullet);
 void Read_Blast_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Blast_Techno(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Blast();
+
+// Batch 8 (beta4deploy.cpp), Beta 4 and 5. Vehicle-to-vehicle deploy (1):
+// an IsSimpleDeployer=yes TrueConversion=yes vehicle deployed becomes its
+// UnloadingClass= for real (Ares's type change), undeployed; its old
+// type's DeploySound= then, not on each frame (Deploy_Sound false).
+bool Deploy_Converted(UnitClass * unit);
+bool Deploy_Sound(UnitClass const * unit);
+// DeployFacing= (DeployingFacing=; -1 not given): a ground vehicle turns
+// to it (0 to 7) before deploying (Deploy_Turn: -1 no say, 0 ready, 1
+// turning); a jumpjet lands turned to it, or (-2) as it is.
+int Deploy_Facing(UnitClass const * unit);
+int Deploy_Turn(UnitClass * unit);
+bool Jumpjet_Turns(UnitClass const * unit);
+int Jumpjet_Deploy_Dir(UnitClass const * unit, int stock);
+// AlternateOnWaterArt= (18): on water drawn as its UnloadingClass=.
+UnitTypeClass * Water_Art(UnitClass const * unit);
+void Read_Deploy_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Deploy();
 
 // Forgets every key read (Library::Clear).
 void Reset();

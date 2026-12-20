@@ -1,5 +1,6 @@
 #include "unit/unitclass.h"
 
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -115,12 +116,17 @@ void UnitClass::Deploy()
 				Library::Delta4::Deploy_Ammo(this);
 				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
 				Library::Gamma11::Deploy_Converted(this);
+				// LIBRARY Beta4 TrueConversion= (NPatch Extended).
+				Library::Beta4::Deploy_Converted(this);
 			}
 		}
 	} else if (!InAir) {
 		// LIBRARY Delta6 DeployDir= (Phobos 0.5): turned to it first, with
 		// or without a DeployingAnim= (-1: any way); -1 before Delta 6.
-		int const turn = Library::Points ? Library::Delta6::Deploy_Turn(this) : -1;
+		// LIBRARY Beta4 DeployFacing= (NPatch Extended), when given.
+		int const turn = Library::Points ? (Library::Beta4::Deploy_Facing(this) >= 0 ? Library::Beta4::Deploy_Turn(this)
+																					   : Library::Delta6::Deploy_Turn(this))
+										 : -1;
 		if (turn == 1) {
 			// Still turning: the deploy waits.
 		} else if (Type->DeployingAnim == nullptr) { // +0x6BC
@@ -130,6 +136,8 @@ void UnitClass::Deploy()
 				Library::Delta4::Deploy_Ammo(this);
 				// LIBRARY Gamma11 Convert.Deploy= (Ares 2.0).
 				Library::Gamma11::Deploy_Converted(this);
+				// LIBRARY Beta4 TrueConversion= (NPatch Extended).
+				Library::Beta4::Deploy_Converted(this);
 			}
 		// LIBRARY Gamma11 DeployDir= (Ares 2.0): turned to it first; Delta3
 		// DeployingAnim.AllowAnyDirection= (Phobos 0.3): not.
@@ -143,7 +151,9 @@ void UnitClass::Deploy()
 	}
 	// Quirk kept: the sound plays on every call that gets this far (each
 	// frame of the deploy). LIBRARY Delta3 (Phobos 0.3): once, deployed.
-	if (GetTechnoType()->DeploySound != -1 && (!Library::Points || Library::Delta3::Deploy_Sound(Deployed))) { // +0x56C
+	// LIBRARY Beta4 (NPatch Extended): a TrueConversion= one's at the end.
+	if (GetTechnoType()->DeploySound != -1
+		&& (!Library::Points || (Library::Delta3::Deploy_Sound(Deployed) && Library::Beta4::Deploy_Sound(this)))) { // +0x56C
 		CoordStruct const where = Location; // +0x9C
 		VocClass::PlayAt(GetTechnoType()->DeploySound, where, nullptr); // 0x7509E0
 	}

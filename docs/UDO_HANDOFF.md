@@ -2798,3 +2798,27 @@ cell itself first); more go round.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 8 (vehicle-to-vehicle deploy)
+
+**Files:** new `src/library/beta4deploy.cpp`; `beta4.h`, `beta4.cpp`.
+Hooks: `unit/unitdeploy.cpp` (both Deployed spots, the turn before a
+deploy, the DeploySound= test), `locomotion/jumpjetlocomotionclass.cpp`
+(Process_Descending's DeployDir turn), `unit/unitdraw.cpp` (beside
+Ares's WaterImage=). Test: `beta4_test` (TestBatch8).
+
+**What it changes (Beta 4, 5):** IsSimpleDeployer=yes plus
+TrueConversion=yes: deployed, the vehicle becomes its UnloadingClass=
+(Gamma11::Change_Type, Ares's conversion; it is shared) and is undeployed;
+the old type's DeploySound= plays once at the end. DeployFacing= /
+DeployingFacing=: 0 to 7 turn first (jumpjets land turned to it), -2 a
+jumpjet lands as it is. AlternateOnWaterArt=yes: on water drawn as the
+UnloadingClass=.
+
+**Judgement calls:** both facing spellings read, DeployFacing= wins; no
+UnloadingClass= leaves it deployed instead of NPExt's internal error.
+
+**Checked:** 12 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

@@ -174,6 +174,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	}
 	Read_Emp_Techno(type, ini);
 	Read_Blast_Techno(type, ini);
+	Read_Deploy_Techno(type, ini);
 	char const * const section = type->ID;
 	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
 		"AIBasePlanningCount", "AIPlanningCount"};
@@ -630,6 +631,7 @@ void Reset()
 	Killing = nullptr;
 	Reset_Emp();
 	Reset_Blast();
+	Reset_Deploy();
 }
 
 } // namespace Beta4
