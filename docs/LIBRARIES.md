@@ -2464,7 +2464,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Purely visual animations and particles excluded from sync checks (0.5) | vanilla fix | planned |
 | Fixed AI team recruitment inconsistency causing underfilled teams (0.5) | vanilla fix | planned |
 | Fixed the issue where tint color RGB mode conversion was incorrect (0.5) | vanilla fix | planned |
-| Fixed the bug that low-air taking off / landing objects will receive twice damage (0.5) | vanilla fix | planned |
+| Fixed the bug that low-air taking off / landing objects will receive twice damage (0.5) | vanilla fix | built 12-19 (MapClass::DamageArea, Delta 6: an object the aircraft tracker listed for a blast above the ground is not listed again from its cell, so something taking off or landing low in its cell is hit once, at the tracker's distance; gamemd hits it once for each list; modelled: the page names no cause; tests/w11a_damage_test.cpp) |
 | Fixed voxel projectile and animation lighting issues (0.5) | vanilla fix | planned |
 | Fixed the bug that techno will get stuck if change owner in tunnel (0.5) | vanilla fix | planned |
 | Fixed incorrect shadow rendering positions for non-Aircraft units with Locomotor=Fly, and for Aircraft units being dragged by warheads with IsLocomotor=yes (0.5) | vanilla fix | planned |

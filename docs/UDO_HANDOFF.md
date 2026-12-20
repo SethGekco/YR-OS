@@ -1690,3 +1690,27 @@ itself only makes it the primary factory.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: low flyers hit once by a blast (2026-12-19)
+
+**Files:**
+- `src/map/mapclass.cpp` (`MapClass::DamageArea`).
+- `tests/w11a_damage_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. For a blast
+above the ground, gamemd first lists what the aircraft tracker finds in
+reach. It then lists what stands in each cell. An aircraft or jumpjet
+taking off or landing is in both lists, so it takes the damage twice.
+
+**What it changes in the game (Delta 6 only):** the cell pass skips
+anything the tracker pass already listed. The object is hit once, at the
+tracker's distance. That covers the cell's own list and, with Delta 4's
+both-levels pass, the other level's list.
+- Modelled: the page names no cause.
+- Multi-cell buildings are still hit once per cell, as in gamemd.
+
+**Checked:** `w11a_damage_test` passes on native and win32. It shows two
+hits before the fix and one after. Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

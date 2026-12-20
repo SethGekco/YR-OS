@@ -57,6 +57,7 @@
 #include "voxelanim/voxelanimtypeclass.h"
 #include "w18a_testqueue.h"
 
+#include <initializer_list>
 #include <vector>
 
 using namespace W10a;
@@ -461,6 +462,25 @@ void TestAir()
 		AircraftTrackerClass::Instance.Remove(&flyer);
 		Check("tracker: no longer listed", Blast(at, 100) == DamageAreaResult::Missed);
 		flyer.InLimbo = true;
+	}
+
+	// Taking off or landing, low in its cell and listed by the tracker:
+	// gamemd hits it twice, once for each list. LIBRARY Delta6 (Phobos
+	// 0.5's fix): once, from the tracker.
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Clear();
+		warhead.CellSpread = 1.0f;
+		Struck lifting(AbstractType::Aircraft);
+		Place(lifting, Centre(5, 5, 100));
+		AircraftTrackerClass::Instance.Add(&lifting);
+		Library::Select(id);
+		Check(id == Library::Id::Delta6 ? "low in the air, delta6: hit once" : "low in the air, delta5: hit twice",
+			Blast(Centre(5, 5, 40), 100) == DamageAreaResult::Hit
+			&& Hits(lifting) == (id == Library::Id::Delta6 ? 1 : 2) && blows.front().Distance == 60);
+		Library::Clear();
+		AircraftTrackerClass::Instance.Remove(&lifting);
+		world.At(5, 5).FirstObject = nullptr;
+		lifting.InLimbo = true;
 	}
 
 	// On a bridge cell a blast more than half a bridge height above the

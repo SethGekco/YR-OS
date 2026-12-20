@@ -11,6 +11,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
@@ -2282,6 +2283,18 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 				coords.Z - flyer->Location.Z)));
 		}
 	}
+	// LIBRARY Delta6 (Phobos 0.5's fix): something taking off or landing
+	// low enough to stand in a cell is listed by the tracker and by its
+	// cell, and so hit twice; the cells skip what the tracker listed.
+	int const flown = Library::Points && Library::Delta6::In_Series() ? groups.Count : 0;
+	auto const listed = [&groups, flown](ObjectClass const * object) {
+		for (int k = 0; k < flown; ++k) {
+			if (groups.Items[k]->Target == object) {
+				return true;
+			}
+		}
+		return false;
+	};
 
 	// On a bridge cell, a blast more than half a bridge height above the
 	// ground strikes what is on the bridge.
@@ -2359,6 +2372,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			if (!object->IsAlive) {
 				continue;
 			}
+			if (listed(object)) { // LIBRARY Delta6
+				continue;
+			}
 			// With HarvesterImmune the rules' harvester types are spared.
 			if (object->WhatAmI() == AbstractType::Unit
 				&& (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::HarvesterImmune)) != 0) { // 0x800
@@ -2426,6 +2442,9 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 						continue;
 					}
 					if (!object->IsAlive) {
+						continue;
+					}
+					if (listed(object)) { // LIBRARY Delta6
 						continue;
 					}
 					// With HarvesterImmune the rules' harvester types are spared.
