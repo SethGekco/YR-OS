@@ -3009,3 +3009,23 @@ does) and spares a bridge.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 19 (repair and building fixes)
+
+**Files:** new `src/library/beta4repair.cpp`; `beta4.h`. Hooks:
+`building/buildingreceive.cpp` (QueryCanEnter's UnitRepair case),
+`techno/technoupdate.cpp` (the house self-heal),
+`building/buildingsmall.cpp` (GetRadialIndicatorRange, after Ares's),
+`building/buildinganims.cpp` (PlayAnim, beside Ares's
+Engineer_Anim_Down). Test: `beta4_test` (TestBatch19).
+
+**What it changes:** fixes 31, 32, 53, 95 (Beta 4 and 5), as the
+LIBRARIES rows say.
+
+**Judgement calls:** fix 31 is the Naval repair building only; fixes 53
+and 95 take Ares's rules (the same mechanism).
+
+**Checked:** 13 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

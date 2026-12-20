@@ -1,0 +1,52 @@
+// Library Beta 4 and Beta 5: NPatch Extended's repair and building fixes
+// (31 no shipyard repair for organic units, 32 aircraft healed by the
+// Machine Shop unless MissileSpawn=yes, 53 the sensor array's ring its
+// SensorsSight, 95 a tech building without its engineer keeps its
+// animations stopped); beta4.h.
+
+#include "library/beta4.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+namespace Library {
+namespace Beta4 {
+
+bool Shipyard_Refuses(BuildingClass const * shipyard, TechnoClass const * from)
+{
+	if (!Fix(31) || shipyard == nullptr || from == nullptr || !shipyard->Type->Naval) {
+		return false;
+	}
+	TechnoTypeClass const * const type = from->GetTechnoType();
+	return type != nullptr && type->Organic;
+}
+
+bool Aircraft_Self_Heals(TechnoClass const * techno)
+{
+	if (!Fix(32) || techno == nullptr || techno->WhatAmI() != AbstractType::Aircraft) {
+		return false;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	return type != nullptr && !type->MissileSpawn;
+}
+
+int Sensor_Radius(BuildingTypeClass const * type)
+{
+	return Fix(53) && type != nullptr && type->SensorArray ? type->SensorsSight : -1;
+}
+
+bool Tech_Anim_Down(BuildingClass const * building, int slot)
+{
+	// Ares's rule (Gamma 6): DisableStuff's stop for the animations that
+	// replace them; a Powered=yes type stops them already.
+	if (!Fix(95) || building == nullptr) {
+		return false;
+	}
+	BuildingTypeClass const * const type = building->Type;
+	return type->NeedsEngineer && !building->HasEngineer && !type->Powered && type->BuildingAnim[slot].Powered;
+}
+
+} // namespace Beta4
+} // namespace Library

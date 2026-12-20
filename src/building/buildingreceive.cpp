@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -353,6 +354,13 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 			AbstractType const kind = from->WhatAmI();
 			if (kind != AbstractType::Unit && from->WhatAmI() != AbstractType::Aircraft) {
 				return RadioCommand::AnswerNegative;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Beta4 fix 31 (NPatch Extended): no shipyard repair
+				// for a dolphin or a squid.
+				if (Library::Beta4::Shipyard_Refuses(this, from)) {
+					return RadioCommand::AnswerNegative;
+				}
 			}
 			return SendCommand(RadioCommand::QueryOnBuilding, from) == RadioCommand::AnswerPositive ? RadioCommand::AnswerNegative
 				: RadioCommand::AnswerPositive;

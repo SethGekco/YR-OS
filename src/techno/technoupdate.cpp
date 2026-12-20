@@ -479,7 +479,9 @@ void TechnoClass::Update()
 		int const health = Health;
 		bool const full = health >= GetTechnoType()->Strength || health == 0; // +0xA0
 		AbstractType const kind = WhatAmI();
-		if (kind == AbstractType::Unit && !GetTechnoType()->Organic && !full) { // +0xD97
+		// LIBRARY Beta4 fix 32 (NPatch Extended): aircraft as vehicles.
+		if ((kind == AbstractType::Unit || (Library::Points && Library::Beta4::Aircraft_Self_Heals(this)))
+			&& !GetTechnoType()->Organic && !full) { // +0xD97
 			if (Unsorted::CurrentFrame % RulesClass::Instance->SelfHealUnitFrames == 0 // +0x38
 				&& Owner->HasUnitsSelfHeal()) { // 0x50D9D0
 				int const missing = GetTechnoType()->Strength - Health;

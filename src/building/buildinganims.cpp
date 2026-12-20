@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma12.h"
 #include "library/gamma6.h"
@@ -109,7 +110,8 @@ void BuildingClass::PlayAnim(char const * animName, BuildingAnimSlot slot, bool 
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma6 (Ares 0.6): a tech building without its engineer
 		// keeps its animations stopped (the damaged art too).
-		if (Library::Gamma6::Engineer_Anim_Down(this, index)) {
+		// LIBRARY Beta4 fix 95 (NPatch Extended): the same rule.
+		if (Library::Gamma6::Engineer_Anim_Down(this, index) || Library::Beta4::Tech_Anim_Down(this, index)) {
 			anim->PowerDown();
 		}
 	}

@@ -604,8 +604,8 @@ followed and the row says so.
 | Fix 28. Ctrl+Alt on a unit still warping in gives the guard cursor | fix | planned |
 | Fix 29. Passengers escape a helicopter destroyed on the ground | fix | planned |
 | Fix 30. Tanya and Boris stop attacking a building that became friendly | fix | planned |
-| Fix 31. Dolphins and squids are not repaired by shipyards | fix | planned |
-| Fix 32. Aircraft are repaired by the Machine Shop unless MissileSpawn=yes | fix | planned |
+| Fix 31. Dolphins and squids are not repaired by shipyards | fix | built 12-20 (beta4repair.cpp; BuildingClass::ReceiveCommand's QueryCanEnter): a Naval UnitRepair building (the shipyard) refuses an Organic=yes unit, so dolphins and squids are not repaired there (and get no enter cursor on it). Beta 4 and 5. Not checked in a game |
+| Fix 32. Aircraft are repaired by the Machine Shop unless MissileSpawn=yes | fix | built 12-20 (beta4repair.cpp; TechnoClass::Update's self-heal): aircraft heal as vehicles do while the house has a UnitsGainSelfHeal building (the Machine Shop), unless MissileSpawn=yes. Beta 4 and 5. Not checked in a game |
 | Fix 33. A spy entering a friendly building is not kicked out | fix | planned |
 | Fix 34. A red-health Battle Bunker can be garrisoned | fix | built 12-20 (beta4shared.cpp; BuildingClass::CanBeOccupiedBy, beside Ares's): a garrisonable building at red health takes infantry unless its TechLevel is -1 (the civilian ones that throw occupants out). Beta 4 to 6. Not checked in a game |
 | Fix 35. The Repair IFV does not repair the building under it | fix | planned |
@@ -626,7 +626,7 @@ followed and the row says so.
 | Fix 50. No Alt-forced fighter landing on any building | fix | planned |
 | Fix 51. SEALs and Tanya in an OpenTopped vehicle play no water sounds at shores | fix | built 12-20 (Gamma 1's, InfantryClass::PlayAnim): Beta 4 to 6. Sound untested |
 | Fix 52. Occupants blocked from leaving do not empty the building | fix | built 12-20 (beta4shared.cpp; BuildingClass::EjectOccupants, beside Phobos's): occupants with nowhere to go stay in a standing building. Beta 4 to 6. Not checked in a game |
-| Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | planned |
+| Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | built 12-20 (beta4repair.cpp; BuildingClass::GetRadialIndicatorRange): a SensorArray's placement ring is its SensorsSight, as Ares's (Gamma 5). Beta 4 and 5. Not checked in a game |
 | Fix 54. No endless burst fire after a stop or a lost target | fix | planned |
 | Fix 55. Promotion cost ratio from each side's own owner (Industrial Plant) | fix | built 12-20 (beta4score.cpp; TechnoClass::RegisterDestruction): the experience's cost ratio from the earner's own house (its Industrial Plant), not the victim's. Beta 4 and 5. Not checked in a game |
 | Fix 56. A defeated player's garrisoned civilian buildings emptied, tech buildings back to civilians, not destroyed | fix | built 12-20 (beta4defeat.cpp; HouseClass::DestroyAll, after Ares's ReturnStructures): in a multiplayer game a defeated player's garrisonable (CanBeOccupied) or capturable building has its occupants killed and goes to the first house of the Civilian side. Beta 4 and 5. Not checked in a game |
@@ -666,7 +666,7 @@ followed and the row says so.
 | Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError, which the cursor, orders and force-fire ask): poison on ImmuneToPoison, psychic damage on ImmuneToPsionicWeapons, RadLevel= on ImmuneToRadiation, DoesntAffectEnemies=, RockPatch ImmunityType= (Alpha 5); the secondary refused when the primary cannot; Beta 4 and 5 (Beta 6: also MindControl on ImmuneToPsionics, no secondary rule). Force-fire refused too (modelled: the manual names the cursor and the order). Not checked in a game |
 | Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | built 12-20 in part (Gamma 1's, AircraftClass::Drop_Paratrooper: vehicles centred; Beta 4 to 6). One killed in the air blocking its cell: planned. Not checked in a game |
 | Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | built 12-20 (beta4mind.cpp; TechnoClass::ReceiveDamage's SlaveManagerClass::Killed): a master killed by no unit frees its slaves to the attacking house (gamemd: civilians). Beta 4 to 6. Not checked in a game |
-| Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | planned |
+| Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | built 12-20 (beta4repair.cpp; BuildingClass::PlayAnim): a NeedsEngineer building without its engineer keeps its Powered animations stopped, the damaged ones too, so a neutral oil derrick's arm (any tech building) does not start at half health; Ares's rule (Gamma 6). Beta 4 and 5. Not checked in a game |
 | Fix 96. A crashing Rocketeer cannot be attacked and does no damage below | fix | planned |
 | Fix 98. Anti-air missiles chasing a cruise missile that self-destructs in the air do not follow it to its target | fix | planned |
 | Fix 99. Missiles at an aircraft killed while landing do not hit its landing place | fix | planned |

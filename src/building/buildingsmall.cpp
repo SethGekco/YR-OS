@@ -175,6 +175,11 @@ int BuildingClass::GetRadialIndicatorRange()
 		if (sensors != -1) {
 			return sensors;
 		}
+		// LIBRARY Beta4 fix 53 (NPatch Extended): the same ring.
+		int const npext = Library::Beta4::Sensor_Radius(type);
+		if (npext != -1) {
+			return npext;
+		}
 	}
 	if (type->SensorArray || type->CloakGenerator) { // +0x16C8, +0x16C7
 		return static_cast<signed char>(type->CloakRadiusInCells); // +0x1707

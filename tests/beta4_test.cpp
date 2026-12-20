@@ -10,8 +10,9 @@
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
-// batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15) and
-// batch 16 (TestBatch16), batch 17 (TestBatch17) and batch 18 (TestBatch18).
+// batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
+// batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18) and
+// batch 19 (TestBatch19).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -1621,6 +1622,78 @@ void TestBatch18()
 	shore->Land = shoreLand;
 }
 
+// Batch 19: repair and building fixes (31, 32, 53, 95).
+void TestBatch19()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BuildingTypeClass & yardType = *new BuildingTypeClass("B4NAVYD"); // kept
+	yardType.UnitRepair = true;
+	yardType.Naval = true;
+	BuildingTypeClass & depotType = *new BuildingTypeClass("B4DEPOT"); // kept
+	depotType.UnitRepair = true;
+	FakeBuilding yard;
+	yard.Type = &yardType;
+	yard.Owner = &side;
+	FakeBuilding depot;
+	depot.Type = &depotType;
+	depot.Owner = &side;
+	UnitTypeClass & dolphinType = *new UnitTypeClass("B4DOLPH"); // kept
+	dolphinType.Organic = true;
+	UnitTypeClass & shipType = *new UnitTypeClass("B4DEST"); // kept
+	FakeUnit dolphin;
+	dolphin.Type = &dolphinType;
+	dolphin.Owner = &side;
+	FakeUnit ship;
+	ship.Type = &shipType;
+	ship.Owner = &side;
+	AircraftTypeClass & jetType = *new AircraftTypeClass("B4HARR"); // kept
+	AircraftTypeClass & rocketType = *new AircraftTypeClass("B4V3RKT"); // kept
+	rocketType.MissileSpawn = true;
+	FakeAircraft jet;
+	jet.Type = &jetType;
+	jet.Owner = &side;
+	FakeAircraft rocket;
+	rocket.Type = &rocketType;
+	rocket.Owner = &side;
+	BuildingTypeClass & sensorType = *new BuildingTypeClass("B4SENSOR"); // kept
+	sensorType.SensorArray = true;
+	sensorType.SensorsSight = 9;
+	sensorType.CloakRadiusInCells = 4;
+	BuildingTypeClass & derrickType = *new BuildingTypeClass("B4DERRICK"); // kept
+	derrickType.NeedsEngineer = true;
+	derrickType.BuildingAnim[1].Powered = true;
+	derrickType.BuildingAnim[2].Powered = false;
+	FakeBuilding derrick;
+	derrick.Type = &derrickType;
+	derrick.Owner = &side;
+
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Shipyard_Refuses(&yard, &dolphin) && !Library::Beta4::Aircraft_Self_Heals(&jet)
+		&& Library::Beta4::Sensor_Radius(&sensorType) == -1 && !Library::Beta4::Tech_Anim_Down(&derrick, 1));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 31: a shipyard refuses a dolphin", Library::Beta4::Shipyard_Refuses(&yard, &dolphin) == npext);
+		Check("fix 31: a ship as before", !Library::Beta4::Shipyard_Refuses(&yard, &ship));
+		Check("fix 31: a depot as before", !Library::Beta4::Shipyard_Refuses(&depot, &dolphin));
+		Check("fix 32: an aircraft heals", Library::Beta4::Aircraft_Self_Heals(&jet) == npext);
+		Check("fix 32: not a MissileSpawn one", !Library::Beta4::Aircraft_Self_Heals(&rocket));
+		Check("fix 32: a vehicle is gamemd's own case", !Library::Beta4::Aircraft_Self_Heals(&ship));
+		Check("fix 53: the ring is SensorsSight", Library::Beta4::Sensor_Radius(&sensorType) == (npext ? 9 : -1));
+		Check("fix 53: another building as before", Library::Beta4::Sensor_Radius(&yardType) == -1);
+		derrick.HasEngineer = false;
+		Check("fix 95: no engineer, stopped", Library::Beta4::Tech_Anim_Down(&derrick, 1) == npext);
+		Check("fix 95: an unpowered slot as before", !Library::Beta4::Tech_Anim_Down(&derrick, 2));
+		derrick.HasEngineer = true;
+		Check("fix 95: with its engineer, running", !Library::Beta4::Tech_Anim_Down(&derrick, 1));
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -1843,6 +1916,7 @@ int main()
 	TestBatch16();
 	TestBatch17();
 	TestBatch18();
+	TestBatch19();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

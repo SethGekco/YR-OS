@@ -416,6 +416,18 @@ HouseClass * Dominator_House(HouseClass * dominator, HouseClass * stock);
 bool Ground_Illegal(TechnoClass const * techno, AbstractClass * target);
 bool No_Prone(InfantryClass * infantry);
 
+// Batch 19 (beta4repair.cpp). Fix 31: a Naval UnitRepair building (the
+// shipyard) refuses an Organic unit (dolphin, squid). Fix 32: aircraft
+// heal as vehicles do with the house's UnitsGainSelfHeal building, unless
+// MissileSpawn=yes. Fix 53: a SensorArray's placement ring is its
+// SensorsSight (Ares's Gamma 5 rule). Fix 95: a NeedsEngineer building
+// without its engineer keeps its Powered animations stopped, the damaged
+// ones too (Ares's Gamma 6 rule).
+bool Shipyard_Refuses(BuildingClass const * shipyard, TechnoClass const * from);
+bool Aircraft_Self_Heals(TechnoClass const * techno);
+int Sensor_Radius(BuildingTypeClass const * type);
+bool Tech_Anim_Down(BuildingClass const * building, int slot);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 
