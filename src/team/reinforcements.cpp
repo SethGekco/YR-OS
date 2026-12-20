@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/alpha4.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -176,15 +177,22 @@ FootClass * CreateGroup(TeamTypeClass * type)
 				// fild, then fstp to a float (chopped).
 				object->Tiberium.AddAmount(FPU::Chop_To_Float(static_cast<double>(objectType->Storage)), 0); // +0x33C; 0x6C9690
 			}
+			// LIBRARY Delta6 (Phobos 0.5's fix): no promotion for a type
+			// that is not Trainable=.
+			bool const promote = !(Library::Points && Library::Delta6::In_Series() && !objectType->Trainable);
 			switch (type->VeteranLevel) { // +0xA0
 			case 0:
 				object->Veterancy.SetRookie(true); // +0x150; 0x750060
 				break;
 			case 2:
-				object->Veterancy.SetVeteran(true); // 0x750090
+				if (promote) {
+					object->Veterancy.SetVeteran(true); // 0x750090
+				}
 				break;
 			case 3:
-				object->Veterancy.SetElite(true); // 0x7500B0
+				if (promote) {
+					object->Veterancy.SetElite(true); // 0x7500B0
+				}
 				break;
 			default:
 				break;

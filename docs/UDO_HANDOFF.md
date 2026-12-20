@@ -1448,3 +1448,34 @@ RepairStep) and WalkRate=0. YR OS's `FIX RepairStepCostZero` and
 checked in a game.
 
 **Port:** yes, with Delta 6. It touches three engine files.
+
+### Delta 6: trigger promotions, passive tech buildings' threat (2026-12-19)
+
+**Files:**
+- `src/team/reinforcements.cpp` (the group maker).
+- `src/library/delta6fixes.cpp` (new) and `src/library/delta6.h`.
+- `src/techno/technoclass.cpp` (`GetThreatValue`).
+- Tests: `tests/w14a_reinforce_test.cpp` and
+  `tests/technothreat_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** These are vanilla fixes from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):**
+- **Trigger-made teams:** a TeamType's `VeteranLevel=2` or `3` no longer
+  promotes a type with `Trainable=no`. `VeteranLevel=0` still makes
+  rookies.
+- **Tech buildings:** a `NeedsEngineer=` building owned by a
+  `MultiplayPassive=` house poses no threat (0), whatever its
+  `ThreatPosed=`.
+  - Modelled: a garrisoned or bunker building keeps gamemd's value.
+
+**No change** for the 0.5 fix to script actions 56 and 57 (superweapons
+3 and 4 fired by index). Delta 4's `AI_Fire_Index` already fires the
+chosen weapons by their own index from Delta 4 on.
+
+**Checked:** both tests pass on native and win32.
+`w13u_technoslots_test` and `w12u_baseattack_test` pass on native.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches two engine files.

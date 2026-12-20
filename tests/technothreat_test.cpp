@@ -10,7 +10,9 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "rules/rulesclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -68,6 +70,29 @@ int main()
 		b.BunkerLinkedItem = &tank;
 		Check("a bunker: the unit's type's", b.GetThreatValue() == 33);
 		b.BunkerLinkedItem = nullptr;
+
+		// LIBRARY Delta6 (Phobos 0.5's fix): a NeedsEngineer= building of
+		// a MultiplayPassive= house poses none.
+		HouseTypeClass passiveType;
+		passiveType.MultiplayPassive = true;
+		HouseClass neutral;
+		neutral.Type = &passiveType;
+		b.Owner = &neutral;
+		buildingType.NeedsEngineer = true;
+		Check("a passive house's tech building (gamemd's)", b.GetThreatValue() == 10);
+		Library::Select(Library::Id::Delta6);
+		Check("delta6: a passive house's tech building, none", b.GetThreatValue() == 0);
+		passiveType.MultiplayPassive = false;
+		Check("delta6: a player's tech building, its type's", b.GetThreatValue() == 10);
+		passiveType.MultiplayPassive = true;
+		buildingType.NeedsEngineer = false;
+		Check("delta6: a passive house's plain building, its type's", b.GetThreatValue() == 10);
+		buildingType.NeedsEngineer = true;
+		b.Occupants.AddItem(&first);
+		Check("delta6: garrisoned, the occupants'", b.GetThreatValue() == 7);
+		b.Occupants.Clear();
+		Library::Clear();
+		b.Owner = nullptr;
 	}
 
 	// IsNotWarpingIn and GetDefaultSpeed.

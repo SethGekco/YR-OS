@@ -2424,7 +2424,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the bug that naval ship will sink even they destroyed in air (0.5) | vanilla fix | planned |
 | Fixed MPDebug timer displaying when debug’s visibility is off (0.5) | vanilla fix | planned |
 | Fixed the issue that units will goto farest location if target is closer than MinimumRange (0.5) | vanilla fix | planned |
-| Fixed a bug where units can be promoted when created via trigger actions even if they have Trainable=false (0.5) | vanilla fix | planned |
+| Fixed a bug where units can be promoted when created via trigger actions even if they have Trainable=false (0.5) | vanilla fix | built 12-19 (Reinforcements' group maker, Delta 6: a TeamType's VeteranLevel=2 or 3 promotes only Trainable= types; level 0 still makes rookies; tests/w14a_reinforce_test.cpp) |
 | Fixed the issue where non-repairer units needed sensors to attack cloaked friendly units (0.5) | vanilla fix | planned |
 | Fixed an issue that rockets do not consider the destination altitude during climbing (0.5) | vanilla fix | planned |
 | Fixed the bug that if object has been removed from LogicClass in Update(), next object will be skip (0.5) | vanilla fix | built 12-19 (LogicClass::Update's object loop, Delta 6: an object Update took out of the logic, itself or one before it, leaves the next one at its index, which is updated in its turn; tests/w17m_logic_test.cpp) |
@@ -2439,8 +2439,8 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed an issue that retaliation will make the unit keep switching among multiple targets with the same amount of threat (0.5) | vanilla fix | planned |
 | Fixed the bug that cause technos teleport to cell 0,0 by ChronoSphere superweapon (0.5) | vanilla fix | planned |
 | Fixed the bug that techno in attack move will move to target if it cannot attack it (0.5) | vanilla fix | planned |
-| Fixed the bug in AI scripts 56 and 57 that forced the launch of superweapons with index numbers 3 and 4 (0.5) | vanilla fix | planned |
-| Buildings with NeedsEngineer=true are now considered to have threat value of 0 under ownership of MultiplayPassive=true houses regardless of their ThreatPosed value (0.5) | vanilla fix | planned |
+| Fixed the bug in AI scripts 56 and 57 that forced the launch of superweapons with index numbers 3 and 4 (0.5) | vanilla fix | built 12-19 (no change: Delta 4's AI_Fire_Index already fires the chosen weapons by their own index from Delta 4 on, see the Delta 4 AIChronoSphereSW= row) |
+| Buildings with NeedsEngineer=true are now considered to have threat value of 0 under ownership of MultiplayPassive=true houses regardless of their ThreatPosed value (0.5) | vanilla fix | built 12-19 (delta6fixes.cpp No_Threat, TechnoClass::GetThreatValue, Delta 6: such a building poses 0 where gamemd reads its ThreatPosed=; modelled: a garrisoned or bunker building keeps gamemd's value; tests/technothreat_test.cpp) |
 | Fixed the issue where the AI’s regular targeting would also target garrisonable buildings (0.5) | vanilla fix | planned |
 | Fixed the issue that the move mission of the jumpjet does not end correctly (0.5) | vanilla fix | planned |
 | AI team garrison scripts now re-evaluate destination immediately instead of trying to garrison ungarrisonable building before changing target (0.5) | vanilla fix | planned |

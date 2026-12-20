@@ -12,6 +12,7 @@ class BulletTypeClass;
 class CCINIClass;
 class FootClass;
 class INIClass;
+class TechnoClass;
 class TechnoTypeClass;
 class UnitClass;
 class WarheadTypeClass;
@@ -77,6 +78,10 @@ int Paradrop_Mission(FootClass const * foot);
 void Read_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
 int Deploy_Facing(UnitClass const * unit);
 int Deploy_Turn(UnitClass * unit);
+
+// A NeedsEngineer= building of a MultiplayPassive= house poses no threat
+// (delta6fixes.cpp; TechnoClass::GetThreatValue): false before Delta 6.
+bool No_Threat(TechnoClass const * techno);
 
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();

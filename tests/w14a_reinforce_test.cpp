@@ -364,6 +364,44 @@ void TestCreateGroup()
 	DeleteAlive();
 	DeleteTeams(kit.team);
 
+	// LIBRARY Delta6 (Phobos 0.5's fix): a type that is not Trainable= is
+	// not promoted (before Delta 6 it is). (The kit's bare types start
+	// with Trainable off.)
+	kit.truck->Trainable = true;
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		kit.tank->Made.clear();
+		kit.truck->Made.clear();
+		kit.tank->Trainable = false;
+		Library::Clear();
+		Library::Select(id);
+		Reinforcements::CreateGroup(&kit.team);
+		Library::Clear();
+		bool const delta6 = id == Library::Id::Delta6;
+		if (kit.tank->Made.size() == 2 && kit.truck->Made.size() == 1) {
+			Check(delta6 ? "delta6 group: an untrainable tank stays a rookie" : "delta5 group: an untrainable tank promoted",
+				kit.tank->Made[0]->Veterancy.IsVeteran() != delta6 && kit.tank->Made[1]->Veterancy.IsVeteran() != delta6);
+			Check("delta5/6 group: the trainable truck promoted", kit.truck->Made[0]->Veterancy.IsVeteran());
+		} else {
+			Check("delta5/6 group: made", false);
+		}
+		DeleteAlive();
+		DeleteTeams(kit.team);
+	}
+	kit.team.VeteranLevel = 3;
+	kit.tank->Made.clear();
+	kit.truck->Made.clear();
+	kit.tank->Trainable = false;
+	Library::Select(Library::Id::Delta6);
+	Reinforcements::CreateGroup(&kit.team);
+	Library::Clear();
+	Check("delta6 group: no elite for an untrainable tank", kit.tank->Made.size() == 2
+		&& !kit.tank->Made[0]->Veterancy.IsElite() && kit.truck->Made.size() == 1 && kit.truck->Made[0]->Veterancy.IsElite());
+	kit.tank->Trainable = false;
+	kit.truck->Trainable = false;
+	kit.team.VeteranLevel = 2;
+	DeleteAlive();
+	DeleteTeams(kit.team);
+
 	// Library Delta 4 (Phobos 0.4): an OpenTopped Gunner truck made loaded
 	// is set up as if the tanks had boarded: their Transporter, open-topped
 	// and in the logic layer, the one aboard longest (made first, last in

@@ -931,6 +931,11 @@ int TechnoClass::GetThreatValue() const
 		if (BunkerLinkedItem != nullptr) {
 			return BunkerLinkedItem->GetTechnoType()->ThreatPosed;
 		}
+		// LIBRARY Delta6 (Phobos 0.5's fix): a NeedsEngineer= building of
+		// a MultiplayPassive= house poses none.
+		if (Library::Points && Library::Delta6::No_Threat(this)) {
+			return 0;
+		}
 	}
 	return type->ThreatPosed;
 }
