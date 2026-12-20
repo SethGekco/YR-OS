@@ -391,6 +391,10 @@ bool Attacks_At_Once(TechnoClass const * owner);
 double Plant_Cost(HouseClass const * house, TechnoTypeClass const * type);
 int Factory_Count(HouseClass const * house, int kind, bool naval);
 bool Gives_Build_Area(BuildingTypeClass const * placing, ObjectClass const * neighbour);
+// Delta 6 (Phobos 0.5) Adjacent.Disallowed.Prohibit=: whether a building
+// of a disallowed type near `placing`'s footprint at `center` forbids the
+// place for house `houseIndex` (delta4production.cpp).
+bool Prohibits_Placement(BuildingTypeClass const * placing, int houseIndex, CellStruct const * center);
 void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Production();
 

@@ -302,6 +302,11 @@ bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, 
 			}
 		}
 	}
+	// LIBRARY Delta6 Adjacent.Disallowed.Prohibit= (Phobos 0.5): a building
+	// of a disallowed type within reach forbids the place.
+	if (Library::Points && passes && Library::Delta4::Prohibits_Placement(building, houseIndex, center)) {
+		passes = false;
+	}
 	return passes;
 }
 

@@ -521,6 +521,7 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass * type, INIClass * ini)
 			Delta4::Read_Designator_Shown(type, ini);
 			Delta4::Read_Super_Tab(type, ini);
 			Delta4::Read_Weed_Super_Keys(type, ini);
+			Delta6::Read_Looks_Super(type, ini);
 		}
 		Id const id = As_Alpha(Chosen[index]);
 		switch (id) {

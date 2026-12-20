@@ -1,8 +1,9 @@
 // Library Delta 6 (Phobos 0.5): delta6overload.cpp and delta6looks.cpp.
 // The Mastermind's overload per type, RadarInvisibleToHouse=,
-// LaserTargetColor= and AirstrikeLineColor= (the hooks in
-// HandleOverload, the radar's objects, the airstrike tints and
-// DrawFlickerLine are checked by the code review).
+// LaserTargetColor=, AirstrikeLineColor= and the superweapon timers in
+// percent (the hooks in HandleOverload, the radar's objects, the airstrike
+// tints, DrawFlickerLine and TacticalClass::Render's countdowns are
+// checked by the code review; DrawTimer's text by w12u_drawtimer_test).
 
 #include "w10a_world.h"
 #include "w27c2_systems.h"
@@ -14,6 +15,8 @@
 #include "ini/cciniclass.h"
 #include "library/delta6.h"
 #include "library/library.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -207,6 +210,67 @@ void TestStrike()
 	Library::Clear();
 }
 
+void TestTimer()
+{
+	SuperWeaponTypeClass & own = *new SuperWeaponTypeClass("D6LSWOWN"); // kept
+	SuperWeaponTypeClass & plain = *new SuperWeaponTypeClass("D6LSWPLAIN"); // kept
+	SuperWeaponTypeClass & off = *new SuperWeaponTypeClass("D6LSWOFF"); // kept
+	own.RechargeTime = 900;
+	plain.RechargeTime = 300;
+	off.RechargeTime = 600;
+	CCINIClass ini;
+	ini.WriteString("D6LSWOWN", "ShowTimer.Percentage", "yes");
+	ini.WriteString("D6LSWOFF", "ShowTimer.Percentage", "no");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (SuperWeaponTypeClass * type : {&own, &plain, &off}) {
+			Library::Read_Super_Weapon_Type(type, &ini);
+		}
+	};
+	auto super = [](SuperClass & made, SuperWeaponTypeClass * type) {
+		made.Type = type;
+		made.CustomChargeTime = -1;
+	};
+	SuperClass ownSuper{};
+	super(ownSuper, &own);
+	SuperClass plainSuper{};
+	super(plainSuper, &plain);
+	SuperClass offSuper{};
+	super(offSuper, &off);
+	using Library::Delta6::Timer_Percent;
+
+	read(Library::Id::Delta5);
+	CheckIs("delta5: the time", Timer_Percent(&ownSuper, 450), -1);
+	read(Library::Id::Delta6);
+	CheckIs("delta6: ShowTimer.Percentage=yes: half", Timer_Percent(&ownSuper, 450), 50);
+	CheckIs("delta6: ... charged", Timer_Percent(&ownSuper, 0), 100);
+	CheckIs("delta6: ... just started", Timer_Percent(&ownSuper, 900), 0);
+	CheckIs("delta6: ... one frame in: cut to 0", Timer_Percent(&ownSuper, 899), 0);
+	CheckIs("delta6: ... a frame to go: cut to 99", Timer_Percent(&ownSuper, 1), 99);
+	CheckIs("delta6: ... more left than the whole: 0", Timer_Percent(&ownSuper, 2000), 0);
+	ownSuper.CustomChargeTime = 90;
+	CheckIs("delta6: ... a custom charge time", Timer_Percent(&ownSuper, 45), 50);
+	ownSuper.CustomChargeTime = 0;
+	CheckIs("delta6: ... no recharge time: 100", Timer_Percent(&ownSuper, 0), 100);
+	ownSuper.CustomChargeTime = -1;
+	CheckIs("delta6: not given, [AudioVisual] no: the time", Timer_Percent(&plainSuper, 100), -1);
+	ini.WriteString("AudioVisual", "SuperWeaponTimer.Percentage", "yes");
+	read(Library::Id::Delta6);
+	CheckIs("delta6: [AudioVisual] yes: two thirds cut", Timer_Percent(&plainSuper, 100), 66);
+	CheckIs("delta6: its own no over [AudioVisual]'s yes", Timer_Percent(&offSuper, 100), -1);
+	CheckIs("delta6: its own yes", Timer_Percent(&ownSuper, 300), 66);
+	CheckIs("delta6: no weapon", Timer_Percent(nullptr, 0), -1);
+	Library::Delta6::Set_Timer_Percent(42);
+	CheckIs("the handed percentage", Library::Delta6::Timer_Percent_Now(), 42);
+	Library::Clear();
+	CheckIs("cleared: none", Library::Delta6::Timer_Percent_Now(), -1);
+	read(Library::Id::Delta5);
+	CheckIs("delta5: [AudioVisual] yes unread", Timer_Percent(&plainSuper, 100), -1);
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -215,6 +279,7 @@ int main()
 	TestOverload(world);
 	TestRadar();
 	TestStrike();
+	TestTimer();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

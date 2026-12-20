@@ -10,6 +10,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "platform/wprintf.h"
@@ -58,8 +59,18 @@ void TacticalClass::DrawTimer(int index, ColorScheme * scheme, int seconds, Wide
 		Format(label, u"%s  ", text);                          // 0x842ACC
 		Format(time, u"%02d:%02d", minutes, secs);            // 0x842A80
 	}
+	// LIBRARY Delta6 SuperWeaponTimer.Percentage=, ShowTimer.Percentage=
+	// (Phobos 0.5): a superweapon's charge in percent in place of the time
+	// ("%%" twice over: the text is formatted again when it is printed).
+	// It is measured as it is printed, with one '%'.
+	WideChar printed[256];
+	bool const percent = Library::Points && Library::Delta6::Timer_Percent_Now() >= 0;
+	if (percent) {
+		Format(time, u"%d%%%%", Library::Delta6::Timer_Percent_Now());
+		Format(printed, u"%d%%", Library::Delta6::Timer_Percent_Now());
+	}
 	int width = 0;
-	font->GetTextDimension(time, &width, nullptr, DSurface::ViewBounds.Width); // 0x886FA8
+	font->GetTextDimension(percent ? printed : time, &width, nullptr, DSurface::ViewBounds.Width); // 0x886FA8
 
 	ColorScheme * timeScheme = scheme;
 	if (seconds == 0 && blinkTimer != nullptr && blinkState != nullptr) {

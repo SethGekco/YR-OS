@@ -48,6 +48,12 @@ the section of that version into the release's text on GitHub.
   the original's fastest speed. See "Performance" in `docs/PLUGINS.md`.
 - A network test that read the real clock and failed now and then on a
   busy machine (`w23u_exitwait_test`) now holds its clock still.
+- Phobos 0.5 (`Delta6`): `Adjacent.Disallowed.Prohibit=` and
+  `.ProhibitDistance=` (a building of a disallowed type nearby refuses
+  the place, even beside one that gives the area), and superweapon
+  timers in percent (`[AudioVisual] SuperWeaponTimer.Percentage=`, a
+  superweapon's own `ShowTimer.Percentage=`). Tested by unit tests only,
+  not in a game.
 - Phobos 0.5 (`Delta6`): six more keys on earlier features:
   `PowerPlantEnhancer.MaxCount=`, `FactoryPlant.MaxCount=`,
   `[CombatDamage] AllowBerzerkOnAllies=`, `ParadropDelay=` and

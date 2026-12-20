@@ -12,7 +12,14 @@
 // the kind less its excluded ones on the map). Adjacent.Allowed=,
 // Adjacent.Disallowed= (lists of BuildingTypes): the buildings this one
 // may be placed off; NoBuildAreaOnBuildup= (no): yes is no build area
-// next to it while it shows its buildup. The player's placement check
+// next to it while it shows its buildup. Delta 6 (Phobos 0.5):
+// Adjacent.Disallowed.Prohibit= (no): yes, a building of an
+// Adjacent.Disallowed= type within reach forbids the place even when
+// another building gives the area; within
+// Adjacent.Disallowed.ProhibitDistance= cells (0) when above 0, else
+// Adjacent=. Only the buildings that could give the area are asked: the
+// house's own, and an ally's under BuildOffAlly (modelled; the page does
+// not say whose). The player's placement check
 // (DisplayClass::PassesProximityCheck); the computer's own base planning
 // is not asked (modelled).
 //
@@ -27,8 +34,11 @@
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
+#include "map/mapclass.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/stricmp.h"
@@ -55,6 +65,8 @@ struct BuildingKeys
 	std::vector<std::string> AdjacentAllow;    // Adjacent.Allowed=
 	std::vector<std::string> AdjacentDisallow; // Adjacent.Disallowed=
 	bool NoAreaOnBuildup = false;              // NoBuildAreaOnBuildup=
+	bool Prohibit = false;                     // Adjacent.Disallowed.Prohibit= (Delta 6)
+	int ProhibitDistance = 0;                  // Adjacent.Disallowed.ProhibitDistance= (Delta 6)
 };
 
 std::unordered_map<TechnoTypeClass const *, BuildingKeys> buildings;
@@ -223,6 +235,42 @@ bool Gives_Build_Area(BuildingTypeClass const * placing, ObjectClass const * nei
 	return mine == nullptr || Allowed(mine->AdjacentAllow, mine->AdjacentDisallow, building->Type);
 }
 
+bool Prohibits_Placement(BuildingTypeClass const * placing, int houseIndex, CellStruct const * center)
+{
+	if (Delta_Series() < 6 || buildings.empty() || placing == nullptr || center == nullptr || houseIndex < 0
+		|| houseIndex >= HouseClass::ArrayCount) {
+		return false;
+	}
+	BuildingKeys const * const mine = Keys_Of(placing);
+	if (mine == nullptr || !mine->Prohibit || mine->AdjacentDisallow.empty()) {
+		return false;
+	}
+	HouseClass * const house = HouseClass::ArrayItems[houseIndex];
+	// The proximity check's geometry, with the prohibiting distance.
+	int const reach = (mine->ProhibitDistance > 0 ? mine->ProhibitDistance : placing->Adjacent) + 1;
+	int const width = placing->GetFoundationWidth();
+	int const height = placing->GetFoundationHeight(false);
+	for (int x = center->X - reach; x < center->X + width + reach; ++x) {
+		for (int y = center->Y - reach; y < center->Y + height + reach; ++y) {
+			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
+			if (cell.X >= center->X && cell.X < center->X + width && cell.Y >= center->Y && cell.Y < center->Y + height) {
+				continue;
+			}
+			ObjectClass const * const neighbour = MapClass::Instance.GetCellAt(cell)->GetBuilding();
+			if (neighbour == nullptr) {
+				continue;
+			}
+			HouseClass const * const owner = neighbour->GetOwningHouse();
+			bool const counts = owner == house || (Unsorted::BuildOffAlly && owner != nullptr && owner->IsAlliedWith(house));
+			ObjectTypeClass const * const kind = neighbour->GetType();
+			if (counts && kind != nullptr && Listed(mine->AdjacentDisallow, static_cast<TechnoTypeClass const *>(kind))) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::BuildingType) {
@@ -231,7 +279,9 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	static char const * const names[] = {"FactoryPlant.AllowTypes", "FactoryPlant.DisallowTypes",
 		"ExcludeFromMultipleFactoryBonus", "Adjacent.Allowed", "Adjacent.Disallowed", "NoBuildAreaOnBuildup"};
-	bool any = buildings.count(type) != 0 || Delta6::Given(ini, section, "FactoryPlant.MaxCount");
+	bool any = buildings.count(type) != 0 || Delta6::Given(ini, section, "FactoryPlant.MaxCount")
+		|| Delta6::Given(ini, section, "Adjacent.Disallowed.Prohibit")
+		|| Delta6::Given(ini, section, "Adjacent.Disallowed.ProhibitDistance");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -244,6 +294,8 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	if (Delta_Series() >= 6) {
 		// LIBRARY Delta6 (Phobos 0.5).
 		keys.PlantMax = ini->ReadInteger(section, "FactoryPlant.MaxCount", keys.PlantMax);
+		keys.Prohibit = ini->ReadBool(section, "Adjacent.Disallowed.Prohibit", keys.Prohibit);
+		keys.ProhibitDistance = ini->ReadInteger(section, "Adjacent.Disallowed.ProhibitDistance", keys.ProhibitDistance);
 	}
 	keys.Excluded = ini->ReadBool(section, "ExcludeFromMultipleFactoryBonus", keys.Excluded);
 	Read_List(ini, section, "Adjacent.Allowed", &keys.AdjacentAllow);

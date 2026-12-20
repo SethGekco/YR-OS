@@ -5,7 +5,8 @@
 // values worked out by hand: the extent of the listed offsets plus one in
 // each direction, at least 1 x 1 for an empty list, 0 x 0 for none; the
 // marked cells; the proximity rule's reach of Adjacent + 1 around the
-// footprint.
+// footprint. Library Delta 6's Adjacent.Disallowed.Prohibit= and
+// .ProhibitDistance= in the same world.
 #include "display/displayclass.h"
 #include "w12a_typerules.h"
 #include "fakes.h"
@@ -14,6 +15,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 
 #include <cstdio>
@@ -217,6 +220,86 @@ int main()
 		Check("no type passes", display.PassesProximityCheck(nullptr, 0, foundation, &center));
 		AnimTypeClass anim;
 		Check("a type that is not a building type passes", display.PassesProximityCheck(&anim, 0, foundation, &center));
+
+		// LIBRARY Delta6 Adjacent.Disallowed.Prohibit= and ProhibitDistance=
+		// (Phobos 0.5): a disallowed type within reach forbids the place
+		// even beside a building that gives the area.
+		{
+			BuildingTypeClass & strict = *new BuildingTypeClass("D6STRICT"); // kept
+			strict.Shape = Foundation::_1x1;
+			strict.Adjacent = 1;
+			BuildingTypeClass & wide = *new BuildingTypeClass("D6WIDE"); // kept
+			wide.Shape = Foundation::_1x1;
+			wide.Adjacent = 1;
+			BuildingTypeClass & gap = *new BuildingTypeClass("D6GAP"); // kept
+			gap.BaseNormal = true;
+			CCINIClass ini;
+			ini.WriteString("D6STRICT", "Adjacent.Disallowed", "D6GAP");
+			ini.WriteString("D6STRICT", "Adjacent.Disallowed.Prohibit", "yes");
+			ini.WriteString("D6WIDE", "Adjacent.Disallowed", "d6gap");
+			ini.WriteString("D6WIDE", "Adjacent.Disallowed.Prohibit", "yes");
+			ini.WriteString("D6WIDE", "Adjacent.Disallowed.ProhibitDistance", "2");
+			auto series = [&](Library::Id id) {
+				Library::Clear();
+				Library::Select(id);
+				Library::Read_Techno_Type(&strict, &ini);
+				Library::Read_Techno_Type(&wide, &ini);
+			};
+			CellClass west;
+			west.MapCoords = CellStruct{7, 8};
+			cells[8 * 0x200 + 7] = &west;
+			CellClass farWest;
+			farWest.MapCoords = CellStruct{5, 8};
+			cells[8 * 0x200 + 5] = &farWest;
+			// Real buildings: Delta 4's rule reads BuildingClass::Type.
+			auto building = [](FakeBuilding & made, HouseClass * owner, BuildingTypeClass * type) {
+				made.Owner = owner;
+				made.Type = type;
+			};
+			FakeBuilding anchor;
+			building(anchor, &player, &normal);
+			FakeBuilding gapOwn;
+			building(gapOwn, &player, &gap);
+			near.FirstObject = &anchor;
+			west.FirstObject = &gapOwn;
+			Unsorted::BuildOffAlly = false;
+
+			series(Library::Id::Delta5);
+			Check("delta5: a disallowed type beside: the other building still gives the area",
+				display.PassesProximityCheck(&strict, 0, foundation, &center));
+			series(Library::Id::Delta6);
+			Check("delta6: Prohibit: a disallowed type within reach forbids it",
+				!display.PassesProximityCheck(&strict, 0, foundation, &center));
+			west.FirstObject = nullptr;
+			Check("delta6: ... none: passes", display.PassesProximityCheck(&strict, 0, foundation, &center));
+			farWest.FirstObject = &gapOwn;
+			Check("delta6: three cells off: out of Adjacent's reach",
+				display.PassesProximityCheck(&strict, 0, foundation, &center));
+			Check("delta6: ProhibitDistance=2 reaches it", !display.PassesProximityCheck(&wide, 0, foundation, &center));
+			farWest.FirstObject = nullptr;
+			FakeBuilding gapEnemy;
+			building(gapEnemy, &enemy, &gap);
+			west.FirstObject = &gapEnemy;
+			Check("delta6: another house's: not asked (modelled)", display.PassesProximityCheck(&strict, 0, foundation, &center));
+			FakeBuilding gapAlly;
+			building(gapAlly, &ally, &gap);
+			west.FirstObject = &gapAlly;
+			Check("delta6: an ally's without BuildOffAlly: not asked", display.PassesProximityCheck(&strict, 0, foundation, &center));
+			Unsorted::BuildOffAlly = true;
+			Check("delta6: an ally's with BuildOffAlly: forbids", !display.PassesProximityCheck(&strict, 0, foundation, &center));
+			Unsorted::BuildOffAlly = false;
+			near.FirstObject = nullptr;
+			west.FirstObject = &gapOwn;
+			Check("delta6: no building giving the area: fails as before",
+				!display.PassesProximityCheck(&strict, 0, foundation, &center));
+			west.FirstObject = nullptr;
+			for (FakeBuilding * made : {&anchor, &gapOwn, &gapEnemy, &gapAlly}) {
+				made->Type = nullptr;
+			}
+			cells[8 * 0x200 + 7] = nullptr;
+			cells[8 * 0x200 + 5] = nullptr;
+			Library::Clear();
+		}
 
 		near.FirstObject = nullptr;
 		Game::IsActive = false;

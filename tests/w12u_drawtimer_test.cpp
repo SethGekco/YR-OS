@@ -13,6 +13,7 @@
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "library/delta6.h"
 #include "runtime/vectorclass.h"
 #include "tactical/tacticalclass.h"
 #include "w15a_ownedfont.h"
@@ -249,6 +250,26 @@ void TestBlink()
 	ColorScheme::Array.Clear();
 }
 
+// LIBRARY Delta6 SuperWeaponTimer.Percentage=, ShowTimer.Percentage=
+// (Phobos 0.5): the handed percentage in place of the time, the label
+// right of it as before.
+void TestPercent()
+{
+	canvas.Clear();
+	Library::Delta6::Set_Timer_Percent(42);
+	TacticalClass::DrawTimer(0, white, 59, u"A", nullptr, nullptr);
+	Check("percent: 42% from 90 to 92", canvas.Row(18, 90, 92, White) && canvas.At(89, 18) == 0);
+	Check("percent: the label at 87", canvas.At(87, 18) == White && canvas.At(86, 18) == 0 && canvas.Count() == 4);
+	canvas.Clear();
+	Library::Delta6::Set_Timer_Percent(100);
+	TacticalClass::DrawTimer(0, white, 0, u"A", nullptr, nullptr);
+	Check("percent: 100% from 89 to 92", canvas.Row(18, 89, 92, White) && canvas.At(88, 18) == 0);
+	Library::Delta6::Set_Timer_Percent(-1);
+	canvas.Clear();
+	TacticalClass::DrawTimer(0, white, 59, u"A", nullptr, nullptr);
+	Check("percent: -1 is the time again", canvas.Row(18, 88, 92, White));
+}
+
 void TestMissing()
 {
 	// No surface: nothing drawn, the blink still kept.
@@ -281,6 +302,7 @@ int main()
 	TestMinutes();
 	TestLabelIsAFormat();
 	TestBlink();
+	TestPercent();
 	TestMissing();
 	DSurface::Composite = nullptr;
 	BitFont::Instance = nullptr;

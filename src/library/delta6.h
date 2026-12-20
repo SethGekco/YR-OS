@@ -26,6 +26,8 @@ class EBolt;
 class HouseClass;
 class INIClass;
 class InfantryTypeClass;
+class SuperClass;
+class SuperWeaponTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
@@ -550,6 +552,16 @@ bool Sells_Buildings(WarheadTypeClass const * warhead);
 // Delta 2's Detonated: a building the effects reach sold or packed up.
 void Building_Hit(WarheadTypeClass const * warhead, TechnoClass * techno);
 void Reset_Sell();
+// The superweapon timers in percent (delta6looks.cpp): [AudioVisual]
+// SuperWeaponTimer.Percentage= and a SuperWeaponType's
+// ShowTimer.Percentage=. Timer_Percent: `super`'s charge in percent with
+// `left` frames to go, or -1 for its time. Set_Timer_Percent hands it to
+// TacticalClass::DrawTimer for the one timer being drawn (-1 after);
+// Timer_Percent_Now is what DrawTimer asks.
+void Read_Looks_Super(SuperWeaponTypeClass const * type, INIClass * ini);
+int Timer_Percent(SuperClass const * super, int left);
+void Set_Timer_Percent(int percent);
+int Timer_Percent_Now();
 void Reset_Looks();
 void Reset_Harvest();
 void Reset_Force();

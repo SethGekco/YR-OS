@@ -1,5 +1,5 @@
-// Library Delta 6 (Phobos 0.5): radar invisibility per house and the
-// airstrike's colours; delta6.h.
+// Library Delta 6 (Phobos 0.5): radar invisibility per house, the
+// airstrike's colours and the superweapon timers in percent; delta6.h.
 //
 // - [TechnoType] RadarInvisibleToHouse= (Affected House names; enemies
 //   with RadarInvisible=yes, none otherwise): the houses, by their
@@ -14,10 +14,21 @@
 //   (TechnoClass::DrawFlickerLine). Red as gamemd's flickers as gamemd's
 //   does; another colour is drawn at the flicker's brightness, each part
 //   times the shade over 255, 255 at most (modelled).
+// - [AudioVisual] SuperWeaponTimer.Percentage= (no) and a
+//   SuperWeaponType's ShowTimer.Percentage= ([AudioVisual]'s when not
+//   given): the weapon's timer in the corner of the view
+//   (TacticalClass::Render's countdowns, DrawTimer) shows how far it has
+//   charged, "0%" to "100%", in place of the time left: the recharge time
+//   less the time left, times 100, over the recharge time, cut to a whole
+//   number (modelled; the page says only "as a percentage"); a weapon
+//   with no recharge time 100%. The label and the blinking at 0 left are
+//   gamemd's.
 
 #include "library/delta6.h"
 
 #include "airstrike/airstrikeclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
@@ -45,6 +56,9 @@ struct StrikeKeys
 std::unordered_map<TechnoTypeClass const *, StrikeKeys> strikes;
 ColorStruct generalLine{0xFF, 0, 0}; // [AudioVisual] AirstrikeLineColor=
 TechnoClass const * flareDesignator = nullptr;
+bool timerPercentage = false; // [AudioVisual] SuperWeaponTimer.Percentage=
+std::unordered_map<SuperWeaponTypeClass const *, bool> timerPercentages; // ShowTimer.Percentage=
+int timerPercentNow = -1; // the timer being drawn's (Set_Timer_Percent)
 
 bool Read_Color(INIClass * ini, char const * section, char const * key, ColorStruct & color)
 {
@@ -71,6 +85,44 @@ void Read_Looks_Rules(CCINIClass * ini)
 		return;
 	}
 	Read_Color(ini, "AudioVisual", "AirstrikeLineColor", generalLine);
+	timerPercentage = ini->ReadBool("AudioVisual", "SuperWeaponTimer.Percentage", timerPercentage);
+}
+
+void Read_Looks_Super(SuperWeaponTypeClass const * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "ShowTimer.Percentage")) {
+		return;
+	}
+	auto const found = timerPercentages.find(type);
+	timerPercentages[type] = ini->ReadBool(type->ID, "ShowTimer.Percentage",
+		found != timerPercentages.end() ? found->second : timerPercentage);
+}
+
+int Timer_Percent(SuperClass const * super, int left)
+{
+	if (!In_Series() || super == nullptr || super->Type == nullptr) {
+		return -1;
+	}
+	auto const found = timerPercentages.find(super->Type);
+	if (!(found != timerPercentages.end() ? found->second : timerPercentage)) {
+		return -1;
+	}
+	int const whole = super->GetRechargeTime();
+	if (whole <= 0) {
+		return 100;
+	}
+	left = left < 0 ? 0 : left > whole ? whole : left;
+	return static_cast<int>(static_cast<long long>(whole - left) * 100 / whole);
+}
+
+void Set_Timer_Percent(int percent)
+{
+	timerPercentNow = percent;
+}
+
+int Timer_Percent_Now()
+{
+	return timerPercentNow;
 }
 
 void Read_Looks_Techno(TechnoTypeClass * type, INIClass * ini)
@@ -166,6 +218,9 @@ void Reset_Looks()
 	strikes.clear();
 	generalLine = ColorStruct{0xFF, 0, 0};
 	flareDesignator = nullptr;
+	timerPercentage = false;
+	timerPercentages.clear();
+	timerPercentNow = -1;
 }
 
 } // namespace Delta6

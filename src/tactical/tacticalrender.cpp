@@ -814,9 +814,17 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 				continue;
 			}
 		}
+		// LIBRARY Delta6 SuperWeaponTimer.Percentage=, ShowTimer.Percentage=
+		// (Phobos 0.5): the charge in percent in place of the time.
+		if (Library::Points) {
+			Library::Delta6::Set_Timer_Percent(Library::Delta6::Timer_Percent(super, TimeLeft(super->RechargeTimer)));
+		}
 		DrawTimer(line, ColorScheme::Array.Items[super->Owner->ColorSchemeIndex],
 			Library::Points ? Library::Delta4::Timer_Seconds(TimeLeft(super->RechargeTimer)) : TimeLeft(super->RechargeTimer) / 15,
 			super->Type->UIName, reinterpret_cast<unsigned long long *>(&super->BlinkTimer), &super->BlinkState); // +0x2C, +0x28 (+0x60), +0x48, +0x40
+		if (Library::Points) {
+			Library::Delta6::Set_Timer_Percent(-1);
+		}
 		++line;
 	}
 	int const houses = HouseClass::ArrayCount; // 0xA80238, read once

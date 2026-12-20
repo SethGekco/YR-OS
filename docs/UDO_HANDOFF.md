@@ -4739,3 +4739,41 @@ example effect ships beside the program.
 
 **Port:** the same section in Udo's Revenge's player README if it ships
 the Performance plugin.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) strict build area, timers in percent
+
+**Files:** src/library/delta4production.cpp (Prohibits_Placement and the
+two keys in Read_Building_Keys), src/library/delta4.h,
+src/display/displayclass.cpp (PassesProximityCheck asks it last);
+src/library/delta6looks.cpp (Read_Looks_Super, Timer_Percent,
+Set_Timer_Percent, Timer_Percent_Now; [AudioVisual] in Read_Looks_Rules),
+src/library/delta6.h, src/library/library.cpp (the superweapon reader),
+src/tactical/tacticalrender.cpp (hands the percentage over around each
+superweapon's DrawTimer), src/tactical/tacticaltimer.cpp (DrawTimer
+prints it); tests/displayclass_test.cpp, tests/delta6looks_test.cpp,
+tests/w12u_drawtimer_test.cpp. All under Library::Points.
+
+**What:** [BuildingType] Adjacent.Disallowed.Prohibit= (no): yes, a
+building of an Adjacent.Disallowed= type within reach refuses the place
+even when another building gives the area; the reach is
+Adjacent.Disallowed.ProhibitDistance= cells when above 0, else Adjacent=.
+Only buildings that could give the area count: the house's own, and an
+ally's under BuildOffAlly (modelled). The 0.5 fix row "Adjacent.Disallowed
+not blocking placement if other eligible buildings were in range" is read
+as this key's behaviour. [AudioVisual] SuperWeaponTimer.Percentage= (no)
+and a SuperWeaponType's ShowTimer.Percentage= ([AudioVisual]'s): the
+countdown shows the charge, (recharge time - time left) x 100 / recharge
+time cut to a whole number (modelled), 100% with no recharge time.
+DrawTimer's text is formatted twice (gamemd hands it on as a format), so
+the percentage is written "%d%%%%" and measured as printed, "%d%%".
+
+**Checked:** displayclass_test (Delta 5 unread; Prohibit with a giving
+neighbour; out of Adjacent's reach; ProhibitDistance=2; another house's;
+an ally's with and without BuildOffAlly), delta6looks_test (cut
+percentages, custom charge time, [AudioVisual] and the type's own,
+Delta 5), w12u_drawtimer_test ("42%" and "100%" placed, -1 the time);
+native and win32. displayclass.cpp, tacticaltimer.cpp and
+tacticalrender.cpp byte-match VC6 as the baseline. Not in a game.
+
+**Port:** Prohibits_Placement after Udo's Revenge's proximity check; the
+percentage in its timer drawing (mind the second formatting).
