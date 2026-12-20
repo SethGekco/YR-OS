@@ -26,6 +26,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/alpha6.h"
+#include "library/beta4.h"
 #include "library/library.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -662,6 +663,8 @@ void TechnoClass::Update()
 				// LIBRARY Gamma2 EMP (Ares 0.2): a power plant's power
 				// comes back.
 				Library::Gamma2::Emp_Changed(this);
+				// LIBRARY Beta4 DeactivateSound= (NPatch Extended).
+				Library::Beta4::Emp_Ended(this);
 			}
 			if (WhatAmI() == AbstractType::Building) {
 				BuildingClass * const building = static_cast<BuildingClass *>(this);

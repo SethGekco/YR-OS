@@ -1,6 +1,7 @@
 #include "library/alpha4.h"
 
 #include "empulse/empulseclass.h"
+#include "library/beta4.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "runtime/fpu.h"
@@ -110,7 +111,8 @@ bool Spread_Cells(int ring, int * count, CellStruct const ** cells)
 
 bool Pulse(WarheadTypeClass const * warhead, CoordStruct const & coords, int damage, TechnoClass * firer)
 {
-	if (warhead == nullptr || !warhead->EMEffect || !In_Series()) {
+	// Beta 4 (NPatch Extended): its own EMP, in MapClass::DamageArea.
+	if (warhead == nullptr || !warhead->EMEffect || !In_Series() || Beta4::Emp_Rewritten()) {
 		return false;
 	}
 	// Leptons to cells toward zero, as gamemd's blasts take their cell.

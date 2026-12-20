@@ -189,6 +189,36 @@ void Destroyed_Shake(TechnoClass const * victim);
 // does not carry into the next game.
 bool Clear_Shake();
 
+// 3 and 3a, the EMP (beta4emp.cpp; Beta 4 to 6). An EMEffect=yes
+// warhead's blast (MapClass::DamageArea, so from projectiles, animations
+// and particles alike) deals no damage: its damage is how long each
+// techno it reaches stays EMPed, scaled as damage would be (PercentAtMax=
+// by distance, Verses= by armor, [CombatDamage] MaxDamage=; the longer
+// lock kept). It reaches infantry with Organic=no, Cyborg=yes, JumpJet=yes
+// or BalloonHover=yes, vehicles and aircraft without Organic=yes,
+// buildings with Powered=yes, none EMPHardened=yes (NPSE 2.0:
+// ImmuneToEMP=, and EMP_PROOF in VeteranAbilities=/EliteAbilities=). A
+// unit reached plays its ActivateSound= (else [AudioVisual]'s), crashes
+// when an aircraft, jumpjet or balloon in the air, sinks when a hover unit
+// on water, else stops with its locomotor off; a building is switched
+// off. When it ends (TechnoClass::Update), DeactivateSound= (else
+// [AudioVisual]'s). EMPed vehicles are drawn dark (UnitClass's voxel
+// draw, as a deactivated one). NPSE 2.0's EMPulsePower= (warhead, else
+// [General]): a power plant reached blacks out its owner's power for
+// [General] EMPulsePowerTime= frames (1000). RockPatch's EMEffect pulse
+// (Alpha 4) gives way (Emp_Rewritten).
+bool Emp_Blast(CoordStruct const & coords, int damage, TechnoClass * source, WarheadTypeClass const * warhead,
+	HouseClass const * house);
+void Emp_Ended(TechnoClass * techno);
+bool Emp_Dark(TechnoClass const * techno);
+bool Emp_Rewritten();
+// Their keys, read from Read_General, Read_Techno_Type and
+// Read_Warhead_Type; Reset_Emp from Reset.
+void Read_Emp_General(CCINIClass * ini);
+void Read_Emp_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Read_Emp_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+void Reset_Emp();
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

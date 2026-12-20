@@ -8,6 +8,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
 #include "library/alpha4.h"
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -2212,6 +2213,13 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		|| (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::Inert)) != 0 // 0xA8B230, bit 0x20
 		|| warhead == nullptr) {
 		return DamageAreaResult::Missed;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 EMEffect= (NPatch Extended): an EMP in place of
+		// the damage.
+		if (Library::Beta4::Emp_Blast(coords, damage, source, warhead, sourceHouse)) {
+			return DamageAreaResult::Missed;
+		}
 	}
 	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
 	// The reach in leptons: CellSpread x 256, truncated.

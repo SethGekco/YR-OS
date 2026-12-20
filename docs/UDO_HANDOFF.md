@@ -2718,3 +2718,33 @@ generator, as the detonation shake.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 5 (the EMP rewrite)
+
+**Files:** new `src/library/beta4emp.cpp`; `beta4.h`, `beta4.cpp` (key
+reading, reset); `alpha4warheads.cpp` (RockPatch's EMEffect pulse gives
+way to Beta 4 to 6). Hooks: `map/mapclass.cpp` (DamageArea's start),
+`techno/technoupdate.cpp` (EMP countdown end), `unit/unitdrawvxl.cpp`
+(dark). Test: `beta4_test` (TestBatch5, TestBatch5Buildings).
+
+**What it changes (Beta 4 to 6):** an EMEffect=yes warhead's blast, from
+a projectile, an animation or a particle, deals no damage. Each techno in
+reach is EMPed for the damage scaled as damage (PercentAtMax= by
+distance, Verses=, MaxDamage=; the longer lock kept): infantry with
+Organic=no, Cyborg=yes, JumpJet=yes or BalloonHover=yes; vehicles and
+aircraft without Organic=yes; Powered=yes buildings; not EMPHardened=yes
+(Beta 6: ImmuneToEMP=, EMP_PROOF abilities). Aircraft, jumpjets and
+balloons in the air crash; hover units on water sink; others stop.
+ActivateSound=/DeactivateSound= (type, else [AudioVisual]) when EMPed /
+when it ends. EMPed vehicles drawn dark. Beta 6: EMPulsePower= blacks out
+a hit power plant's owner for EMPulsePowerTime= frames.
+
+**Judgement calls:** 3D distance to the techno's centre; the longer lock
+kept; only vehicles drawn dark (gamemd dims only voxel units);
+EMPulsePower= read on the warhead.
+
+**Checked:** 11 touched tests pass on native and win32. Hover sinking and
+the crashes are not covered by a test (they need a map). Nothing was
+checked in a game.
+
+**Port:** yes; DamageArea gets one early return.

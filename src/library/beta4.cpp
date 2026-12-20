@@ -151,6 +151,7 @@ void Read_General(CCINIClass * ini)
 	if (ini == CCINIClass::INI_Rules) {
 		General = GeneralKeys{};
 	}
+	Read_Emp_General(ini);
 	General.DecloakSound = Sound(ini, "AudioVisual", "DecloakSound", General.DecloakSound);
 	General.PrismDelayVeteran = ini->ReadInteger("General", "PrismSupportDelayVeteran", General.PrismDelayVeteran);
 	General.PrismDelayElite = ini->ReadInteger("General", "PrismSupportDelayElite", General.PrismDelayElite);
@@ -171,6 +172,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	if (ini == CCINIClass::INI_Rules) {
 		Technos.erase(type);
 	}
+	Read_Emp_Techno(type, ini);
 	char const * const section = type->ID;
 	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
 		"AIBasePlanningCount", "AIPlanningCount"};
@@ -202,6 +204,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 	if (ini == CCINIClass::INI_Rules) {
 		Warheads.erase(warhead);
 	}
+	Read_Emp_Warhead(warhead, ini);
 	char const * const section = warhead->ID;
 	static char const * const keys[] = {"SuppressesInfantryDeathWeapon", "SuppressesVehiclesDeathWeapon",
 		"DoesntAffectEnemies", "IsLocalShake", "WeaponShakeXlo", "WeaponShakeXhi", "WeaponShakeYlo", "WeaponShakeYhi",
@@ -623,6 +626,7 @@ void Reset()
 	Technos.clear();
 	Warheads.clear();
 	Killing = nullptr;
+	Reset_Emp();
 }
 
 } // namespace Beta4

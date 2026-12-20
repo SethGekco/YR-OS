@@ -3,6 +3,7 @@
 // of the stack arguments).
 #include "unit/unitclass.h"
 
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -392,7 +393,8 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 	if (Berzerk) { // +0x298
 		colour |= static_cast<int>(TintWord(RulesClass::Instance->BerserkColor)); // +0x18AC
 	}
-	if (IsDeactivated()) { // 0x70FBD0
+	// LIBRARY Beta4 (NPatch Extended): an EMPed one too.
+	if (IsDeactivated() || (Library::Points && Library::Beta4::Emp_Dark(this))) { // 0x70FBD0
 		// LIBRARY Gamma6 DeactivateDimEMP=, DeactivateDimOperator=,
 		// DeactivateDimPowered= (Ares 0.7).
 		light = Library::Points ? Library::Gamma6::Deactivated_Light(this, light) : light / 2;

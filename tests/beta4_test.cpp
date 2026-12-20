@@ -5,8 +5,8 @@
 // aircraft and their carrier). The hooks (TechnoClass::Cloak and Uncloak,
 // GattlingRateUp, BuildingClass::FireLaser, UnitClass's constructor,
 // RegisterDestruction) are checked by the code review. Then batch 2
-// (TestBatch2) batch 3 (TestBatch3) and
-// batch 4 (TestBatch4).
+// (TestBatch2) batch 3 (TestBatch3),
+// batch 4 (TestBatch4) and batch 5 (TestBatch5*).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -21,6 +21,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/alpha4.h"
 #include "library/beta2.h"
 #include "library/beta3.h"
 #include "library/beta4.h"
@@ -35,6 +36,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <vector>
 
 using namespace W10a;
@@ -403,6 +405,207 @@ void TestBatch4()
 	DSurface::ViewBounds = savedView;
 }
 
+// Batch 5: the EMP (3, 3a; NPSE 2.0's ImmuneToEMP=, EMP_PROOF,
+// EMPulsePower=).
+void TestBatch5()
+{
+	static HouseTypeClass sideType;
+	HouseClass & mine = *new HouseClass;   // kept
+	HouseClass & theirs = *new HouseClass; // kept
+	mine.Type = &sideType;
+	theirs.Type = &sideType;
+	mine.ArrayIndex = 0;
+	theirs.ArrayIndex = 1;
+	WarheadTypeClass & pulse = *new WarheadTypeClass("B4PULSE"); // kept
+	pulse.EMEffect = true;
+	pulse.CellSpread = 2.0f;
+	pulse.PercentAtMax = 0.5f;
+	pulse.AffectsAllies = true;
+	for (double & verse : pulse.Verses) {
+		verse = 1.0;
+	}
+	pulse.Verses[2] = 0.5;
+	WarheadTypeClass & bang = *new WarheadTypeClass("B4BANG"); // kept
+	UnitTypeClass & tankType = *new UnitTypeClass("B4ETANK");     // kept
+	UnitTypeClass & heavyType = *new UnitTypeClass("B4EHEAVY");   // kept
+	UnitTypeClass & beastType = *new UnitTypeClass("B4EBEAST");   // kept
+	UnitTypeClass & npextType = *new UnitTypeClass("B4EHARD");    // kept
+	UnitTypeClass & npse2Type = *new UnitTypeClass("B4EIMMUNE");  // kept
+	for (UnitTypeClass * type : {&tankType, &heavyType, &beastType, &npextType, &npse2Type}) {
+		type->Organic = false;
+		type->Armor = 0;
+	}
+	heavyType.Armor = 2;
+	beastType.Organic = true;
+	InfantryTypeClass & manType = *new InfantryTypeClass("B4EMAN");   // kept
+	InfantryTypeClass & borgType = *new InfantryTypeClass("B4EBORG"); // kept
+	InfantryTypeClass & vetType = *new InfantryTypeClass("B4EVET");   // kept
+	borgType.Cyborg = true;
+	vetType.Cyborg = true;
+	BuildingTypeClass & plantType = *new BuildingTypeClass("B4EPLANT"); // kept
+	BuildingTypeClass & wallType = *new BuildingTypeClass("B4EWALL");   // kept
+	plantType.Powered = true;
+	plantType.Power = 100;
+	wallType.Powered = false;
+
+	CCINIClass rules;
+	rules.WriteString("B4EHARD", "EMPHardened", "yes");
+	rules.WriteString("B4EIMMUNE", "ImmuneToEMP", "yes");
+	rules.WriteString("B4EVET", "VeteranAbilities", "STRONGER, EMP_PROOF");
+	rules.WriteString("General", "EMPulsePower", "yes");
+	rules.WriteString("General", "EMPulsePowerTime", "600");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto read = [&]() {
+		Library::Read_General(&rules);
+		Library::Read_Warhead_Type(&pulse, &rules);
+		Library::Read_Warhead_Type(&bang, &rules);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&tankType, &heavyType, &beastType,
+				&npextType, &npse2Type, &manType, &borgType, &vetType, &plantType, &wallType}) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+	};
+
+	int const x = 10 * 256 + 128;
+	CoordStruct const hit{x, x, 0};
+	FakeUnit tank;
+	FakeUnit heavy;
+	FakeUnit beast;
+	FakeUnit hard;
+	FakeUnit immune;
+	FakeUnit mid;
+	FakeUnit edge;
+	FakeUnit gone;
+	FakeInfantry man;
+	FakeInfantry borg;
+	FakeInfantry vet;
+	tank.Type = &tankType;
+	heavy.Type = &heavyType;
+	beast.Type = &beastType;
+	hard.Type = &npextType;
+	immune.Type = &npse2Type;
+	mid.Type = &tankType;
+	edge.Type = &tankType;
+	gone.Type = &tankType;
+	man.Type = &manType;
+	borg.Type = &borgType;
+	vet.Type = &vetType;
+	vet.Veterancy = VeterancyStruct(1.0f);
+	std::vector<TechnoClass *> const all{&tank, &heavy, &beast, &hard, &immune, &mid, &edge, &gone, &man, &borg, &vet};
+	for (TechnoClass * techno : all) {
+		techno->IsAlive = true;
+		techno->InLimbo = false;
+		techno->Health = 100;
+		techno->Owner = &theirs;
+		techno->Location = hit;
+	}
+	mid.Location = CoordStruct{x + 256, x, 0};
+	edge.Location = CoordStruct{x + 512, x, 0};
+	gone.Location = CoordStruct{x + 768, x, 0};
+	auto reset = [&]() {
+		for (TechnoClass * techno : all) {
+			techno->EMPLockRemaining = 0;
+		}
+		theirs.PowerBlackoutTimer.Start(0);
+	};
+
+	Library::Clear();
+	read();
+	reset();
+	Check("unchosen: no EMP here", !Library::Beta4::Emp_Blast(hit, 100, nullptr, &pulse, &mine) && tank.EMPLockRemaining == 0
+		&& !Library::Beta4::Emp_Dark(&tank));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		read();
+		reset();
+		bool const npext = id != Library::Id::Beta6;
+		Check("emp: in place of the damage", Library::Beta4::Emp_Blast(hit, 100, nullptr, &pulse, &mine));
+		Check("emp: a vehicle, the damage's length", tank.EMPLockRemaining == 100);
+		Check("emp: Verses= halves it", heavy.EMPLockRemaining == 50);
+		Check("emp: Organic=yes vehicles not", beast.EMPLockRemaining == 0);
+		Check("emp: hardened by the series' key", hard.EMPLockRemaining == (npext ? 0u : 100u)
+			&& immune.EMPLockRemaining == (npext ? 100u : 0u));
+		Check("emp: PercentAtMax= by distance", mid.EMPLockRemaining == 75 && edge.EMPLockRemaining == 50
+			&& gone.EMPLockRemaining == 0);
+		Check("emp: organic infantry not, cyborgs yes", man.EMPLockRemaining == 0 && borg.EMPLockRemaining == 100);
+		Check("emp: EMP_PROOF by rank, NPSE 2.0's", vet.EMPLockRemaining == (npext ? 100u : 0u));
+		Check("emp: drawn dark", Library::Beta4::Emp_Dark(&tank) && !Library::Beta4::Emp_Dark(&beast));
+		tank.EMPLockRemaining = 300;
+		Library::Beta4::Emp_Blast(hit, 100, nullptr, &pulse, &mine);
+		Check("emp: the longer lock kept", tank.EMPLockRemaining == 300);
+		Check("emp: not without EMEffect=", !Library::Beta4::Emp_Blast(hit, 100, nullptr, &bang, &mine));
+		Check("emp: RockPatch's pulse gives way", !Library::Alpha4::Pulse(&pulse, hit, 100, nullptr));
+		reset();
+		pulse.AffectsAllies = false;
+		Library::Beta4::Emp_Blast(hit, 100, nullptr, &pulse, &theirs);
+		Check("emp: AffectsAllies=no spares its own", tank.EMPLockRemaining == 0);
+		pulse.AffectsAllies = true;
+	}
+	reset();
+	Library::Clear();
+	Check("unchosen: RockPatch's pulse unchosen too", !Library::Alpha4::Pulse(&pulse, hit, 100, nullptr));
+	CCINIClass::INI_Rules = saved;
+}
+
+// Batch 5's buildings: Powered=yes ones are switched off, NPSE 2.0's
+// EMPulsePower= blacks out a power plant's owner.
+void TestBatch5Buildings()
+{
+	static HouseTypeClass sideType;
+	HouseClass & theirs = *new HouseClass; // kept
+	theirs.Type = &sideType;
+	theirs.ArrayIndex = 1;
+	WarheadTypeClass & pulse = *new WarheadTypeClass("B4PULSE2"); // kept
+	pulse.EMEffect = true;
+	pulse.CellSpread = 3.0f;
+	pulse.PercentAtMax = 1.0f;
+	pulse.AffectsAllies = true;
+	for (double & verse : pulse.Verses) {
+		verse = 1.0;
+	}
+	BuildingTypeClass & plantType = *new BuildingTypeClass("B4EPLANT2"); // kept
+	BuildingTypeClass & wallType = *new BuildingTypeClass("B4EWALL2");   // kept
+	plantType.Powered = true;
+	plantType.Power = 100;
+	plantType.InvisibleInGame = true; // switched off without its anims
+	wallType.Powered = false;
+	CCINIClass rules;
+	rules.WriteString("General", "EMPulsePower", "yes");
+	rules.WriteString("General", "EMPulsePowerTime", "600");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	int const x = 20 * 256 + 128;
+	CoordStruct const hit{x, x, 0};
+	FakeBuilding plant;
+	FakeBuilding wall;
+	plant.Type = &plantType;
+	wall.Type = &wallType;
+	for (FakeBuilding * building : {&plant, &wall}) {
+		building->IsAlive = true;
+		building->InLimbo = false;
+		building->Health = 100;
+		building->Owner = &theirs;
+		building->Location = hit;
+	}
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		plant.EMPLockRemaining = 0;
+		wall.EMPLockRemaining = 0;
+		theirs.PowerBlackoutTimer.Start(0);
+		Library::Beta4::Emp_Blast(hit, 100, nullptr, &pulse, nullptr);
+		Check("emp: a Powered=yes building", plant.EMPLockRemaining > 0);
+		Check("emp: not an unpowered one", wall.EMPLockRemaining == 0);
+		Check("emp: NPSE 2.0's blackout", theirs.PowerBlackoutTimer.GetTimeLeft() == (id == Library::Id::Beta6 ? 600 : 0));
+	}
+	plant.EMPLockRemaining = 0;
+	Library::Clear();
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -610,6 +813,8 @@ int main()
 	TestBatch2();
 	TestBatch3();
 	TestBatch4();
+	TestBatch5();
+	TestBatch5Buildings();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;
