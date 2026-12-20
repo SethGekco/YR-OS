@@ -241,8 +241,9 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 	}
 
 	// The passengers get out where the vehicle was, unless the type
-	// crashes (then they go down with it).
-	if (!Type->Crashable) { // +0xD95
+	// crashes (then they go down with it). LIBRARY Beta4 fix 29 (NPatch
+	// Extended): one on the ground lets them out, unless Explodes=yes.
+	if (!Type->Crashable || (Library::Points && Library::Beta4::Ground_Crash_Escape(this))) { // +0xD95
 		while (Passengers.FirstPassenger != nullptr) { // +0x118
 			FootClass * const passenger = RemoveFirstPassenger(); // 0x4DE710
 			if (passenger == nullptr) {

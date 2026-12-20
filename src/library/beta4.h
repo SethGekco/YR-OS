@@ -454,6 +454,13 @@ bool Radar_Drops(int action);
 // building that is now friendly (TechnoClass::Update).
 bool Crashing_Target(AbstractClass const * target);
 bool Friendly_Target_Dropped(TechnoClass const * techno);
+
+// Batch 33 (beta4small.cpp; Beta 4 and 5). Fix 29: a crashable vehicle (a
+// helicopter) destroyed on the ground lets its passengers out as any
+// vehicle does, unless Explodes=yes (UnitClass::ReceiveDamage). Fix 74:
+// the stop command (S) drops what a Magnetron holds (the Idle event).
+bool Ground_Crash_Escape(UnitClass * unit);
+bool Stop_Drops(TechnoClass const * techno);
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

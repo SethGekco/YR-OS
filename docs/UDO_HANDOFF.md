@@ -3301,3 +3301,21 @@ crashing soldier, not the damage of its fall.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 33 (fixes 29, 74)
+
+**Files:** `src/library/beta4small.cpp` (Ground_Crash_Escape,
+Stop_Drops), `beta4.h`. Hooks: `unit/unitdamage.cpp` (the passengers of
+a destroyed vehicle), `event/eventexecute.cpp` (the Idle event). Test:
+`beta4_test` (TestBatch33).
+
+**What it changes:** Beta 4 and 5, as the LIBRARIES rows say.
+
+**Judgement calls:** "on the ground" is a height of 0 or less; the stop
+command releases the hold with ReleaseLocomotor(true), so a unit held in
+the air falls as when the Magnetron dies.
+
+**Checked:** 4 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

@@ -20,6 +20,7 @@
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/beta4.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma4.h"
@@ -324,6 +325,13 @@ void EventClass::Execute()
 		techno->SendToEachLink(RadioCommand::NotifyUnlink); // slot 160
 		techno->SetDestination(nullptr, true);
 		techno->SetTarget(nullptr);
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 fix 74 (NPatch Extended): a Magnetron drops what
+			// it holds.
+			if (Library::Beta4::Stop_Drops(techno)) {
+				techno->ReleaseLocomotor(true); // 0x70FEE0
+			}
+		}
 		if (techno->GetTechnoType()->BalloonHover) { // +0xD6A: the same again
 			techno->SetDestination(nullptr, true);
 			techno->SetTarget(nullptr);

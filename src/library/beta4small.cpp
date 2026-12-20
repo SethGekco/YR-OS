@@ -2,13 +2,17 @@
 // shipyard's rally point on water, 65 the damage sound at exactly half
 // health, 71 no Industrial Plant discount for Organic vehicles, 76
 // superweapons in a campaign after a skirmish without them, 81 a planted
-// C4 announced); beta4.h.
+// C4 announced; 29 passengers out of a helicopter killed on the ground,
+// 74 the stop command drops what a Magnetron holds); beta4.h.
 
 #include "library/beta4.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "session/sessionclass.h"
+#include "techno/technoclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 #include "types/technotypeclass.h"
 
 namespace Library {
@@ -42,6 +46,16 @@ bool C4_Alarm(BuildingClass const * building, ObjectClass const * attacker)
 {
 	return Fix(81) && building != nullptr && attacker != nullptr && !building->Type->Insignificant
 		&& !building->IsStrange();
+}
+
+bool Ground_Crash_Escape(UnitClass * unit)
+{
+	return Fix(29) && unit != nullptr && unit->Type->Crashable && !unit->Type->Explodes && unit->GetHeight() <= 0;
+}
+
+bool Stop_Drops(TechnoClass const * techno)
+{
+	return Fix(74) && techno != nullptr && techno->LocomotorTarget != nullptr;
 }
 
 } // namespace Beta4

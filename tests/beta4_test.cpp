@@ -16,7 +16,7 @@
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
 // batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30),
-// batch 31 (TestBatch31) and batch 32 (TestBatch32).
+// batch 31 (TestBatch31), batch 32 (TestBatch32) and batch 33 (TestBatch33).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2461,6 +2461,45 @@ void TestBatch32()
 	Library::Clear();
 }
 
+// Batch 33: NPatch Extended's fixes 29 and 74.
+void TestBatch33()
+{
+	UnitTypeClass & copterType = *new UnitTypeClass("B4COPTER");     // kept
+	UnitTypeClass & boomType = *new UnitTypeClass("B4BOOMCOPTER");  // kept
+	UnitTypeClass & tankType = *new UnitTypeClass("B4MAGNETRON");   // kept
+	copterType.Crashable = true;
+	boomType.Crashable = true;
+	boomType.Explodes = true;
+	FakeUnit copter;
+	copter.Type = &copterType;
+	FakeUnit boom;
+	boom.Type = &boomType;
+	FakeUnit magnetron;
+	magnetron.Type = &tankType;
+	FakeUnit tank;
+	tank.Type = &tankType;
+	copter.Height = 0;
+	boom.Height = 0;
+	magnetron.LocomotorTarget = &tank;
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Ground_Crash_Escape(&copter) && !Library::Beta4::Stop_Drops(&magnetron));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 29: a helicopter on the ground", Library::Beta4::Ground_Crash_Escape(&copter) == npext);
+		Check("fix 29: Explodes=yes as before", !Library::Beta4::Ground_Crash_Escape(&boom));
+		Check("fix 29: a vehicle that does not crash: gamemd's own", !Library::Beta4::Ground_Crash_Escape(&tank));
+		copter.Height = 0x200; // the fakes' GetHeight
+		Check("fix 29: in the air as before", !Library::Beta4::Ground_Crash_Escape(&copter));
+		copter.Height = 0;
+		Check("fix 74: stop drops the held", Library::Beta4::Stop_Drops(&magnetron) == npext);
+		Check("fix 74: nothing held", !Library::Beta4::Stop_Drops(&tank));
+	}
+	magnetron.LocomotorTarget = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2697,6 +2736,7 @@ int main()
 	TestBatch30();
 	TestBatch31();
 	TestBatch32();
+	TestBatch33();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;
