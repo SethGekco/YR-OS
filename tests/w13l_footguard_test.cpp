@@ -303,6 +303,19 @@ void TestAreaGuard(Things & t)
 	expected = Delay(false);
 	CheckIs("target: the delay", unit.FootClass::Mission_AreaGuard(), expected);
 	Check("target: closing in", unit.Approaches == 1 && !unit.LastApproachUnknown && unit.IdleActionUpdates == 0);
+	// Rearming, 40 frames left: gamemd the whole delay; LIBRARY Delta6
+	// (Phobos 0.5's fix) the 40, as Mission_Guard; never later than the
+	// delay (300 frames left: the delay).
+	unit.RearmTimer.Start(40);
+	expected = Delay(false);
+	CheckIs("rearming: the delay (gamemd)", unit.FootClass::Mission_AreaGuard(), expected);
+	Library::Select(Library::Id::Delta6);
+	CheckIs("rearming, delta6: the frames left", unit.FootClass::Mission_AreaGuard(), 40);
+	unit.RearmTimer.Start(300);
+	expected = Delay(false);
+	CheckIs("rearming longer, delta6: the delay", unit.FootClass::Mission_AreaGuard(), expected);
+	Library::Clear();
+	unit.RearmTimer.Start(0);
 	// A primary weapon of two cells' range: a sixth from 282 to 768
 	// leptons (512 here), not at 200 or 770, nor with a longer weapon.
 	WeaponTypeClass gun;

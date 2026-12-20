@@ -2055,3 +2055,29 @@ Nothing was checked in a game.
 
 **Port:** yes. Udo's Revenge has Delta 4, so it needs this even without
 Delta 6.
+
+### Delta 6: area guard picks its next target as soon as it can fire (2026-12-19)
+
+**Files:**
+- `src/foot/footguard.cpp` (`FootClass::Mission_AreaGuard`, 0x4D6AA0).
+- `tests/w13l_footguard_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- `Mission_Guard` returns the frames its rearm timer has left, so a
+  guard that killed its target looks again as soon as it can fire.
+- `Mission_AreaGuard` always returns `[Area Guard] Rate` × 900 plus 1 to
+  5 frames (a sixth of that at close range). So after a kill it sleeps
+  the whole rate before it looks again.
+- Nothing else wakes the mission when the target dies.
+
+**What it changes in the game (Delta 6 only):** while rearming, area
+guard returns the rearm frames left when that's sooner than its delay.
+- Modelled: Guard's "DistributedFire with targets comes back at once"
+  rule isn't copied.
+
+**Checked:** `w13l_footguard_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

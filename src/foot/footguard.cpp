@@ -185,6 +185,16 @@ int FootClass::Mission_AreaGuard()
 			delay /= 6;
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): back when the weapon is ready
+		// again, if that is sooner, as Mission_Guard comes back (0x4D5070:
+		// the rearm frames left), so a target killed is followed by the
+		// next soon; gamemd sleeps the whole rate.
+		int const rearm = RearmTimer.GetTimeLeft(); // +0x2EC
+		if (Library::Delta6::In_Series() && rearm != 0 && rearm < delay) {
+			delay = rearm;
+		}
+	}
 	return delay;
 }
 
