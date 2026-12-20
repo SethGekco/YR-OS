@@ -48,6 +48,7 @@ documentation, never from its code. Each change has its own row in
 | `Delta6` | Phobos 0.5 (unfinished) | 115 | 398: 397 of 0.5's changes not built yet, and 1 open | No |
 | Kratos (`Epsilon`) | Kratos | none yet | all; next after Phobos | No |
 | `LiveRules` | YR OS's own: change the mod while playing | built: reloads the rules and art files when they are saved or on a key | network games never reload | No |
+| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, drawing paced apart from the game's ticks | its settings and clock only | not connected to the game in this release: choosing it changes nothing yet | No |
 
 What "built" means: the change is in the code, a test checks the
 decision it makes (a value read, a target picked, a cursor shown), and
@@ -85,3 +86,27 @@ Not included:
 ## Test results for this release
 
 <!-- RESULTS -->
+
+Run on 2026-12-20 with `re/verify/night-run.sh`, on commit 61a50a04: the
+release's code (the commits after it change only documents and the
+release script).
+
+- **Windows build**, the release's own settings (the plugins built in,
+  no fixes), run under Wine: all 2,160 test programs passed.
+- **Linux build**, with this project's fixes turned on: 2,163 of 2,164
+  test programs passed (four of them run only here). The one that failed,
+  `w23u_exitwait_test` (leaving a network game over a modem link), reads
+  the real clock and fails now and then when the machine is busy: it
+  failed the same way in three runs on 12-18, and passed 7 of 8 times
+  when run again on its own. It is a fault of the test, not of the game.
+- **A whole game against the original**: `tools/lockstep.sh 300 4242`
+  played the same no-input skirmish with the release's `openyr.exe` and
+  with the original `gamemd.exe` under Wine. Both reached frame 21,225;
+  on all 15,699 frames sampled in both, the money, the counts of houses,
+  units, buildings, infantry and aircraft and the scenario's random
+  numbers were equal. Only the global random generator parted (from
+  frame 599, by one draw), as in every earlier comparison. That is put
+  down to the things that draw from it on the wall clock, such as sound
+  timing; it has not been proven.
+- **Not run for this release**: the game on real Windows, a network
+  game, any mod's extension DLL, any plugin in a whole game.

@@ -3426,3 +3426,25 @@ says 18 keys, the count the code skips). No code.
 
 **Port:** if Udo's Revenge publishes releases, the same per-version notes
 file works there.
+
+## 2026-12-20: release 2026.12.20 test results
+
+**Files:** `docs/STATUS.md` (the release gate's results; a `Performance`
+row), `README.md` (a `Performance` row), `docs/RELEASE_NOTES.md` (a line
+on `Performance`). No code.
+
+**Results:** on 61a50a04, the Windows build (plugins built in, no fixes)
+passed all 2,160 test programs under Wine; the Linux build with fixes
+passed 2,163 of 2,164. `w23u_exitwait_test` failed: it reads the real
+clock and fails now and then on a busy machine (three runs on 12-18 too;
+7 of 8 passes on its own).
+`tools/lockstep.sh 300 4242`: the release exe and the original match on
+every sampled game value over 15,699 common frames; only the global
+random generator parts (frame 599, as before; put down to wall-clock
+sound timing, not proven).
+
+**Performance:** the plugin from Udo's Revenge's speed code (21 speeds,
+paced drawing, SIMD fills) is compiled and selectable since bd2716b5 but
+not hooked into the engine yet; the docs now say so. The hooks come next.
+
+**Port:** nothing to port.

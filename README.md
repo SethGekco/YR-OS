@@ -103,6 +103,7 @@ off until a game folder turns them on with a file named
 | `Delta1` to `Delta5` | Phobos 0.1 to 0.4.0.2 | all but 34 changes built |
 | `Delta6` | Phobos 0.5 | in progress: 115 of about 510 changes built |
 | `LiveRules` | YR OS's own: change the mod while a game runs | built |
+| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds | not connected yet: choosing it changes nothing in this release |
 
 Kratos is planned after Phobos 0.5.
 

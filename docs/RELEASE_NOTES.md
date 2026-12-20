@@ -32,6 +32,10 @@ are off until a game folder turns them on.
   original game (changing stats during a game), without patching any
   program code. Network games never reload. See "LiveRules" in
   `docs/PLUGINS.md`.
+- `Performance`: YR OS's own, from Udo's Revenge (21 game speeds, the
+  map drawn at its own pace). Only its settings and clock are in this
+  release; it is not connected to the game yet, so choosing it changes
+  nothing.
 
 **Grown plugins**
 
