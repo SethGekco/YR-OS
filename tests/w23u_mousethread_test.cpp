@@ -2,6 +2,7 @@
 // WWMouseClass::StartMouseThread and MouseThreadProc over the platform's
 // mutex, thread, priority, error-text and sleep shims, whose handlers
 // record each call. Expected values by hand from the pseudocode.
+#include "library/library.h"
 #include "platform/crashprobe.h"
 #include "platform/mouse.h"
 #include "platform/sleep.h"
@@ -180,6 +181,15 @@ void TestStart()
 	Check("priority refused: the steps", calls == std::vector<std::string>{"mutex unnamed", "thread 4096 0",
 		"priority 102 15", "last error", "format 5 1024", "sleep 0", "wait 102 5000", "close 102"});
 	Check("priority refused: not running", WWMouseClass::MouseThreadRunning == 0);
+
+	// LIBRARY Delta6 (Phobos 0.5's change): every millisecond.
+	Reset();
+	mutexAnswer = Handle(0x55);
+	threadAnswer = Handle(0x66);
+	Library::Select(Library::Id::Delta6);
+	WWMouseClass::StartMouseThread();
+	Library::Clear();
+	Check("delta6: an interval of 1", Game::MouseThread.Interval == 1 && WWMouseClass::MouseThreadRunning == 1);
 }
 
 // VERIFIES 0x7B8610

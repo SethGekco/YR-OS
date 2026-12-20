@@ -1605,3 +1605,24 @@ including whether a pausing movie behaves in a networked game.
 in a game.
 
 **Port:** yes, with Delta 6. It touches three engine files.
+
+### Delta 6: the cursor updated every millisecond (2026-12-19)
+
+**Files:**
+- `src/ui/wwmouseclass.cpp` (`WWMouseClass::StartMouseThread`).
+- `tests/w23u_mousethread_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a change from Phobos 0.5's changelog.
+
+**What it changes in the game (Delta 6 only):** the mouse thread redraws
+the cursor every 1 ms instead of every 16 ms, so the cursor follows the
+mouse more smoothly. The interval is set on the main thread when the mouse
+thread starts. WinMain picks the libraries before that, so the mouse
+thread never reads library state itself.
+
+**Checked:** `w23u_mousethread_test` passes on native and win32. Nothing
+was checked in a game. The cursor thread now takes the mouse lock 16 times
+as often; whether that costs frame rate wasn't measured.
+
+**Port:** yes, with Delta 6. It touches one engine file.

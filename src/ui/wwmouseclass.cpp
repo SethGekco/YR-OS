@@ -5,6 +5,8 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "drawing/shapedraw.h"
 #include "platform/crashprobe.h"
 #include "platform/mouse.h"
@@ -358,6 +360,14 @@ void WWMouseClass::StartMouseThread()
 	thread.IsStopped = 0;      // +0x08
 	thread.IsThreadCalled = 0; // +0x18
 	thread.Interval = 0x10;    // +0x10 (its high dword +0x14 cleared)
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's change): the cursor updated every
+		// millisecond, not every 16. Set here, on the main thread, after
+		// WinMain has chosen the libraries.
+		if (Library::Delta6::In_Series()) {
+			thread.Interval = 1;
+		}
+	}
 	thread.CallCount = 0;      // +0x04
 	thread.ThreadHandle = Platform::Thread_Create(0x1000, &MouseThreadProc, &thread, 0, &thread.ThreadID); // 0x7E11F8; +0x1C, +0x20
 	if (thread.ThreadHandle == nullptr) {
