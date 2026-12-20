@@ -998,6 +998,10 @@ void TestAIThink()
 	HouseClass::ArrayItems = mp;
 	HouseClass::ArrayCount = 4;
 	SessionClass::Instance.GameMode = 3;
+	// Human-controlled, in mode 3 (attacked 50 frames ago): the rest of a
+	// multiplayer think (the fire sale, the superweapons, raising money)
+	// stays out of it; the search does not ask who controls the house.
+	house.IsHumanPlayer = true;
 	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
 		house.AngerNodes.Clear();
 		for (int i = 1; i < 4; ++i) {
@@ -1006,7 +1010,7 @@ void TestAIThink()
 		house.EnemyHouseIndex = -1;
 		Library::Clear();
 		Library::Select(id);
-		think(0, 100, -1000);
+		think(3, 100, 950);
 		Library::Clear();
 		if (id == Library::Id::Delta5) {
 			Check("think, delta5: the first house, the ally, angered", house.AngerNodes.Items[0].AngerLevel == 1
@@ -1026,9 +1030,12 @@ void TestAIThink()
 	}
 	house.EnemyHouseIndex = -1;
 	Library::Select(Library::Id::Delta6);
-	think(0, 100, -1000);
+	think(3, 100, 950);
 	Library::Clear();
 	CheckIs("think, delta6: the far one next", house.EnemyHouseIndex, 2);
+	house.IsHumanPlayer = false;
+	house.AIMode = 0;
+	house.LATime = -1000;
 	SessionClass::Instance.GameMode = 0;
 	house.Allies = 0;
 	house.BaseCenter = CellStruct{0, 0};
