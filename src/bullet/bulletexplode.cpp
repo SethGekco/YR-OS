@@ -8,6 +8,7 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
@@ -130,7 +131,8 @@ void BulletClass::Explode(bool destroy)
 	}
 	// Quirk kept: a Cluster of 0 (or less) goes off nowhere.
 	CoordStruct const first = coords;
-	for (int i = 0; i < Type->Cluster; ) { // +0x2AC, read again each time
+	// LIBRARY Beta4 (NPatch Extended): once when Cluster= counts bomblets.
+	for (int i = 0; i < (Library::Points ? Library::Beta4::Detonations(Type) : Type->Cluster); ) { // +0x2AC, read again each time
 		Detonate(coords); // 0x4690B0
 		if (!IsAlive) { // +0x90
 			return;

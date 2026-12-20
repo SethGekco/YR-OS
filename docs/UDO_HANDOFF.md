@@ -2776,3 +2776,25 @@ the attacker (as Ares's UC.PassThrough=).
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 7 (Cluster=)
+
+**Files:** `src/library/beta4blast.cpp` (Bursts, Detonations,
+Cluster_Burst), `beta4.h`. Hooks: `bullet/bulletdetonate.cpp` (after
+Phobos's and Ares's bursts, before gamemd's nine), `bullet/bulletexplode.cpp`
+(ShouldExplode's Cluster= loop). Test: `beta4_test` (TestBatch7).
+
+**What it changes:** Cluster= (default 1) is how many AirburstWeapon=
+bomblets fall over the 3x3 cells; 9 is gamemd's airburst. NPExt (Beta 4,
+5): any projectile with an AirburstWeapon= bursts where it detonates and
+goes off once (Airburst= only steers). NPSE 2.0 (Beta 6): Airburst=yes
+projectiles only. A mod's old airburst projectiles need Cluster=9 under
+these series (the manual says so).
+
+**Judgement calls:** fewer than nine take the end of gamemd's order (the
+cell itself first); more go round.
+
+**Checked:** 8 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

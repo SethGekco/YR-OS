@@ -13,6 +13,7 @@
 class AircraftTypeClass;
 class AnimTypeClass;
 class BuildingClass;
+class BulletClass;
 class BuildingTypeClass;
 class HouseClass;
 class BulletTypeClass;
@@ -245,6 +246,16 @@ void Penetrate(BuildingClass * building, WarheadTypeClass const * warhead, Objec
 // Their keys: Read_Projectile from Library::Read_Bullet_Type, the others
 // from Read_Warhead_Type and Read_Techno_Type; Reset_Blast from Reset.
 void Read_Projectile(BulletTypeClass const * type, INIClass * ini);
+// Batch 7 (beta4blast.cpp), Cluster= (20; NPSE 2.0's row). Whether a
+// projectile's AirburstWeapon= fires where it detonates: any with one
+// (NPExt; Airburst= only steers), Airburst=yes ones (NPSE 2.0).
+bool Bursts(BulletTypeClass const * type);
+// How many times a projectile goes off (gamemd: Cluster=): once for
+// NPExt's bursting ones.
+int Detonations(BulletTypeClass const * type);
+// Cluster= bomblets of the AirburstWeapon= over the 3x3 cells (9:
+// gamemd's airburst); true when it did, in place of gamemd's.
+bool Cluster_Burst(BulletClass * bullet);
 void Read_Blast_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
 void Read_Blast_Techno(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Blast();

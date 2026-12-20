@@ -6,18 +6,22 @@
 
 #include "library/beta4.h"
 
+#include "bullet/bulletclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
 #include "infantry/infantryclass.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "ionblast/ionblastclass.h"
+#include "library/gamma6.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <unordered_map>
 
@@ -200,6 +204,48 @@ void Penetrate(BuildingClass * building, WarheadTypeClass const * warhead, Objec
 		occupant->UnInit();
 	} while (all && building->Occupants.Count > 0);
 	building->UpdateThreatInCell(building->GetCell());
+}
+
+bool Bursts(BulletTypeClass const * type)
+{
+	if (!Line() || type == nullptr || type->AirburstWeapon == nullptr) {
+		return false;
+	}
+	// NPSE 2.0: Airburst=yes still needed.
+	return In_Series() || type->Airburst;
+}
+
+int Detonations(BulletTypeClass const * type)
+{
+	// NPExt: Cluster= counts the bomblets of a projectile with an
+	// AirburstWeapon=; it goes off once.
+	return In_Series() && Bursts(type) ? 1 : type->Cluster;
+}
+
+bool Cluster_Burst(BulletClass * bullet)
+{
+	if (bullet == nullptr || !Bursts(bullet->Type)) {
+		return false;
+	}
+	WeaponTypeClass * const weapon = bullet->Type->AirburstWeapon;
+	if (weapon->Projectile == nullptr) {
+		return false; // gamemd's own path (it reads it unchecked)
+	}
+	int const count = bullet->Type->Cluster;
+	CellClass * const cell = bullet->GetCell();
+	// gamemd's nine, in its order: the eight around (facings 0 to 7), then
+	// the cell itself. Fewer take the end of that list, more go round.
+	int const rest = count % 9 == 0 ? 9 : count % 9;
+	for (int k = 0; k < count; ++k) {
+		int const place = (9 - rest + k) % 9;
+		CellClass * const target = place < 8 ? cell->GetNeighbourCell(static_cast<FacingType>(place)) : cell;
+		BulletClass * const made = weapon->Projectile->CreateBullet(target, bullet->Owner, weapon->Damage, weapon->Warhead,
+			50, false);
+		if (made != nullptr) {
+			Gamma6::Drop_Bomblet(made, bullet->Location, weapon);
+		}
+	}
+	return true;
 }
 
 void Reset_Blast()

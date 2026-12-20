@@ -558,6 +558,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		if (Library::Gamma6::Burst(this)) {
 			return;
 		}
+		// LIBRARY Beta4 Cluster= (NPatch Extended, NPSE 2.0): that many
+		// bomblets; NPExt's from any projectile with an AirburstWeapon=.
+		if (Library::Beta4::Cluster_Burst(this)) {
+			return;
+		}
 	}
 	// An airburst: its weapon at the eight cells around and the cell
 	// itself, each bomblet with the weapon's damage and warhead at speed 50

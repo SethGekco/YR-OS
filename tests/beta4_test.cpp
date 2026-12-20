@@ -6,8 +6,8 @@
 // GattlingRateUp, BuildingClass::FireLaser, UnitClass's constructor,
 // RegisterDestruction) are checked by the code review. Then batch 2
 // (TestBatch2) batch 3 (TestBatch3),
-// batch 4 (TestBatch4), batch 5 (TestBatch5*) and
-// batch 6 (TestBatch6).
+// batch 4 (TestBatch4), batch 5 (TestBatch5*),
+// batch 6 (TestBatch6) and batch 7 (TestBatch7).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -16,6 +16,7 @@
 #include "animtype/animtypeclass.h"
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
+#include "bullet/bulletclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "graphics/surface.h"
@@ -31,6 +32,7 @@
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
+#include "platform/com.h"
 #include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/warheadtypeclass.h"
@@ -735,6 +737,70 @@ void TestBatch6()
 	Library::Clear();
 }
 
+// Batch 7: Cluster= (20; NPSE 2.0's row). The bomblets are counted as the
+// class factory is asked for them (as gamma6_splits_test).
+ClassID const BulletClassId{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+int bombletsAsked = 0;
+
+long Count_Bomblet(ClassID const &, void ** out)
+{
+	++bombletsAsked;
+	*out = nullptr;
+	return static_cast<long>(0x80004005u); // E_FAIL: none made
+}
+
+void TestBatch7()
+{
+	BulletTypeClass & bomblet = *new BulletTypeClass("B4BOMBLET"); // kept
+	WeaponTypeClass & payload = *new WeaponTypeClass("B4PAYLOAD"); // kept
+	payload.Projectile = &bomblet;
+	payload.Damage = 10;
+	payload.Speed = 40;
+	BulletTypeClass & burst = *new BulletTypeClass("B4BURST");   // kept: Airburst=yes, Cluster= 1
+	BulletTypeClass & nine = *new BulletTypeClass("B4NINE");     // kept: Airburst=yes, Cluster=9
+	BulletTypeClass & chain = *new BulletTypeClass("B4CHAIN");   // kept: Airburst=no, an AirburstWeapon=
+	BulletTypeClass & shell = *new BulletTypeClass("B4SHELL");   // kept: no AirburstWeapon=, Cluster=3
+	for (BulletTypeClass * type : {&burst, &nine, &chain}) {
+		type->AirburstWeapon = &payload;
+	}
+	burst.Airburst = true;
+	nine.Airburst = true;
+	nine.Cluster = 9;
+	chain.Cluster = 2;
+	shell.Cluster = 3;
+	Platform_RegisterComClass(BulletClassId, Count_Bomblet);
+	FakeBullet bullet;
+	bullet.Location = CoordStruct{8 * 256 + 128, 8 * 256 + 128, 0x400};
+	auto const spawn = [&](BulletTypeClass & type) {
+		bullet.Type = &type;
+		bombletsAsked = 0;
+		return Library::Beta4::Cluster_Burst(&bullet);
+	};
+
+	Library::Clear();
+	Check("unchosen: gamemd's airburst", !spawn(burst) && bombletsAsked == 0
+		&& Library::Beta4::Detonations(&chain) == 2 && !Library::Beta4::Bursts(&chain));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("cluster: Cluster=1, one bomblet", spawn(burst) && bombletsAsked == 1);
+		Check("cluster: Cluster=9, gamemd's nine", spawn(nine) && bombletsAsked == 9);
+		if (npext) {
+			Check("npext: an AirburstWeapon= fires without Airburst=", Library::Beta4::Bursts(&chain)
+				&& spawn(chain) && bombletsAsked == 2);
+			Check("npext: it goes off once", Library::Beta4::Detonations(&chain) == 1);
+		} else {
+			Check("npse2: Airburst=yes still needed", !Library::Beta4::Bursts(&chain) && !spawn(chain)
+				&& bombletsAsked == 0 && Library::Beta4::Detonations(&chain) == 2);
+		}
+		Check("cluster: no AirburstWeapon=, gamemd's Cluster=", !spawn(shell) && bombletsAsked == 0
+			&& Library::Beta4::Detonations(&shell) == 3);
+	}
+	Library::Clear();
+	Platform_ClearComClasses();
+}
+
 } // namespace
 
 int main()
@@ -945,6 +1011,7 @@ int main()
 	TestBatch5();
 	TestBatch5Buildings();
 	TestBatch6();
+	TestBatch7();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;
