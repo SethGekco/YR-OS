@@ -242,6 +242,21 @@ void TestFlightFall(Things & t)
 	Check("fall dead: gone", jet.UnInits == 1 && jet.Location.Z == 0);
 	Check("fall dead: off the tracker", !Tracked(&jet));
 	CheckIs("fall dead: no damage", jet.DamagesReceived, 0);
+	// Dead over cell (1, 1), not legal: gamemd never lowers it (never
+	// down, never gone); LIBRARY Delta6 (Phobos 0.5's fix): gone at once.
+	Check("off the map: cell (1, 1) is not legal", !MapClass::Instance.CoordinatesLegal(CellStruct{1, 1}));
+	Ready(t, 2);
+	Place(jet, Centre(1, 1, 2));
+	jet.LastFlightMapCoords = CellStruct{1, 1};
+	jet.Health = 0;
+	AircraftTrackerClass::Instance.Add(&jet);
+	loco.Update_Flight();
+	loco.Update_Flight();
+	Check("off the map, dead: never down, not gone", jet.UnInits == 0 && jet.Location.Z == 2);
+	Library::Select(Library::Id::Delta6);
+	loco.Update_Flight();
+	Library::Clear();
+	Check("off the map, dead, delta6: gone, off the tracker", jet.UnInits == 1 && !Tracked(&jet));
 	// Alive to the ground: all its health as C4 damage, the explosion.
 	int const anims = AnimClass::Array.Count;
 	int const destroyed = DestroyedObjects.Count;

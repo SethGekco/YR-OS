@@ -19,6 +19,7 @@
 #include "library/alpha8.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -1060,12 +1061,25 @@ void FlyLocomotionClass::Update_Flight()
 		MapClass::Instance.GetZPos(lowered); // 0x578080
 		MapClass::Instance.GetTargetCell(Point2D{lowered.X, lowered.Y}); // 0x565730
 		CellStruct const under = CellOf(lowered);
-		if (MapClass::Instance.CoordinatesLegal(under)) { // 0x568300
+		bool const legal = MapClass::Instance.CoordinatesLegal(under); // 0x568300
+		if (legal) {
 			DisplayClass::Instance.Remove(techno); // 0x4A9770
 			techno->Mark(MarkType::Up); // slot 73
 			techno->SetLocation(lowered); // slot 109
 			techno->Mark(MarkType::Down);
 			DisplayClass::Instance.Submit(techno); // 0x4A9720
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.5's fix): dead over a cell that is
+			// not legal (off the map), where it is never lowered and so
+			// never comes down: gone now, off the tracker (no death weapon
+			// or impact sound off the map, modelled); gamemd leaves it in
+			// the air for good, still its house's (factories, limits).
+			if (!legal && techno->Health == 0 && Library::Delta6::In_Series()) {
+				AircraftTrackerClass::Instance.Remove(techno); // 0x4135D0
+				techno->UnInit(); // slot 62
+				return;
+			}
 		}
 		if (techno->GetHeight() <= 0) {
 			// Down: off the tracker, on the ground.

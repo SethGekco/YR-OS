@@ -2081,3 +2081,37 @@ guard returns the rearm frames left when that's sooner than its delay.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: dead fliers crashing off the map are removed (2026-12-19)
+
+**Files:**
+- `src/locomotion/flylocomotionclass.cpp` (`Update_Flight`, 0x4CD600).
+- `src/locomotion/jumpjetlocomotionclass.cpp` (`Process_Crashing`,
+  0x54CA90).
+- `tests/w13m_fly_test.cpp` and `tests/w13m_jumpjet_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- Both locomotors lower a falling techno only when the cell below is
+  legal (`CoordinatesLegal`).
+- Off the map, its height never reaches 0, so it never lands and is never
+  `UnInit`.
+- It stays its house's forever: it holds a production slot and counts
+  toward unit limits.
+- The Rocket locomotor isn't affected: a dead rocket explodes and is
+  `UnInit` wherever it is.
+
+**What it changes in the game (Delta 6 only):** a dead (Health 0)
+crashing techno over a cell that isn't legal is `UnInit` at once and
+removed from the aircraft tracker. A jumpjet also lets its cell go and
+its state becomes Crashed.
+- Modelled: off the map there's no death weapon, impact sound or
+  explosion.
+- Modelled: a live falling techno (unpowered, or dropped by a magnetron)
+  is left alone, as in gamemd.
+
+**Checked:** both tests pass on native and win32. Nothing was checked in
+a game.
+
+**Port:** yes, with Delta 6.

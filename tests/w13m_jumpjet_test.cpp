@@ -18,6 +18,7 @@
 #include "display/displayclass.h"
 #include "game/initialvalues.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "locomotion/jumpjetlocomotionclass.h"
 #include "rules/rulesclass.h"
 #include "spawn/slavemanagerclass.h"
@@ -167,6 +168,21 @@ DirStruct Dir(unsigned short raw)
 	return dir;
 }
 
+// Whether the aircraft tracker lists the object anywhere.
+bool Tracked(TechnoClass * object)
+{
+	for (auto & row : AircraftTrackerClass::Instance.TrackerVectors) {
+		for (auto & list : row) {
+			for (int i = 0; i < list.Count; ++i) {
+				if (list.Items[i] == object) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 // --- The fall ---------------------------------------------------------------
 
 void TestFall()
@@ -215,6 +231,28 @@ void TestFall()
 		Rig rig(200, 1, 1);
 		rig.Loco.Process_Crashing();
 		Check("illegal: not moved", rig.Unit.Location.Z == 200 && rig.Unit.MarkLog.empty() && rig.Unit.LastLayer == Layer::None);
+		// Dead there: gamemd the same, never down (still its house's).
+		rig.Unit.Health = 0;
+		rig.Loco.Process_Crashing();
+		Check("illegal, dead: still up, not gone", rig.Unit.Location.Z == 200 && rig.Unit.UnInits == 0
+			&& rig.Loco.State == JumpjetLocomotionClass::Crashing);
+		// LIBRARY Delta6 (Phobos 0.5's fix): gone, off the tracker, crashed.
+		AircraftTrackerClass::Instance.Add(&rig.Unit);
+		Library::Select(Library::Id::Delta6);
+		rig.Loco.Process_Crashing();
+		Library::Clear();
+		Check("illegal, dead, delta6: gone", rig.Unit.UnInits == 1 && rig.Loco.State == JumpjetLocomotionClass::Crashed
+			&& rig.Loco.MaxSpeed == 0.0 && rig.Unit.Notices.empty());
+		Check("illegal, dead, delta6: off the tracker", !Tracked(&rig.Unit));
+	}
+	{
+		// LIBRARY Delta6: alive (a magnetron's drop) it stays, as gamemd.
+		Rig rig(200, 1, 1);
+		rig.Unit.Health = 50;
+		Library::Select(Library::Id::Delta6);
+		rig.Loco.Process_Crashing();
+		Library::Clear();
+		Check("illegal, alive, delta6: still up", rig.Unit.UnInits == 0 && rig.Loco.State == JumpjetLocomotionClass::Crashing);
 	}
 }
 

@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -948,12 +949,30 @@ void JumpjetLocomotionClass::Process_Crashing()
 	bool const ontoDeck = (MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->Flags & 0x100u) != 0 // 0x565730; +0x140
 		&& before >= deck && where.Z < deck;
 	CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
-	if (MapClass::Instance.CoordinatesLegal(cell)) { // 0x568300
+	bool const legal = MapClass::Instance.CoordinatesLegal(cell); // 0x568300
+	if (legal) {
 		DisplayClass::Instance.Remove(object); // 0x4A9770
 		object->Mark(MarkType::Up); // slot 73
 		object->SetLocation(where); // slot 109
 		object->Mark(MarkType::Down);
 		DisplayClass::Instance.Submit(object); // 0x4A9720
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): dead over a cell that is not
+		// legal (off the map), where it is never lowered and so never lands:
+		// gone now, the cell and the tracker let go (no explosion off the
+		// map, modelled); gamemd leaves it in the air for good, still its
+		// house's (factories, limits).
+		if (!legal && foot->Health == 0 && Library::Delta6::In_Series()) {
+			if (object->GetCell()->Jumpjet == foot) { // slot 111; +0xE0
+				object->GetCell()->TryAssignJumpjet(nullptr); // 0x487D70
+			}
+			AircraftTrackerClass::Instance.Remove(foot); // 0x4135D0
+			MaxSpeed = 0.0;
+			State = Crashed;
+			object->UnInit(); // slot 62
+			return;
+		}
 	}
 
 	bool handled = false; // the impact needs no more (its own flag at +0x11)
