@@ -2471,3 +2471,25 @@ read the same key; either one turns the default on.
 checked in a game.
 
 **Port:** yes, with Delta 6, where Ares's `PreventScatter=` is ported.
+
+### Delta 6: infantry transports take InitialPayload; EMP'd AI factories (2026-12-19)
+
+**Files:**
+- `src/library/gamma7payload.cpp` (`Read_Payload_Keys`, `Payload_Plan`).
+- `tests/gamma7_payload_test.cpp`.
+- `docs/LIBRARIES.md`.
+
+**What it changes in the game (Delta 6 with Ares 0.A or later):** an
+InfantryType's `InitialPayload.Types=` and `InitialPayload.Nums=` are read,
+and an infantry transport (`Passengers=` above 0) starts with that
+payload, up to its room. Before, only Gamma 12A (Antares) allowed this.
+
+**Also marked, no code:** Phobos 0.5's "Ares' EMP not suspending the
+production of AI factories". Our Ares model (Gamma 2, `Factory_Stopped`)
+already stops every house's factories, the computer's included, while all
+its factory buildings of that kind are under EMP.
+
+**Checked:** `gamma7_payload_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6, where Ares's InitialPayload is ported.

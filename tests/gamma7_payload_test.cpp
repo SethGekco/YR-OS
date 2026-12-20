@@ -27,6 +27,8 @@ int main()
 	UnitTypeClass & carrier = *new UnitTypeClass("G7PLCARRY");     // kept
 	BuildingTypeClass & bunker = *new BuildingTypeClass("G7PLBUNK"); // kept
 	BuildingTypeClass & depot = *new BuildingTypeClass("G7PLDEPOT"); // kept
+	InfantryTypeClass & medic = *new InfantryTypeClass("G7PLMEDIC"); // kept
+	medic.Passengers = 2;
 	crawler.Passengers = 5;
 	carrier.Passengers = 3;
 	bunker.CanBeOccupied = true;
@@ -38,8 +40,10 @@ int main()
 	rules.WriteString("G7PLBUNK", "InitialPayload.Types", "G7PLBUGGY,G7PLGI");
 	rules.WriteString("G7PLBUNK", "InitialPayload.Nums", "1,5");
 	rules.WriteString("G7PLDEPOT", "InitialPayload.Types", "G7PLGI");
+	rules.WriteString("G7PLMEDIC", "InitialPayload.Types", "G7PLGI");
+	rules.WriteString("G7PLMEDIC", "InitialPayload.Nums", "3");
 	auto const read = [&]() {
-		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&gi, &buggy, &crawler, &carrier, &bunker, &depot}) {
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&gi, &buggy, &crawler, &carrier, &bunker, &depot, &medic}) {
 			Library::Read_Techno_Type(type, &rules);
 		}
 	};
@@ -51,6 +55,8 @@ int main()
 	c.Type = &bunker;
 	FakeBuilding d;
 	d.Type = &depot;
+	FakeInfantry e;
+	e.Type = &medic;
 
 	Library::Clear();
 	Library::Select(Library::Id::Gamma6);
@@ -71,6 +77,13 @@ int main()
 	Check("gamma7: not a plain building", Library::Gamma7::Payload_Plan(&d).empty());
 	a.Passengers.NumPassengers = 3;
 	CheckIs("gamma7: the room left", static_cast<int>(Library::Gamma7::Payload_Plan(&a).size()), 2);
+	Check("gamma7: no infantry transport", Library::Gamma7::Payload_Plan(&e).empty());
+
+	// LIBRARY Delta6 (Phobos 0.5): an infantry transport takes its payload.
+	Library::Select(Library::Id::Delta6);
+	read();
+	std::vector<TechnoTypeClass *> const walk = Library::Gamma7::Payload_Plan(&e);
+	Check("gamma7 with delta6: the infantry's three, two by its room", walk.size() == 2 && walk[0] == &gi && walk[1] == &gi);
 
 	Library::Clear();
 	if (failures != 0) {
