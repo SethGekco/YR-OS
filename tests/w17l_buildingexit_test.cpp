@@ -10,9 +10,12 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 using namespace W12n;
@@ -26,7 +29,8 @@ struct Asked
 };
 
 // The object leaving: busy on the cells listed; every question recorded.
-struct Leaver : FakeUnit
+template <class Base>
+struct LeaverOf : Base
 {
 	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override
 	{
@@ -45,6 +49,7 @@ struct Leaver : FakeUnit
 	mutable std::vector<Asked> Questions;
 	mutable int OddQuestions = 0;
 };
+using Leaver = LeaverOf<FakeUnit>;
 
 // A building whose dock (slot 42) is scripted.
 struct Yard : FakeBuilding
@@ -65,7 +70,8 @@ bool Is(CellStruct const & cell, int x, int y)
 }
 
 // The questions were these cells, in order, all with `alt`.
-bool AskedFor(Leaver const & leaver, std::initializer_list<CellStruct> cells, bool alt)
+template <class L>
+bool AskedFor(L const & leaver, std::initializer_list<CellStruct> cells, bool alt)
 {
 	if (leaver.Questions.size() != cells.size() || leaver.OddQuestions != 0) {
 		return false;
@@ -130,6 +136,38 @@ void Run()
 	building.BuildingClass::FindExitCell(&result, &leaver, none);
 	Check("Yuri door busy: the border below, from the left", Is(result, 5, 8)
 		&& AskedFor(leaver, {{8, 7}, {5, 8}}, true));
+
+	// LIBRARY Delta6 BarracksExitCell= (Phobos 0.5): a soldier leaves an
+	// infantry factory by that cell in place of the flags' doors; a vehicle
+	// by gamemd's.
+	{
+		CCINIClass ini;
+		std::strcpy(type.ID, "D6EXITBAR");
+		ini.WriteString("D6EXITBAR", "BarracksExitCell", "0, 2");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Techno_Type(&type, &ini);
+		LeaverOf<FakeInfantry> soldier;
+		ready(6, 6, Foundation::_2x2);
+		type.GDIBarracks = true;
+		type.Factory = AbstractType::InfantryType;
+		building.BuildingClass::FindExitCell(&result, &soldier, none);
+		Check("delta6 BarracksExitCell=0,2: a soldier by (0, 2)", Is(result, 6, 8) && AskedFor(soldier, {{6, 8}}, true));
+		building.BuildingClass::FindExitCell(&result, &leaver, none);
+		Check("delta6 BarracksExitCell=: a vehicle by the GDI door", Is(result, 7, 8) && AskedFor(leaver, {{7, 8}}, true));
+		soldier.Busy = {{6, 8}};
+		soldier.Questions.clear();
+		building.BuildingClass::FindExitCell(&result, &soldier, none);
+		Check("delta6 its cell busy: not the GDI door, the border", Is(result, 5, 8)
+			&& AskedFor(soldier, {{6, 8}, {5, 8}}, true));
+		type.Factory = AbstractType::None;
+		soldier.Questions.clear();
+		ready(6, 6, Foundation::_2x2);
+		type.GDIBarracks = true;
+		building.BuildingClass::FindExitCell(&result, &soldier, none);
+		Check("delta6 not an infantry factory: the GDI door", Is(result, 7, 8));
+		Library::Clear();
+	}
 
 	// A naval weapons factory: around its dock (10, 8), not alt.
 	ready(6, 6, Foundation::_2x2);

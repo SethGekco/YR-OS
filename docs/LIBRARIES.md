@@ -2339,7 +2339,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow using waypoints, area guard and attack move with aircraft (0.5) | tags | planned |
 | Enhanced Straight trajectory (0.5) | tags | planned |
 | Enable building production queue (0.5) | tags | planned |
-| Custom exit cell for infantry factory (0.5) | tags | planned |
+| Custom exit cell for infantry factory (0.5) | tags | built 12-20 (delta6keys.cpp Barracks_Exit; BuildingClass::FindExitCell and the kick out's exit point: from Delta 6, a Factory=InfantryType BuildingType's `BarracksExitCell=` (X,Y; not given: gamemd's GDIBarracks 1,2, NODBarracks 2,2, YuriBarracks 2,1): the foundation cell a soldier leaves by, in place of the flags' doors, and the cell where ExitCoord= moves it; anything else that leaves keeps gamemd's doors; a busy cell goes on to the foundation's border as gamemd does; tests/w17l_buildingexit_test.cpp, w18l_kickout_test.cpp). Not checked in a game |
 | Option for vehicles to keep target when issued move command (0.5) | tags | planned |
 | Skip anim delay for burst fire (0.5) | tags | built 12-20 (delta6anims.cpp Read_Anims_Art, Burst_Uncharged; BuildingTypeClass's art reading and BuildingClass::Mission_Attack: from Delta 6, a building's art `IsAnimDelayedBurst=` (yes): no, an IsAnimDelayedFire building charges before a burst's first shot only and fires the rest at once (CurrentBurstIndex not 0); a prism tower charges as before; tests/w19a_buildingattack_test.cpp). Not checked in a game |
 | Extending Power to all TechnoTypes (0.5) | tags | planned |

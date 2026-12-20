@@ -35,6 +35,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/delta4.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
@@ -651,6 +652,35 @@ void TestBarracks()
 	r.ArchiveTarget = nullptr;
 	CheckIs("barracks, no exit: failed", b.BuildingClass::KickOutUnit(&r, Zero), 0);
 	Check("barracks, no exit: the target handed on", r.ArchiveTarget == &target);
+
+	// LIBRARY Delta6 BarracksExitCell=2,2 (Phobos 0.5): ExitCoord= at that
+	// cell, not at the GDI door.
+	CCINIClass ini;
+	std::strcpy(type.ID, "D6KICKBAR");
+	ini.WriteString("D6KICKBAR", "BarracksExitCell", "2,2");
+	for (int pass = 0; pass < 2; ++pass) {
+		Fresh();
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Techno_Type(&type, &ini);
+		type.Factory = AbstractType::InfantryType;
+		type.Cloning = true;
+		type.GDIBarracks = true;
+		type.ExitCoord = CoordStruct{10, 20, 3};
+		links[1] = nullptr;
+		things->House.IsHumanPlayer = true;
+		b.ArchiveTarget = &target;
+		b.Exit = pass == 0 ? CellStruct{7, 7} : CellStruct{6, 7};
+		CheckIs("delta6 BarracksExitCell=: out", b.BuildingClass::KickOutUnit(&r, Zero), 2);
+		if (pass == 0) {
+			Check("delta6 BarracksExitCell=2,2: (2, 2) moved by ExitCoord", r.LastUnlimboCoords.X == 6 * 256 + 128 + 10
+				&& r.LastUnlimboCoords.Y == 6 * 256 + 128 + 20 && r.LastUnlimboCoords.Z == 3);
+		} else {
+			Check("delta6 BarracksExitCell=2,2: the GDI door not moved", r.LastUnlimboCoords.X == 5 * 256 + 128
+				&& r.LastUnlimboCoords.Y == 6 * 256 + 128 && r.LastUnlimboCoords.Z == 0);
+		}
+	}
+	Library::Clear();
 	things->RiderType.Product = nullptr;
 }
 

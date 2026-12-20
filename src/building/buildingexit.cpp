@@ -6,6 +6,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 
 // gamemd 0x44EFB0 BuildingClass::FindExitCell(CellStruct *, TechnoClass *, CellStruct) const (?)
@@ -25,15 +27,24 @@ CellStruct * BuildingClass::FindExitCell(CellStruct * result, TechnoClass * tech
 	CellStruct here;
 	GetMapCoords(&here); // slot 110
 	CellStruct cell;
-	if (Type->GDIBarracks && free(cell = at(here.X + 1, here.Y + 2), true)) { // +0x520; +0x16E4
+	// LIBRARY Delta6 BarracksExitCell= (Phobos 0.5): that cell in place of
+	// the barracks flags' own.
+	int exitX = 0;
+	int exitY = 0;
+	bool const custom = Library::Points && Library::Delta6::Barracks_Exit(this, techno, &exitX, &exitY);
+	if (custom && free(cell = at(here.X + exitX, here.Y + exitY), true)) {
 		*result = cell;
 		return result;
 	}
-	if (Type->NODBarracks && free(cell = at(here.X + 2, here.Y + 2), true)) { // +0x16E5
+	if (!custom && Type->GDIBarracks && free(cell = at(here.X + 1, here.Y + 2), true)) { // +0x520; +0x16E4
 		*result = cell;
 		return result;
 	}
-	if (Type->YuriBarracks && free(cell = at(here.X + 2, here.Y + 1), true)) { // +0x16E6
+	if (!custom && Type->NODBarracks && free(cell = at(here.X + 2, here.Y + 2), true)) { // +0x16E5
+		*result = cell;
+		return result;
+	}
+	if (!custom && Type->YuriBarracks && free(cell = at(here.X + 2, here.Y + 1), true)) { // +0x16E6
 		*result = cell;
 		return result;
 	}

@@ -74,7 +74,7 @@ unsigned short Bearing(int fromX, int fromY, int toX, int toY)
 // its fix is listed under).
 void DropNode(HouseClass & house, int index);
 
-CoordStruct ExitPoint(BuildingClass const & self, CellStruct const & exit);
+CoordStruct ExitPoint(BuildingClass const & self, CellStruct const & exit, TechnoClass const * techno);
 int KickOutShip(BuildingClass & self, TechnoClass * techno);
 
 // The unit and infantry part of KickOutUnit (0x444096 .. inside 0x443C60).
@@ -216,7 +216,7 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 		self.GetCoords(&centre);
 		CoordStruct const out = CellCentre(exit);
 		DirType const facing = static_cast<DirType>(((Bearing(centre.X, centre.Y, out.X, out.Y) >> 7) + 1) >> 1 & 0xFF);
-		CoordStruct const at = ExitPoint(self, exit);
+		CoordStruct const at = ExitPoint(self, exit, techno);
 		++Unsorted::ScenarioInit;
 		if (!techno->Unlimbo(at, facing)) {
 			--Unsorted::ScenarioInit;
@@ -273,7 +273,7 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 	CoordStruct centre;
 	self.GetCoords(&centre);
 	DirType const facing = static_cast<DirType>(((Bearing(centre.X, centre.Y, out.X, out.Y) >> 7) + 1) >> 1 & 0xFF);
-	CoordStruct const at = ExitPoint(self, exit);
+	CoordStruct const at = ExitPoint(self, exit, techno);
 	++Unsorted::ScenarioInit;
 	if (!techno->Unlimbo(at, facing)) {
 		--Unsorted::ScenarioInit;
@@ -312,7 +312,7 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 // before its near side), moved by the type's ExitCoord when a GDI barracks'
 // exit is cell (1, 2), a Nod barracks' (2, 2) or a Yuri barracks' (2, 1)
 // of the foundation.
-CoordStruct ExitPoint(BuildingClass const & self, CellStruct const & exit)
+CoordStruct ExitPoint(BuildingClass const & self, CellStruct const & exit, TechnoClass const * techno)
 {
 	CellStruct corner;
 	self.GetMapCoords(&corner); // slot 110
@@ -337,6 +337,16 @@ CoordStruct ExitPoint(BuildingClass const & self, CellStruct const & exit)
 		at.Y += type->ExitCoord.Y;
 		at.Z += type->ExitCoord.Z;
 	};
+	// LIBRARY Delta6 BarracksExitCell= (Phobos 0.5): ExitCoord= at that
+	// cell instead.
+	int exitX = 0;
+	int exitY = 0;
+	if (Library::Points && Library::Delta6::Barracks_Exit(&self, techno, &exitX, &exitY)) {
+		if (exit.X == cornerX + exitX && exit.Y == cornerY + exitY) {
+			shift();
+		}
+		return at;
+	}
 	if (type->GDIBarracks && exit.X == cornerX + 1 && exit.Y == cornerY + 2) { // +0x16E4
 		shift();
 	}

@@ -87,6 +87,8 @@ the section of that version into the release's text on GitHub.
 - Phobos 0.5 (`Delta6`): `Parasite.ParticleSystem=`,
   `Parasite.DisableParticleSystem=`, `Parasite.CullingTarget=` and
   `Parasite.GrappleAnim=`. Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `BarracksExitCell=`. Tested by unit tests only,
+  not in a game.
 
 ## 2026.12.20
 

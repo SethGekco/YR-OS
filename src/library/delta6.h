@@ -214,6 +214,9 @@ bool Tracks_Target(TechnoClass const * techno);
 // BuildingRadioLink.SyncOwner= ([General] and a BuildingType's, yes):
 // whether BuildingClass::SetOwningHouse hands its radio links over.
 bool Syncs_Links(TechnoClass const * building);
+// BarracksExitCell= (a Factory=InfantryType BuildingType's): the foundation
+// offset a soldier (`techno`, or anyone when null) leaves by, when given.
+bool Barracks_Exit(BuildingClass const * building, TechnoClass const * techno, int * x, int * y);
 int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage);
 
 // A techno the current player sees as its disguise, and that disguise an

@@ -4167,3 +4167,27 @@ game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files; the new .cpp is globbed.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) BarracksExitCell
+
+**Files:** src/library/delta6keys.cpp, delta6.h;
+src/building/buildingexit.cpp (FindExitCell), buildingkickout.cpp
+(ExitPoint now takes the techno; both callers pass it);
+tests/w17l_buildingexit_test.cpp, tests/w18l_kickout_test.cpp.
+
+**What:** a BuildingType's `BarracksExitCell=` (X,Y), read only when
+Delta 6 is chosen, used only for a Factory=InfantryType building and an
+infantry leaver. FindExitCell asks that cell (alt, as the barracks doors
+are asked) and skips the GDI/NOD/Yuri doors; if it is busy, gamemd's
+later steps (preferred cell, foundation border) follow. ExitPoint moves by
+ExitCoord= only when the exit is that cell.
+
+**Judgement calls:** the key works with or without the barracks flags;
+other leavers (vehicles) keep gamemd's doors.
+
+**Checked:** w17l_buildingexit_test, w18l_kickout_test, delta6small_test
+and w12a_buildingowner_test pass on native and win32. Nothing was checked
+in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

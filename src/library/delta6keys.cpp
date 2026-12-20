@@ -40,6 +40,11 @@
 //   a building changing hands keeps its radio-linked units' owners; they
 //   are told to leave and unlinked as gamemd tells those that do not stand
 //   at the dock (BuildingClass::SetOwningHouse).
+// - A Factory=InfantryType BuildingType's BarracksExitCell= (X,Y; not
+//   given: gamemd's GDIBarracks 1,2, NODBarracks 2,2, YuriBarracks 2,1):
+//   the foundation cell its soldiers leave by, in place of those, and the
+//   cell where its ExitCoord= applies (BuildingClass::FindExitCell and the
+//   kick out's exit point).
 // The output and the damage are whole numbers, the plant's cut (modelled).
 
 #include "library/delta6.h"
@@ -54,6 +59,7 @@
 #include "types/warheadtypeclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
 
+#include <cstdio>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -70,6 +76,12 @@ std::unordered_set<TechnoTypeClass const *> quiet;
 std::unordered_set<TechnoTypeClass const *> bunkerAnyway; // BunkerableAnyway=yes
 bool trackGeneral = false; // [General] NoTurret.TrackTarget=
 bool syncGeneral = true;   // [General] BuildingRadioLink.SyncOwner=
+struct ExitOffset
+{
+	int X;
+	int Y;
+};
+std::unordered_map<TechnoTypeClass const *, ExitOffset> exitCells; // BarracksExitCell=
 std::unordered_map<TechnoTypeClass const *, bool> syncs;
 std::unordered_map<TechnoTypeClass const *, bool> tracks;
 std::unordered_map<TechnoTypeClass const *, double> plantFactor;
@@ -104,6 +116,22 @@ bool Berzerk_Allies()
 	return In_Series() && BerzerkAllies;
 }
 
+bool Barracks_Exit(BuildingClass const * building, TechnoClass const * techno, int * x, int * y)
+{
+	if (exitCells.empty() || !In_Series() || building == nullptr || building->Type == nullptr
+		|| building->Type->Factory != AbstractType::InfantryType
+		|| (techno != nullptr && techno->WhatAmI() != AbstractType::Infantry)) {
+		return false;
+	}
+	auto const found = exitCells.find(building->Type);
+	if (found == exitCells.end()) {
+		return false;
+	}
+	*x = found->second.X;
+	*y = found->second.Y;
+	return true;
+}
+
 bool Syncs_Links(TechnoClass const * building)
 {
 	if (!In_Series() || building == nullptr) {
@@ -131,6 +159,17 @@ void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
+	}
+	if (type->WhatAmI() == AbstractType::BuildingType && ini->Exists(type->ID, "BarracksExitCell")) {
+		char value[64];
+		int x = 0;
+		int y = 0;
+		if (ini->ReadString(type->ID, "BarracksExitCell", "", value, sizeof(value)) > 0
+			&& std::sscanf(value, "%d , %d", &x, &y) == 2) {
+			exitCells[type] = ExitOffset{x, y};
+		} else {
+			exitCells.erase(type);
+		}
 	}
 	if (type->WhatAmI() == AbstractType::BuildingType && ini->Exists(type->ID, "BuildingRadioLink.SyncOwner")) {
 		auto const found = syncs.find(type);
@@ -275,6 +314,7 @@ void Reset_Keys()
 	tracks.clear();
 	syncGeneral = true;
 	syncs.clear();
+	exitCells.clear();
 	plantFactor.clear();
 	craters.clear();
 	spare.clear();
