@@ -1840,3 +1840,25 @@ loop still ends.
 `w20l_air_update_test` still passes. Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: deactivated technos drop their building link (2026-12-19)
+
+**Files:**
+- `src/techno/technostate.cpp` (`TechnoClass::Deactivate`).
+- `tests/w10u_techno_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. When a
+techno is deactivated (EMP, a robot tank losing its control center),
+gamemd keeps its radio link. That leaves a dock, repair bay or refinery it
+was heading for still waiting on it.
+
+**What it changes in the game (Delta 6 only):** if the first radio link
+is a building and the techno isn't docked on that building, it sends
+`NotifyUnlink`. That empties the link on both sides. A unit already docked
+on the building under it is left alone, as in gamemd.
+
+**Checked:** `w10u_techno_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

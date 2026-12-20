@@ -6,6 +6,7 @@
 #include "anim/animclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma4.h"
 #include "library/gamma5.h"
@@ -26,6 +27,15 @@ void TechnoClass::Deactivate()
 		ObjectClass const * const building = GetCell()->GetBuilding(); // slot 111; 0x47C520
 		if (building == GetNthLink(0)) {
 			return;
+		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5's fix): a link to a building (a dock
+		// it was heading for) is broken; gamemd keeps it, and the building
+		// waits on it.
+		TechnoClass const * const link = static_cast<RadioClass const *>(this)->GetNthLink(0);
+		if (Library::Delta6::In_Series() && link != nullptr && link->WhatAmI() == AbstractType::Building) {
+			SendToFirstLink(RadioCommand::NotifyUnlink); // slot 157
 		}
 	}
 	Guard();    // slot 244

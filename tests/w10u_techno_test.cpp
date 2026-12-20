@@ -325,7 +325,23 @@ int main()
 			&& techno.CurrentMission == Mission::Move);
 		world.At(5, 5).FirstObject = nullptr;
 		techno.Deactivate();
-		Check("deactivate: tethered, but the building is not under it", techno.Deactivated);
+		Check("deactivate: tethered, but the building is not under it", techno.Deactivated
+			&& techno.RadioLinks.Items[0] == &dock);
+		// LIBRARY Delta6 (Phobos 0.5's fix): the link to the building is
+		// broken (gamemd keeps it).
+		techno.Deactivated = false;
+		Library::Select(Library::Id::Delta6);
+		techno.Deactivate();
+		Library::Clear();
+		Check("deactivate, delta6: the building's link broken", techno.Deactivated && techno.RadioLinks.Items[0] == nullptr);
+		techno.RadioLinks.Items[0] = &dock;
+		world.At(5, 5).FirstObject = &dock;
+		techno.Deactivated = false;
+		Library::Select(Library::Id::Delta6);
+		techno.Deactivate();
+		Library::Clear();
+		Check("deactivate, delta6: docked on it, kept", !techno.Deactivated && techno.RadioLinks.Items[0] == &dock);
+		world.At(5, 5).FirstObject = nullptr;
 		techno.Deactivated = false;
 		techno.RadioLinks.Items[0] = nullptr;
 		techno.Deactivate();
