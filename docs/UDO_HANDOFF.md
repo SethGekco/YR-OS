@@ -4661,3 +4661,25 @@ the same two changes; build its game with the same -O2 flags (keep
 -fno-strict-aliasing and -fno-delete-null-pointer-checks, and the
 -frounding-math -ffp-contract=off already in CMakeLists.txt) and check it
 with a lockstep run.
+
+## 2026-12-20: freeze recorder: crash dumps, a fast sampler
+
+**Files:** app/recorder.cpp, app/recorder.h (the game's own tool, not a
+plugin; on only with OPENYR_RECORD=).
+
+**What:** an unhandled-exception filter (chained to the previous one)
+asks the watch thread for a dump named `crash` (exception code, address,
+an access violation's read/write/execute address, thread) and waits up
+to 2 minutes for it. OPENYR_RECORD_RATE=N (20 to 1,000) starts a sampler
+thread at highest priority instead of the watch's 20-a-second samples;
+16,384 samples are kept; samples.txt adds an inclusive profile (every
+function on the sampled stack, 10 s and 60 s). Window titles are read
+with InternalGetWindowText: GetWindowTextA sends WM_GETTEXT to a window
+whose thread may be the stuck one, which hung a dump.
+
+**Checked:** a crash in a coop map started as a skirmish (frame 4831,
+TechnoClass::DiscoveredBy writing a null owner's RecheckPower) left a
+full crash dump; 200-a-second profiles of 8-player games (they found the
+costs the speed work removed). Under Wine only.
+
+**Port:** if Udo's Revenge has the recorder, the same changes.

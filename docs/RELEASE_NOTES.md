@@ -13,6 +13,12 @@ the section of that version into the release's text on GitHub.
   with 2026.12.20. The game plays out the same: an 8-player skirmish
   keeps the original's game state in every tick (`tools/lockstep.sh`).
   To build it yourself, see "Building" in the README.
+- The freeze recorder (`OPENYR_RECORD=`, which the Linux launcher sets)
+  also writes a dump when the game crashes: the exception, where it
+  happened and every thread's stack. `OPENYR_RECORD_RATE=` (up to 1,000
+  a second) samples the game's thread faster, for a profile of where a
+  slow game spends its time. A dump no longer stalls when the game's
+  window does not answer.
 - Numbers in rules files are read as the original reads them: YR OS's
   text-to-float reader (`atof`, and `sscanf`'s `%f` behind every float
   key, `Verses=` and the three-number keys) is now the original's own

@@ -20,6 +20,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <set>
 #include <string>
 #include <typeinfo>
 #include <vector>
@@ -547,6 +548,12 @@ HHOOK SentHook = nullptr;
 HHOOK PostedHook = nullptr;
 volatile LONG HotkeyAsked = 0; // Ctrl+Shift+F12 seen among the game's keys
 
+// A crash: the unhandled-exception filter asks the watch for a dump and
+// waits for it (CrashDone) before the process ends.
+volatile LONG CrashAsked = 0;
+char CrashDetail[256] = {};
+HANDLE CrashDone = nullptr;
+
 LRESULT CALLBACK Sent_Hook(int code, WPARAM wParam, LPARAM lParam)
 {
 	if (code == HC_ACTION && Running) {
@@ -1049,9 +1056,13 @@ std::string Window_Text(HWND window)
 	if (window == nullptr) {
 		return "none";
 	}
+	// InternalGetWindowText sends no message: GetWindowText waits on a
+	// window of a thread that does not answer (a frozen or crashed game).
+	wchar_t wide[96] = L"";
+	::InternalGetWindowText(window, wide, 96);
 	char title[96] = "";
+	::WideCharToMultiByte(CP_ACP, 0, wide, -1, title, sizeof(title), nullptr, nullptr);
 	char kind[64] = "";
-	::GetWindowTextA(window, title, sizeof(title));
 	::GetClassNameA(window, kind, sizeof(kind));
 	char text[256];
 	std::snprintf(text, sizeof(text), "%p \"%s\" [%s]%s", static_cast<void *>(window), title, kind,
@@ -1324,7 +1335,8 @@ void Write_Desktop(std::string const & path)
 
 // ---------------------------------------------------------------------
 // The game's thread sampled: its EIP and the return addresses on its
-// stack, 20 times a second, the last 2,048 kept.
+// stack, 20 times a second (OPENYR_RECORD_RATE= a second, at most 1,000,
+// on a thread of its own), the last 16,384 kept.
 
 struct Sample
 {
@@ -1334,7 +1346,8 @@ struct Sample
 	uint32_t Addr[14];
 };
 
-constexpr uint32_t SampleSize = 2048;
+constexpr uint32_t SampleSize = 16384;
+int SampleRate = 20;
 Sample * Samples = nullptr;
 uint32_t SampleHead = 0;
 uintptr_t StackCopy[1024];
@@ -1408,11 +1421,12 @@ enum Reason
 	RGameSilent,
 	RHotkey,
 	RTest,
+	RCrash,
 	RCount
 };
 
 char const * const ReasonNames[RCount] = {"no-present", "stuck-lock", "released-locked", "composite-idle",
-	"focus-mismatch", "game-silent", "hotkey", "test"};
+	"focus-mismatch", "game-silent", "hotkey", "test", "crash"};
 int64_t ReasonFired[RCount] = {};
 
 int Frame_At(int64_t time)
@@ -1647,6 +1661,13 @@ void Check(RoleView const (&roles)[RoleCount])
 		fire(RHotkey, "Ctrl+Shift+F12 pressed");
 	}
 	HotkeyDown = down;
+
+	if (CrashAsked == 1) {
+		::InterlockedExchange(&CrashAsked, 2);
+		++Dumps;
+		Dump(RCrash, CrashDetail);
+		::SetEvent(CrashDone);
+	}
 
 	if (ReleasedLocked == 1) {
 		int const index = ReleasedEntry;
@@ -1898,6 +1919,41 @@ void Dump_Samples(FILE * out, Symbols & symbols, std::vector<Sample> const & sam
 			std::fprintf(out, "\n");
 		}
 	}
+	// Inclusive: each sample counts once for every function of the game's
+	// on its stack (the EIP's and the return addresses found; a few may be
+	// stale).
+	for (double window : {10.0, 60.0}) {
+		std::map<std::string, int> on;
+		int total = 0;
+		for (Sample const & s : samples) {
+			if (now - s.Time > Ticks(window)) {
+				continue;
+			}
+			++total;
+			std::set<std::string> seen;
+			if (s.Eip >= TextBegin && s.Eip < TextEnd) {
+				seen.insert(function(s.Eip));
+			}
+			for (uint32_t a : s.Addr) {
+				if (a != 0 && a >= TextBegin && a < TextEnd) {
+					seen.insert(function(a));
+				}
+			}
+			for (std::string const & name : seen) {
+				++on[name];
+			}
+		}
+		std::vector<std::pair<int, std::string>> sorted;
+		for (auto const & p : on) {
+			sorted.push_back({p.second, p.first});
+		}
+		std::sort(sorted.rbegin(), sorted.rend());
+		std::fprintf(out, "On the game's thread's stack (inclusive), the last %.0f s (%d samples):\n", window, total);
+		for (size_t i = 0; i < sorted.size() && i < 80; ++i) {
+			std::fprintf(out, "  %5.1f%%  %s\n", 100.0 * sorted[i].first / std::max(total, 1), sorted[i].second.c_str());
+		}
+		std::fprintf(out, "\n");
+	}
 	std::fprintf(out, "The last 400 samples, newest last:\n");
 	size_t const from = samples.size() > 400 ? samples.size() - 400 : 0;
 	for (size_t i = from; i < samples.size(); ++i) {
@@ -2092,7 +2148,9 @@ DWORD WINAPI Watch(void *)
 	}
 	while (Running) {
 		::Sleep(50);
-		Sample_Game();
+		if (SampleRate == 20) {
+			Sample_Game();
+		}
 		if (++tick % 2 != 0) {
 			continue;
 		}
@@ -2201,6 +2259,42 @@ void Write_Session()
 	std::fclose(f);
 }
 
+// The faster sampler (OPENYR_RECORD_RATE above 20).
+DWORD WINAPI Sampler(void *)
+{
+	int const wait = std::max(1, 1000 / SampleRate);
+	while (Running) {
+		::Sleep(static_cast<DWORD>(wait));
+		Sample_Game();
+	}
+	return 0;
+}
+
+LPTOP_LEVEL_EXCEPTION_FILTER PreviousFilter = nullptr;
+
+// An exception nothing handled: the watch writes a dump (the exception's
+// event and the threads) before the process ends; up to 2 minutes.
+LONG WINAPI Crash_Filter(EXCEPTION_POINTERS * info)
+{
+	if (Running && ::GetCurrentThreadId() != WatchThread && CrashDone != nullptr && CrashAsked == 0) {
+		EXCEPTION_RECORD const * const x = info != nullptr ? info->ExceptionRecord : nullptr;
+		// An access violation's parameters: what it did (0 read, 1 write, 8
+		// execute) and where.
+		bool const access = x != nullptr && x->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && x->NumberParameters >= 2;
+		char const * const did = !access ? "-"
+			: x->ExceptionInformation[0] == 1 ? "writing"
+			: x->ExceptionInformation[0] == 8 ? "executing"
+											   : "reading";
+		std::snprintf(CrashDetail, sizeof(CrashDetail), "unhandled exception 0x%08lX at 0x%08X (%s 0x%08X) on thread %lu",
+			x != nullptr ? static_cast<unsigned long>(x->ExceptionCode) : 0ul,
+			x != nullptr ? static_cast<unsigned>(reinterpret_cast<uintptr_t>(x->ExceptionAddress)) : 0u, did,
+			access ? static_cast<unsigned>(x->ExceptionInformation[1]) : 0u, static_cast<unsigned long>(::GetCurrentThreadId()));
+		::InterlockedExchange(&CrashAsked, 1);
+		::WaitForSingleObject(CrashDone, 120000);
+	}
+	return PreviousFilter != nullptr ? PreviousFilter(info) : EXCEPTION_CONTINUE_SEARCH;
+}
+
 } // namespace
 
 namespace Recorder {
@@ -2253,6 +2347,10 @@ void Start(char const * folder)
 	::InitializeCriticalSection(&SurfaceGuard);
 	::InitializeCriticalSection(&FileGuard);
 	SnapshotDone = ::CreateEventA(nullptr, TRUE, FALSE, nullptr);
+	CrashDone = ::CreateEventA(nullptr, TRUE, FALSE, nullptr);
+	if (char const * rate = std::getenv("OPENYR_RECORD_RATE")) {
+		SampleRate = std::clamp(std::atoi(rate), 20, 1000);
+	}
 	SummaryFile = std::fopen((SessionDir + "summary.log").c_str(), "a");
 	Write_Session();
 	Write_Line(Format("%s recorder started: one line a second (f=+frames, pres=presents ok/failed, the game's flags and "
@@ -2270,6 +2368,14 @@ void Start(char const * folder)
 		::SetThreadPriority(watch, THREAD_PRIORITY_ABOVE_NORMAL);
 		::CloseHandle(watch);
 	}
+	if (SampleRate != 20) {
+		HANDLE const sampler = ::CreateThread(nullptr, 64 * 1024, Sampler, nullptr, 0, nullptr);
+		if (sampler != nullptr) {
+			::SetThreadPriority(sampler, THREAD_PRIORITY_HIGHEST);
+			::CloseHandle(sampler);
+		}
+	}
+	PreviousFilter = ::SetUnhandledExceptionFilter(Crash_Filter);
 }
 
 } // namespace Recorder

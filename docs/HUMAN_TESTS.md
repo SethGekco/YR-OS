@@ -61,7 +61,8 @@ YR OS itself (every mod):
 - **Freeze recorder** (2af8ac89). It proves itself only on a real
   freeze: the next time the picture freezes, the `Records` folder of
   the run should hold a dump. Ctrl+Shift+F12 makes one by hand; check
-  that doing so does not stutter the game.
+  that doing so does not stutter the game. Since 12-20 a crash leaves a
+  `crash` dump there too.
 - **Tonight's byte-match batch** (the commit after 5a949425, once the
   night tests pass). No behavior change is intended. Virtual functions
   were put in the original's slot order and transports' passenger

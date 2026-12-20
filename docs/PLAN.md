@@ -5182,7 +5182,15 @@ headers (absent; downloads need the owner's OK).
   events and threads named from the executable's own COFF symbols, two
   pictures of every surface). tools/play.sh sets it and runs
   tools/recordwatch.sh, which adds Xephyr's and the host window's
-  pictures and the processes' states to each dump.
+  pictures and the processes' states to each dump. 12-20: an unhandled
+  exception filter (chained to the one before) has the watch write a
+  `crash` dump (the code, the address, an access violation's address)
+  and waits up to 2 minutes for it; OPENYR_RECORD_RATE=N (20 to 1,000)
+  samples on a thread of its own, 16,384 samples kept, and samples.txt
+  adds an inclusive profile (every function on the sampled stack; stale
+  stack words included, so the self profile is the one to trust); the
+  window title is read with InternalGetWindowText, which sends no
+  message (GetWindowTextA had hung a dump on a stuck game thread).
 - Shims: under `_WIN32` each shim in `src/platform/` makes the real call,
   the host path under `#else`. OPENYR_SYSTEM_CALL is `__stdcall` on 32-bit
   Windows, on every pointer the system calls back or GetProcAddress hands
