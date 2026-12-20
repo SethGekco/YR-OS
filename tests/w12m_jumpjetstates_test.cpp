@@ -407,6 +407,33 @@ void TestHovering(World & world)
 		rig.Loco.Process_Hovering();
 		Check("hovering: in the air, descends", rig.Loco.State == JumpjetLocomotionClass::Descending && world.At(5, 5).Jumpjet == nullptr);
 		rig.Unit.InAir = false;
+		// A balloon simple deployer that does not deploy to land: gamemd
+		// brings it down; LIBRARY Delta6 (Phobos 0.5's fix) hovers on, as
+		// any balloon; deploying to land in the air it still comes down.
+		rig.Type.DeployToLand = false;
+		rig.Type.BalloonHover = true;
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Loco.CurrentHeight = 120;
+		world.At(5, 5).Jumpjet = &rig.Unit;
+		rig.Loco.Process_Hovering();
+		Check("hovering: balloon deployer, descends", rig.Loco.State == JumpjetLocomotionClass::Descending);
+		Library::Select(Library::Id::Delta6);
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Unit.Marks.clear();
+		world.At(5, 5).Jumpjet = &rig.Unit;
+		rig.Loco.Process_Hovering();
+		Check("hovering: balloon deployer, delta6: hovers on", rig.Loco.State == JumpjetLocomotionClass::Hovering
+			&& rig.Loco.CurrentHeight == 120 && rig.Unit.Marks == "up " && world.At(5, 5).Jumpjet == &rig.Unit);
+		rig.Type.DeployToLand = true;
+		rig.Unit.InAir = true;
+		rig.Loco.Process_Hovering();
+		Check("hovering: balloon deployer to land in the air, delta6: descends",
+			rig.Loco.State == JumpjetLocomotionClass::Descending);
+		Library::Clear();
+		rig.Unit.InAir = false;
+		rig.Type.BalloonHover = false;
+		rig.Type.DeployToLand = true;
+		world.At(5, 5).Jumpjet = nullptr;
 		// Held by a magnetron: a simple deployer is any object; balloon
 		// hovers on, without the full height.
 		rig.Loco.State = JumpjetLocomotionClass::Hovering;

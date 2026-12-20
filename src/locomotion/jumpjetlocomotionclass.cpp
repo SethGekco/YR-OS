@@ -450,6 +450,19 @@ void JumpjetLocomotionClass::Process_Hovering()
 			foot->TryNextPlanningTokenNode(); // 0x705D60 -> 0x6385C0
 			return;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.5's fix): a BalloonHover= one that
+			// does not deploy to land hovers on as any balloon does; gamemd
+			// skips the balloon's branch for a simple deployer and brings
+			// it down.
+			if (Library::Delta6::In_Series() && !object->GetTechnoType()->DeployToLand
+				&& object->GetTechnoType()->BalloonHover) {
+				Lift_Keeping_Map_Flag(object);
+				State = Hovering;
+				foot->TryNextPlanningTokenNode();
+				return;
+			}
+		}
 	} else if (object->GetTechnoType()->BalloonHover) { // +0xD6A
 		Lift_Keeping_Map_Flag(object);
 		State = Hovering;

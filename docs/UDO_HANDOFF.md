@@ -2317,3 +2317,28 @@ gamemd.
 Nothing was checked in a game.
 
 **Port:** yes, with Delta 6. One engine file plus the Delta 6 helpers.
+
+### Delta 6: balloon simple deployers stay up when they arrive (2026-12-19)
+
+**Files:**
+- `src/locomotion/jumpjetlocomotionclass.cpp` (`Process_Hovering`,
+  0x54BD30).
+- `tests/w12m_jumpjetstates_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code. Over its destination with no target, a jumpjet
+hovers on if it is a simple deployer that deploys to land (and is not in
+the air), or else if it has `BalloonHover=yes`. A simple deployer never
+reaches the balloon test. So a `BalloonHover=yes`,
+`IsSimpleDeployer=yes`, `DeployToLand=no` unit lands each time it
+arrives.
+
+**What it changes in the game (Delta 6 only):** such a unit hovers on as
+any balloon does: its height is unchanged and it takes the next planned
+waypoint. A simple deployer that deploys to land is unchanged.
+
+**Checked:** `w12m_jumpjetstates_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.
