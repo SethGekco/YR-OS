@@ -2821,7 +2821,8 @@ bool TechnoClass::IsCloseEnough(AbstractClass * target, int weaponIndex) const
 			from.Z += InitialValues::g_b0eb24;
 		}
 	}
-	if (IsInAir()) { // slot 21
+	// LIBRARY Delta6 CylinderRangefinding= (Phobos 0.5): on the ground too.
+	if (IsInAir() || (Library::Points && Library::Delta6::Cylinder_Range(weapon))) { // slot 21
 		CoordStruct theirs;
 		from.Z = target->GetCoords(&theirs)->Z;
 	}

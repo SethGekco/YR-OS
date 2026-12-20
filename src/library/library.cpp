@@ -637,6 +637,7 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Delta4::Read_Weapon(weapon, ini);
 			Delta6::Read_Targeting_Weapon(weapon, ini);
 			Delta6::Read_Combat_Weapon(weapon, ini);
+			Delta6::Read_Range_Weapon(weapon, ini);
 		}
 		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
 			Beta4::Read_Weapon_Type(weapon, ini);
@@ -1219,6 +1220,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Looks_Rules(ini);
 			Delta6::Read_Harvest_Rules(ini);
 			Delta6::Read_Fall_Rules(ini);
+			Delta6::Read_Range_Rules(ini);
 			Delta6::Read_Force_Rules(ini);
 			Delta6::Read_Control_Rules(ini);
 			Delta4::Read_Weed_Rules(ini);

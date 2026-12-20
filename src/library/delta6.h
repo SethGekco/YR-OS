@@ -468,7 +468,15 @@ void Read_Fall_Rules(CCINIClass * ini);
 void Read_Fall_Techno(TechnoTypeClass * type, INIClass * ini);
 int Fall_Damage(ObjectClass * object, int gamemd);
 void Fall_Survived(ObjectClass * object);
+// Range finding in a cylinder (delta6range.cpp): [General]
+// CylinderRangefinding= (no) and a weapon's own: Cylinder_Range says
+// whether TechnoClass::IsCloseEnough measures a techno not in the air at
+// its target's height too (an airborne one always is).
+void Read_Range_Rules(CCINIClass * ini);
+void Read_Range_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+bool Cylinder_Range(WeaponTypeClass const * weapon);
 // Each file's state, emptied by Reset.
+void Reset_Range();
 void Reset_Fall();
 void Reset_Airstrike();
 void Reset_Deploy();

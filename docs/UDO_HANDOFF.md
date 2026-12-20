@@ -4474,3 +4474,26 @@ VC6 as before. Not in a game.
 
 **Port:** the file, and the two calls around the landed bomb's
 ReceiveDamage in Udo's Revenge's ObjectClass::Update.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) range finding in a cylinder
+
+**Files:** src/library/delta6range.cpp (new: Read_Range_Rules,
+Read_Range_Weapon, Cylinder_Range, Reset_Range), src/library/delta6.h,
+src/library/delta6.cpp (Reset), src/library/library.cpp (the two
+readers), src/techno/technoclass.cpp (TechnoClass::IsCloseEnough);
+tests/w8a_range_test.cpp. All under Library::Points.
+
+**What:** gamemd's IsCloseEnough counts an airborne techno at its
+target's height (a cylinder: only the distance across matters). [General]
+CylinderRangefinding= (no) and a weapon's own ([General]'s when not
+given): yes, a techno not in the air is measured so too for that weapon.
+No keeps gamemd's.
+
+**Checked:** w8a_range_test (Delta 5 and not chosen: the height counts;
+the weapon's yes; across still counts; [General]'s yes and the weapon's
+no over it; flying still a cylinder), gamma6_droppod_test,
+w17a_infantrymouse_test; native and win32. technoclass.cpp byte-matches
+VC6 no worse than the baseline. Not in a game.
+
+**Port:** the file, and the one condition in Udo's Revenge's
+TechnoClass::IsCloseEnough.

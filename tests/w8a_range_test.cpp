@@ -12,6 +12,7 @@
 // hand-computed sum. The fakes answer slot 234 with a recorded value, so
 // the body is called by its qualified name.
 #include "fakes.h"
+#include <cstring>
 #include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
@@ -28,6 +29,8 @@
 #include "scenario/scenarioclass.h"
 #include "trajectory/trajectoryhelper.h"
 #include "types/warheadtypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -574,6 +577,43 @@ void TestCloseEnough()
 	shooter.InAir = true;
 	Check("close enough: flying, the height does not count", shooter.TechnoClass::IsCloseEnough(&mark, 0));
 	shooter.InAir = false;
+
+	// Library Delta 6 CylinderRangefinding= (Phobos 0.5): on the ground
+	// too, for the weapon's own or [General]'s yes.
+	std::strncpy(weapon.ID, "D6CYLWPN", sizeof(weapon.ID) - 1);
+	{
+		CCINIClass ini;
+		ini.WriteString("D6CYLWPN", "CylinderRangefinding", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&ini);
+		Library::Read_Weapon_Type(&weapon, &ini);
+		Check("cylinder: Delta 5, the height counts", !shooter.TechnoClass::IsCloseEnough(&mark, 0));
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		Library::Read_Weapon_Type(&weapon, &ini);
+		Check("cylinder: the weapon's yes, the height does not count", shooter.TechnoClass::IsCloseEnough(&mark, 0));
+		mark.Location = CoordStruct{centre.X + 1100, centre.Y, 0};
+		Check("cylinder: across still counts", !shooter.TechnoClass::IsCloseEnough(&mark, 0));
+		mark.Location = CoordStruct{centre.X + 900, centre.Y, 0};
+	}
+	{
+		CCINIClass ini;
+		ini.WriteString("General", "CylinderRangefinding", "yes");
+		ini.WriteString("D6CYLWPN", "CylinderRangefinding", "no");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		Check("cylinder: [General]'s yes", shooter.TechnoClass::IsCloseEnough(&mark, 0));
+		Library::Read_Weapon_Type(&weapon, &ini);
+		Check("cylinder: the weapon's no over it", !shooter.TechnoClass::IsCloseEnough(&mark, 0));
+		shooter.InAir = true;
+		Check("cylinder: no is gamemd's, flying still in a cylinder", shooter.TechnoClass::IsCloseEnough(&mark, 0));
+		shooter.InAir = false;
+	}
+	Library::Clear();
+	Check("cylinder: not chosen, the height counts", !shooter.TechnoClass::IsCloseEnough(&mark, 0));
 	shooter.Location = centre;
 }
 

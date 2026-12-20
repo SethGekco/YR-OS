@@ -52,6 +52,7 @@ void Reset()
 	Reset_Looks();
 	Reset_Harvest();
 	Reset_Fall();
+	Reset_Range();
 	Reset_Force();
 	Reset_Control();
 }
