@@ -4,7 +4,8 @@
 // warhead TreeTargeting=, infantry FlyingDeath=, vehicle and aircraft
 // IsCrewed= with CrewEscape=; [General] OccupyBuildingRange=, weapon
 // OccupyWeaponRange=, [CombatDamage] DestroyableBridges=; projectile
-// AirShrapnelWeapon=, ShrapnelWeapons=; ActiveAttack=); beta4.h.
+// AirShrapnelWeapon=, ShrapnelWeapons=; ActiveAttack=, CanBeDetected=);
+// beta4.h.
 // [General] AIBuildWalls= is read in beta4ai.cpp.
 
 #include "library/beta4.h"
@@ -32,6 +33,7 @@ namespace {
 struct NpseTechno
 {
 	bool ActiveAttack = false; // ActiveAttack=
+	bool Undetectable = false; // CanBeDetected=no
 	bool FlyingDeath = false; // FlyingDeath=
 	bool Crewed = false;      // IsCrewed=
 	double CrewEscape = -1.0; // CrewEscape= (below 0: the rules')
@@ -71,11 +73,12 @@ void Read_Npse_Techno(TechnoTypeClass const * type, INIClass * ini)
 	}
 	char const * const section = type->ID;
 	if (!ini->Exists(section, "FlyingDeath") && !ini->Exists(section, "IsCrewed") && !ini->Exists(section, "CrewEscape")
-		&& !ini->Exists(section, "ActiveAttack")) {
+		&& !ini->Exists(section, "ActiveAttack") && !ini->Exists(section, "CanBeDetected")) {
 		return;
 	}
 	NpseTechno & own = NpseTechnos[type];
 	own.ActiveAttack = ini->ReadBool(section, "ActiveAttack", own.ActiveAttack);
+	own.Undetectable = !ini->ReadBool(section, "CanBeDetected", !own.Undetectable);
 	AbstractType const kind = type->WhatAmI();
 	if (kind == AbstractType::InfantryType) {
 		own.FlyingDeath = ini->ReadBool(section, "FlyingDeath", own.FlyingDeath);
@@ -133,6 +136,15 @@ bool Active_Attack(TechnoClass const * techno)
 	}
 	auto const found = NpseTechnos.find(techno->GetTechnoType());
 	return found != NpseTechnos.end() && found->second.ActiveAttack;
+}
+
+bool Undetectable(TechnoClass const * techno)
+{
+	if (!NPSE2() || techno == nullptr || NpseTechnos.empty()) {
+		return false;
+	}
+	auto const found = NpseTechnos.find(techno->GetTechnoType());
+	return found != NpseTechnos.end() && found->second.Undetectable;
 }
 
 void Read_Npse_Warhead(WarheadTypeClass const * warhead, INIClass * ini)

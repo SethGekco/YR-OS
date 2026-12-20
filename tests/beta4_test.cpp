@@ -14,7 +14,7 @@
 // batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
-// batch 25 (TestBatch25) and batch 26 (TestBatch26).
+// batch 25 (TestBatch25), batch 26 (TestBatch26) and batch 27 (TestBatch27).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2111,6 +2111,57 @@ void TestBatch26()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 27: NPSE 2.0's CanBeDetected=.
+void TestBatch27()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	UnitTypeClass & ghostType = *new UnitTypeClass("B6GHOST");     // kept
+	UnitTypeClass & plainType = *new UnitTypeClass("B6SEEN");      // kept
+	BuildingTypeClass & hutType = *new BuildingTypeClass("B6HUT"); // kept
+	FakeUnit ghost;
+	ghost.Type = &ghostType;
+	ghost.Owner = &side;
+	FakeUnit plain;
+	plain.Type = &plainType;
+	plain.Owner = &side;
+	FakeBuilding hut;
+	hut.Type = &hutType;
+	hut.Owner = &side;
+	CCINIClass rules;
+	rules.WriteString("B6GHOST", "CanBeDetected", "no");
+	rules.WriteString("B6HUT", "CanBeDetected", "no");
+	rules.WriteString("B6SEEN", "CanBeDetected", "yes");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto read = [&]() {
+		Library::Beta4::Read_Techno_Type(&ghostType, &rules);
+		Library::Beta4::Read_Techno_Type(&plainType, &rules);
+		Library::Beta4::Read_Techno_Type(&hutType, &rules);
+	};
+	Library::Clear();
+	read();
+	Check("unchosen: detected as before", !Library::Beta4::Undetectable(&ghost));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npse = id == Library::Id::Beta6;
+		read();
+		Check("CanBeDetected=no: a vehicle", Library::Beta4::Undetectable(&ghost) == npse);
+		Check("CanBeDetected=no: a building", Library::Beta4::Undetectable(&hut) == npse);
+		Check("CanBeDetected=yes", !Library::Beta4::Undetectable(&plain));
+		int detection = 0;
+		if (npse) {
+			Check("CanBeDetected=no: off the radar", !ghost.IsRadarVisible(&detection) && !hut.IsRadarVisible(&detection));
+			Check("CanBeDetected=no: no psychic line", !ghost.IsPsychicSensed());
+		}
+	}
+	Library::Clear();
+	read();
+	CCINIClass::INI_Rules = saved;
+}
+
 } // namespace
 
 int main()
@@ -2341,6 +2392,7 @@ int main()
 	TestBatch24();
 	TestBatch25();
 	TestBatch26();
+	TestBatch27();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

@@ -4,6 +4,7 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -33,6 +34,12 @@ bool TechnoClass::IsRadarVisible(int * detection) const
 {
 	if (GetTechnoType()->Invisible) { // slot 33; +0xC9A
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta6 CanBeDetected=no (NPSE 2.0).
+		if (Library::Beta4::Undetectable(this)) {
+			return false;
+		}
 	}
 	if (IsSinking || !IsAlive || InLimbo) { // +0x3CD, +0x90, +0x81
 		return false;

@@ -3169,3 +3169,22 @@ are removed as in a blackout.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPSE 2.0 batch 27 (CanBeDetected=)
+
+**Files:** `src/library/beta4npse.cpp` (CanBeDetected= read with the
+other NPSE techno keys; Undetectable), `beta4.h`. Hooks:
+`techno/technoradar.cpp` and `building/buildingslots14.cpp` (both
+IsRadarVisible), `techno/technovisual.cpp` (IsPsychicSensed). Test:
+`beta4_test` (TestBatch27).
+
+**What it changes:** Beta 6 only. AimLaser= is marked not built (the
+line would have to be drawn after the shroud).
+
+**Judgement calls:** "never on the radar" includes the owner (the
+NPSE 2.0 notes say "for anyone").
+
+**Checked:** 4 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

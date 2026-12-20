@@ -500,6 +500,11 @@ bool Emp_Unpicked(ObjectClass const * object);
 bool Super_Powered(BuildingClass const * building);
 bool Emp_Low_Power(BuildingClass const * building);
 
+// Batch 27 (beta4npse.cpp; NPSE 2.0 only). CanBeDetected=no: the object
+// is never on the radar map, for anyone (its owner too; the map itself
+// still shows it), and a psychic sensor draws no line for it.
+bool Undetectable(TechnoClass const * techno);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

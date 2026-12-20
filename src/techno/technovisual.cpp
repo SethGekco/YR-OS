@@ -6,6 +6,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -111,6 +112,12 @@ int TechnoClass::VisualCharacter(short specificOwner, HouseClass * whoIsAsking) 
 // gamemd 0x43B150 TechnoClass::IsPsychicSensed() const (?)
 bool TechnoClass::IsPsychicSensed() const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Beta6 CanBeDetected=no (NPSE 2.0): no line.
+		if (Library::Beta4::Undetectable(this)) {
+			return false;
+		}
+	}
 	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C, read again each time
 	if (player->IsAlliedWith(Owner)) { // 0x4F9A50; +0x21C
 		return false;

@@ -9,6 +9,7 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -175,6 +176,12 @@ bool BuildingClass::IsRadarVisible(int * detection) const
 {
 	if (Type->Invisible) { // +0x520, +0xC9A
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta6 CanBeDetected=no (NPSE 2.0).
+		if (Library::Beta4::Undetectable(this)) {
+			return false;
+		}
 	}
 	if (InLimbo) { // +0x81
 		return false;
