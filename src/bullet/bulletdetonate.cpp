@@ -161,6 +161,8 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		// LIBRARY Gamma1 IronCurtain.Duration=, Ripple.Radius= (Ares 0.1).
 		Library::Gamma1::Apply_Iron_Curtain(WH, coords, Owner);
 		Library::Gamma1::Make_Ripple(WH, coords);
+		// LIBRARY Beta4 UseRippleEffect= (NPatch Extended).
+		Library::Beta4::Make_Ripple(WH, coords);
 		// LIBRARY Gamma11 IonCannon=, IonCannon.Ripple= (Ares 2.0).
 		Library::Gamma11::Ion_Cannon(WH, coords, Owner);
 		// LIBRARY Delta1 TransactMoney=, SpySat=, BigGap= (Phobos 0.1).

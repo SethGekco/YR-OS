@@ -6,7 +6,8 @@
 // GattlingRateUp, BuildingClass::FireLaser, UnitClass's constructor,
 // RegisterDestruction) are checked by the code review. Then batch 2
 // (TestBatch2) batch 3 (TestBatch3),
-// batch 4 (TestBatch4) and batch 5 (TestBatch5*).
+// batch 4 (TestBatch4), batch 5 (TestBatch5*) and
+// batch 6 (TestBatch6).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -16,11 +17,13 @@
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "ionblast/ionblastclass.h"
 #include "library/alpha4.h"
 #include "library/beta2.h"
 #include "library/beta3.h"
@@ -606,6 +609,132 @@ void TestBatch5Buildings()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 6: ScatterRadius= (11), IsFlatExplosion= and the 3D blast (16),
+// UseRippleEffect= (17), BombParachute= (21), bunker penetration (23);
+// NPSE 2.0's AirDamageSettings=.
+void TestBatch6()
+{
+	BulletTypeClass & flak = *new BulletTypeClass("B4FLAK");   // kept
+	BulletTypeClass & plain = *new BulletTypeClass("B4PLAIN"); // kept
+	flak.Inaccurate = true;
+	flak.FlakScatter = true;
+	plain.Inaccurate = true;
+	WarheadTypeClass & flat = *new WarheadTypeClass("B4FLAT");     // kept
+	WarheadTypeClass & round = *new WarheadTypeClass("B4ROUND");   // kept
+	WarheadTypeClass & high = *new WarheadTypeClass("B4HIGH");     // kept
+	WarheadTypeClass & open = *new WarheadTypeClass("B4OPEN");     // kept
+	WarheadTypeClass & piercer = *new WarheadTypeClass("B4PIERCE"); // kept
+	WarheadTypeClass & clearer = *new WarheadTypeClass("B4CLEAR");  // kept
+	BuildingTypeClass & bunkerType = *new BuildingTypeClass("B4BUNKER"); // kept
+	BuildingTypeClass & reactorType = *new BuildingTypeClass("B4REACT"); // kept
+	reactorType.InfantryAbsorb = true;
+	InfantryTypeClass & giType = *new InfantryTypeClass("B4GI"); // kept
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept: unchecked reads need a house
+	side.Type = &sideType;
+	CCINIClass rules;
+	rules.WriteString("B4FLAK", "ScatterRadius", "2.5");
+	rules.WriteString("B4PLAIN", "ScatterRadius", "2.5");
+	rules.WriteString("B4FLAT", "IsFlatExplosion", "yes");
+	rules.WriteString("B4ROUND", "UseRippleEffect", "yes");
+	rules.WriteString("B4HIGH", "AirDamageSettings", "yes");
+	rules.WriteString("B4HIGH", "AirDamageThreshold", "100");
+	rules.WriteString("B4OPEN", "AirDamageSettings", "yes");
+	rules.WriteString("B4OPEN", "AirExplosion", "yes");
+	rules.WriteString("B4PIERCE", "BunkerPenetrationLevel", "2");
+	rules.WriteString("B4CLEAR", "BunkerPenetrationLevel", "-2");
+	rules.WriteString("B4BUNKER", "BunkerProtectionLevel", "1");
+	auto read = [&]() {
+		Library::Read_Bullet_Type(&flak, &rules);
+		Library::Read_Bullet_Type(&plain, &rules);
+		for (WarheadTypeClass * warhead : {&flat, &round, &high, &open, &piercer, &clearer}) {
+			Library::Read_Warhead_Type(warhead, &rules);
+		}
+		Library::Read_Techno_Type(&bunkerType, &rules);
+		Library::Read_Techno_Type(&reactorType, &rules);
+	};
+
+	Library::Clear();
+	read();
+	Check("unchosen: no scatter radius", Library::Beta4::Scatter_Radius(&flak) == 0);
+	Check("unchosen: gamemd's air rule", !Library::Beta4::Damages_Air(&round, 0, false)
+		&& Library::Beta4::Damages_Air(&flat, 50, true) && Library::Beta4::Blast_Height(10) == 10);
+
+	AnimTypeClass & bomb = *new AnimTypeClass("B4BOMBCHUTE"); // kept
+	AnimTypeClass & chute = *new AnimTypeClass("B4CHUTE");    // kept
+	AnimTypeClass * const savedBomb = RulesClass::Instance->BombParachute;
+	RulesClass::Instance->BombParachute = &bomb;
+	FakeUnit tank;
+	FakeInfantry man;
+	Check("unchosen: a vehicle's chute as gamemd's", Library::Beta4::Vehicle_Parachute(&tank, &chute) == &chute);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		read();
+		bool const npext = id != Library::Id::Beta6;
+		Check("scatter: ScatterRadius= in leptons", Library::Beta4::Scatter_Radius(&flak) == 640);
+		Check("scatter: not without FlakScatter=", Library::Beta4::Scatter_Radius(&plain) == 0);
+		if (npext) {
+			Check("npext: every blast reaches aircraft", Library::Beta4::Damages_Air(&round, -50, false));
+			Check("npext: not a flat one", !Library::Beta4::Damages_Air(&flat, 500, true));
+			Check("npext: the height three times", Library::Beta4::Blast_Height(100) == 300);
+			Check("npext: a vehicle under BombParachute=", Library::Beta4::Vehicle_Parachute(&tank, &chute) == &bomb
+				&& Library::Beta4::Vehicle_Parachute(&man, &chute) == &chute);
+		} else {
+			Check("npse2: no flat rule, gamemd's", !Library::Beta4::Damages_Air(&flat, 500, false)
+				&& Library::Beta4::Damages_Air(&round, 0, true) && Library::Beta4::Blast_Height(100) == 100);
+			Check("npse2: from AirDamageThreshold= up", !Library::Beta4::Damages_Air(&high, 99, true)
+				&& Library::Beta4::Damages_Air(&high, 100, false));
+			Check("npse2: AirExplosion=", Library::Beta4::Damages_Air(&open, -10, false));
+			Check("npse2: the vehicle's chute as gamemd's", Library::Beta4::Vehicle_Parachute(&tank, &chute) == &chute);
+		}
+		int const blasts = IonBlastClass::Array.Count;
+		CoordStruct const where{5 * 256, 5 * 256, 0};
+		Library::Beta4::Make_Ripple(&round, where);
+		Library::Beta4::Make_Ripple(&flat, where);
+		Check("ripple: UseRippleEffect= only", IonBlastClass::Array.Count == blasts + 1);
+		while (IonBlastClass::Array.Count > blasts) {
+			delete IonBlastClass::Array.Items[IonBlastClass::Array.Count - 1];
+		}
+
+		FakeBuilding bunker;
+		bunker.Type = &bunkerType;
+		bunker.Owner = &side;
+		FakeInfantry first;
+		FakeInfantry second;
+		FakeInfantry third;
+		for (FakeInfantry * soldier : {&first, &second, &third}) {
+			soldier->Type = &giType;
+			soldier->Owner = &side;
+			soldier->Health = 100;
+			bunker.Occupants.AddItem(soldier);
+		}
+		bunker.FiringOccupantIndex = 2;
+		Library::Beta4::Penetrate(&bunker, &round, nullptr);
+		Check("bunker: level 0 does not pierce 1", bunker.Occupants.Count == 3);
+		Library::Beta4::Penetrate(&bunker, &piercer, nullptr);
+		Check("bunker: 2 over 1 kills the last in", npext ? bunker.Occupants.Count == 2 && third.UnInits == 1
+				&& bunker.FiringOccupantIndex == 0 : bunker.Occupants.Count == 3);
+		Library::Beta4::Penetrate(&bunker, &clearer, nullptr);
+		Check("bunker: -2 kills them all", npext ? bunker.Occupants.Count == 0 && first.UnInits == 1
+				&& second.UnInits == 1 : bunker.Occupants.Count == 3);
+		FakeBuilding reactor;
+		reactor.Type = &reactorType;
+		reactor.Owner = &side;
+		FakeInfantry fuel;
+		fuel.Type = &giType;
+		fuel.Owner = &side;
+		reactor.Occupants.AddItem(&fuel);
+		Library::Beta4::Penetrate(&reactor, &clearer, nullptr);
+		Check("bunker: not a Bio Reactor", reactor.Occupants.Count == 1 && fuel.UnInits == 0);
+		reactor.Occupants.Clear();
+		bunker.Occupants.Clear();
+	}
+	RulesClass::Instance->BombParachute = savedBomb;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -815,6 +944,7 @@ int main()
 	TestBatch4();
 	TestBatch5();
 	TestBatch5Buildings();
+	TestBatch6();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

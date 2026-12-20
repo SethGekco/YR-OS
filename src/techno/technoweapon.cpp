@@ -404,7 +404,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 				}
 				if (drawn) {
 				} else {
-					draw = random.RandomRanged(0, scatterMax);
+					// LIBRARY Beta4 ScatterRadius= (NPatch Extended).
+					draw = random.RandomRanged(0, Library::Points && Library::Beta4::Scatter_Radius(projectile) > 0
+							? Library::Beta4::Scatter_Radius(projectile)
+							: scatterMax);
 				}
 				int const product = static_cast<int>(static_cast<unsigned>(draw) * static_cast<unsigned>(FPU::Ftol(length)));
 				int const range = GetWeaponRange(weaponIndex); // slot 90

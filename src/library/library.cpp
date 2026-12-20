@@ -580,6 +580,9 @@ void Read_Bullet_Type(BulletTypeClass * type, INIClass * ini)
 		if (Family(Chosen[index]) == 2) {
 			Gamma1::Read_Bullet_Type(type, ini);
 		}
+		if (Family(Chosen[index]) == 1 && Beta4::Line()) {
+			Beta4::Read_Projectile(type, ini);
+		}
 		if (Chosen[index] == Id::Gamma6 || Chosen[index] == Id::Gamma7 || Chosen[index] == Id::Gamma8 || Chosen[index] == Id::Gamma9 || Chosen[index] == Id::Gamma10 || Chosen[index] == Id::Gamma11 || Chosen[index] == Id::Gamma12 || Chosen[index] == Id::Gamma12A) {
 			Gamma6::Read_Bullet_Keys(type, ini);
 			Gamma7::Read_Projectile_Keys(type, ini);

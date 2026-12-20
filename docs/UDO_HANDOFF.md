@@ -2748,3 +2748,31 @@ the crashes are not covered by a test (they need a map). Nothing was
 checked in a game.
 
 **Port:** yes; DamageArea gets one early return.
+
+## 2026-12-20: NPatch Extended batch 6 (projectile and blast keys)
+
+**Files:** new `src/library/beta4blast.cpp`; `beta4.h`, `beta4.cpp`,
+`library.cpp` (Read_Bullet_Type dispatch for family 1). Hooks:
+`techno/technoweapon.cpp` (Fire's flak draw), `bullet/bulletmove.cpp`
+(MoveTo's Inviso flak draw), `map/mapclass.cpp` (DamageArea: the
+aircraft check and both flyer distances), `bullet/bulletdetonate.cpp`
+(ripple beside Ares's), `object/objectclass.cpp` (SpawnParachuted),
+`building/buildingdamage.cpp` (after TechnoClass::ReceiveDamage). Test:
+`beta4_test` (TestBatch6).
+
+**What it changes:** ScatterRadius= (Beta 4 to 6): a flak projectile's
+own scatter. NPExt (Beta 4, 5): every blast may hit aircraft, the height
+tripled in the distance, IsFlatExplosion=yes never; vehicles paradrop
+under BombParachute=; BunkerPenetrationLevel= over BunkerProtectionLevel=
+kills the last occupant (negative: all). UseRippleEffect= (Beta 4 to 6):
+an ion ripple at a projectile's detonation. NPSE 2.0 (Beta 6):
+AirDamageSettings=, AirDamageThreshold=, AirExplosion=.
+
+**Judgement calls:** the tripled height only for aircraft; penetration
+only after a hit that did something; the occupant killed is credited to
+the attacker (as Ares's UC.PassThrough=).
+
+**Checked:** 14 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

@@ -173,6 +173,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 		Technos.erase(type);
 	}
 	Read_Emp_Techno(type, ini);
+	Read_Blast_Techno(type, ini);
 	char const * const section = type->ID;
 	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
 		"AIBasePlanningCount", "AIPlanningCount"};
@@ -205,6 +206,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 		Warheads.erase(warhead);
 	}
 	Read_Emp_Warhead(warhead, ini);
+	Read_Blast_Warhead(warhead, ini);
 	char const * const section = warhead->ID;
 	static char const * const keys[] = {"SuppressesInfantryDeathWeapon", "SuppressesVehiclesDeathWeapon",
 		"DoesntAffectEnemies", "IsLocalShake", "WeaponShakeXlo", "WeaponShakeXhi", "WeaponShakeYlo", "WeaponShakeYhi",
@@ -627,6 +629,7 @@ void Reset()
 	Warheads.clear();
 	Killing = nullptr;
 	Reset_Emp();
+	Reset_Blast();
 }
 
 } // namespace Beta4

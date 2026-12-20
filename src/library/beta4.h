@@ -18,6 +18,7 @@ class HouseClass;
 class BulletTypeClass;
 class CCINIClass;
 class INIClass;
+class ObjectClass;
 class TechnoClass;
 class TechnoTypeClass;
 class WarheadTypeClass;
@@ -218,6 +219,35 @@ void Read_Emp_General(CCINIClass * ini);
 void Read_Emp_Techno(TechnoTypeClass const * type, INIClass * ini);
 void Read_Emp_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
 void Reset_Emp();
+
+// Batch 6 (beta4blast.cpp). ScatterRadius= (11; Beta 4 to 6): a
+// projectile's own flak scatter, in leptons, for Inaccurate=yes
+// FlakScatter=yes projectiles (0: not given; BallisticScatter=).
+int Scatter_Radius(BulletTypeClass const * type);
+// Whether a blast at `height` above the ground reaches aircraft (`stock`:
+// the answer otherwise). NPExt (16): always, unless IsFlatExplosion=yes;
+// NPSE 2.0: with AirDamageSettings=yes, from AirDamageThreshold= leptons
+// up, or (threshold 0) AirExplosion=.
+bool Damages_Air(WarheadTypeClass const * warhead, int height, bool stock);
+// NPExt's 3D blast (16): the height between a blast and an aircraft
+// counted three times in the distance.
+int Blast_Height(int height);
+// UseRippleEffect= (17; Beta 4 to 6): the ion cannon's ripple where a
+// projectile's warhead detonates.
+void Make_Ripple(WarheadTypeClass const * warhead, CoordStruct const & coords);
+// NPExt (21): a vehicle paradropped hangs under [General] BombParachute=.
+AnimTypeClass * Vehicle_Parachute(ObjectClass const * object, AnimTypeClass * stock);
+// NPExt (23): a hit on a garrisoned building whose warhead's
+// BunkerPenetrationLevel= is above the building's BunkerProtectionLevel=
+// kills the last occupant in; a negative level whose size is above it
+// kills them all. Not for Bio Reactors (InfantryAbsorb=yes).
+void Penetrate(BuildingClass * building, WarheadTypeClass const * warhead, ObjectClass * attacker);
+// Their keys: Read_Projectile from Library::Read_Bullet_Type, the others
+// from Read_Warhead_Type and Read_Techno_Type; Reset_Blast from Reset.
+void Read_Projectile(BulletTypeClass const * type, INIClass * ini);
+void Read_Blast_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+void Read_Blast_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Blast();
 
 // Forgets every key read (Library::Clear).
 void Reset();

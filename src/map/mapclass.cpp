@@ -2260,11 +2260,14 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 	// tracker lists within CellSpread cells of the cell.
 	CoordStruct const cellCentre{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
 	// LIBRARY Gamma7 DamageAirThreshold=, DamageAirConsiderBridges= (Ares 0.B).
+	// LIBRARY Beta4 IsFlatExplosion= and the 3D blast (NPatch Extended);
+	// AirDamageSettings= (NPSE 2.0).
 	if (Library::Points
-		? Library::Gamma7::Damages_Air(warhead, coords.Z - Instance.GetZPos(cellCentre),
-			(centre->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0
-				&& coords.Z > Instance.GetZPos(coords) + ComputedBridgeHeight / 2,
-			ComputedBridgeHeight)
+		? Library::Beta4::Damages_Air(warhead, coords.Z - Instance.GetZPos(cellCentre),
+			Library::Gamma7::Damages_Air(warhead, coords.Z - Instance.GetZPos(cellCentre),
+				(centre->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0
+					&& coords.Z > Instance.GetZPos(coords) + ComputedBridgeHeight / 2,
+				ComputedBridgeHeight))
 		: Instance.GetZPos(cellCentre) < coords.Z) {
 		AircraftTrackerClass::Instance.FillCurrentVector(centre, FPU::Ftol(warhead->CellSpread)); // 0x887888
 		for (TechnoClass * flyer = AircraftTrackerClass::Instance.Get(); flyer != nullptr;
@@ -2278,8 +2281,11 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 					continue;
 				}
 			}
+			// LIBRARY Beta4 (NPatch Extended): the 3D blast's height counted
+			// three times.
 			int const distance = Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
-				coords.Z - flyer->Location.Z)); // +0x9C; 0x41C380
+				Library::Points ? Library::Beta4::Blast_Height(coords.Z - flyer->Location.Z)
+								: coords.Z - flyer->Location.Z)); // +0x9C; 0x41C380
 			if (distance > spread) {
 				continue;
 			}
@@ -2288,7 +2294,8 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			}
 			// The distance is worked out a second time for the group.
 			add(flyer, Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
-				coords.Z - flyer->Location.Z)));
+				Library::Points ? Library::Beta4::Blast_Height(coords.Z - flyer->Location.Z)
+								: coords.Z - flyer->Location.Z)));
 		}
 	}
 	// LIBRARY Delta6 (Phobos 0.5's fix): something taking off or landing

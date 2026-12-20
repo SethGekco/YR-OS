@@ -10,6 +10,7 @@
 #include "capture/capturemanagerclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -149,6 +150,12 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 			attackingHouse); // 0x701900
 		if (!IsAlive) { // +0x90
 			return result;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 BunkerPenetrationLevel= (NPatch Extended).
+			if (result != DamageState::Unaffected) {
+				Library::Beta4::Penetrate(this, warhead, attacker);
+			}
 		}
 		switch (result) {
 		case DamageState::NowYellow:

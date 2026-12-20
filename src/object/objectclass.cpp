@@ -9,6 +9,7 @@
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
 #include "layer/logicclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
@@ -1809,8 +1810,10 @@ bool ObjectClass::SpawnParachuted(CoordStruct const & coords)
 		CoordStruct const where{coords.X, coords.Y, coords.Z + 75};
 		if constexpr (Library::Points) {
 			// LIBRARY Gamma1 Parachute.Anim= (Ares 0.1).
-			chute = GameNew<AnimClass>(Library::Gamma1::Parachute_Anim(this, RulesClass::Instance->Parachute), where, 0,
-				1, 0x600u, 0, false);
+			// LIBRARY Beta4 (NPatch Extended): vehicles under BombParachute=.
+			chute = GameNew<AnimClass>(Library::Gamma1::Parachute_Anim(this,
+											Library::Beta4::Vehicle_Parachute(this, RulesClass::Instance->Parachute)),
+				where, 0, 1, 0x600u, 0, false);
 		} else {
 			chute = GameNew<AnimClass>(RulesClass::Instance->Parachute, where, 0, 1, 0x600u, 0, false); // +0xBBC
 		}
