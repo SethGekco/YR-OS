@@ -1817,3 +1817,26 @@ and win32. The test fakes the owner change with TechnoClass's own
 deselect rule. Nothing was checked in a game.
 
 **Port:** yes, with Delta 6.
+
+### Delta 6: no crash voice for units dropped by a locomotor warhead (2026-12-19)
+
+**Files:**
+- `src/foot/footupdate.cpp` (`FootClass::Update`).
+- `tests/w20l_foot_update_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. When an
+`IsLocomotor=yes` warhead (the magnetron) lets go of a unit in the air,
+`TechnoClass::ReleaseLocomotor` sets `IsCrashing` and
+`IsBeingManipulated` on it. `FootClass::Update` then plays the type's
+`VoiceCrashing` (for the player's own unit) and its `CrashingSound`, as if
+the unit had been shot down.
+
+**What it changes in the game (Delta 6 only):** a unit that starts
+crashing while `IsBeingManipulated` plays neither sound. Its move-sound
+loop still ends.
+
+**Checked:** `w20l_foot_update_test` passes on native and win32, and
+`w20l_air_update_test` still passes. Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

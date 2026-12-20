@@ -24,6 +24,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/library.h"
 #include "parasite/parasiteclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
@@ -38,6 +39,7 @@
 #include "types/warheadtypeclass.h"
 
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 using namespace W12n;
@@ -1006,6 +1008,29 @@ void TestStateSounds(Rig & r, Sounds const & s)
 	Run(r);
 	Check("crashing: a computer's, no voice", AudioEventTag::Count == events
 		&& r.Unit.MoveSoundAudioController.EventType == s.Class(Sounds::Crash) && r.Unit.WasCrashingAlready);
+
+	// Let fall by an IsLocomotor= warhead (manipulated): gamemd says and
+	// plays both; LIBRARY Delta6 (Phobos 0.5's fix) neither.
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Arm(r);
+		r.Type.VoiceCrashing = s.Voc(Sounds::Crashes);
+		r.Type.CrashingSound = s.Voc(Sounds::Crash);
+		r.House.IsHumanPlayer = true;
+		r.Unit.MoveSoundAudioController.EventType = nullptr;
+		r.Unit.IsCrashing = true;
+		r.Unit.IsBeingManipulated = true;
+		Library::Select(id);
+		Run(r);
+		Library::Clear();
+		bool const delta6 = id == Library::Id::Delta6;
+		Check(delta6 ? "crashing, dropped, delta6: silent" : "crashing, dropped, delta5: the voice and the sound",
+			AudioEventTag::Count == events + (delta6 ? 0 : 1)
+			&& (r.Unit.MoveSoundAudioController.EventType == (delta6 ? nullptr : s.Class(Sounds::Crash)))
+			&& r.Unit.WasCrashingAlready);
+		events = AudioEventTag::Count;
+		r.Unit.IsBeingManipulated = false;
+		r.House.IsHumanPlayer = false;
+	}
 
 	Arm(r);
 	r.Unit.WasCrashingAlready = true;

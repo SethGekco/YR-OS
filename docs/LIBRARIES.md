@@ -2448,7 +2448,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the issue that the Jumpjet must end its movement before starting the next mission (0.5) | vanilla fix | planned |
 | Fixed an issue where parachute units would die upon landing if bridges were destroyed during their descent (0.5) | vanilla fix | planned |
 | Voxel drawing code now skips sections that are invisible (have all zeros in the transform matrix main diagonal, meaning that the scale is 0% on all axes), thus increasing drawing performance for some voxels (0.5) | vanilla fix | planned |
-| Fixed the bug that unit will play crashing voice & sound when dropped by warhead with IsLocomotor=yes (0.5) | vanilla fix | planned |
+| Fixed the bug that unit will play crashing voice & sound when dropped by warhead with IsLocomotor=yes (0.5) | vanilla fix | built 12-19 (FootClass::Update, Delta 6: a foot that starts crashing while IsBeingManipulated, the mark TechnoClass::ReleaseLocomotor gives one it lets fall from the air, neither says VoiceCrashing nor plays CrashingSound; the move sound's loop still ends; tests/w20l_foot_update_test.cpp) |
 | Fixed the bug that if paradropping technos with Crashable=yes has been destroyed in air, they will falling down on ground but not dead (0.5) | vanilla fix | planned |
 | Fixed the bug where paradropped infantry with NotHuman=yes will ignore Crashable=no and crash on ground when killed in air (0.5) | vanilla fix | planned |
 | Fixed an issue where a unit might cause the target to fall from above its own head when using a locomotor warhead with Locomotor=Jumpjet to pull a target with BalloonHover=yes (0.5) | vanilla fix | planned |

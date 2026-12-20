@@ -10,6 +10,7 @@
 #include "house/houseclass.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma11.h"
 #include "library/gamma6.h"
@@ -268,11 +269,15 @@ void FootClass::Update()
 	if (IsCrashing != WasCrashingAlready) { // +0x425, +0x426
 		if (IsCrashing) {
 			MoveSoundAudioController.EndLooping();
-			if (GetTechnoType()->VoiceCrashing != -1 && Owner->IsControlledByCurrentPlayer()) { // +0x550; 0x50B6F0
+			// LIBRARY Delta6 (Phobos 0.5's fix): one an IsLocomotor= warhead
+			// let fall (ReleaseLocomotor marks it manipulated) neither says
+			// VoiceCrashing nor plays CrashingSound.
+			bool const dropped = Library::Points && Library::Delta6::In_Series() && IsBeingManipulated; // +0x427
+			if (!dropped && GetTechnoType()->VoiceCrashing != -1 && Owner->IsControlledByCurrentPlayer()) { // +0x550; 0x50B6F0
 				CoordStruct const where = Location;
 				VocClass::PlayAt(GetTechnoType()->VoiceCrashing, where, nullptr);
 			}
-			if (GetTechnoType()->CrashingSound != -1) { // +0x544
+			if (!dropped && GetTechnoType()->CrashingSound != -1) { // +0x544
 				CoordStruct const where = Location;
 				VocClass::PlayAt(GetTechnoType()->CrashingSound, where, &MoveSoundAudioController);
 			}
