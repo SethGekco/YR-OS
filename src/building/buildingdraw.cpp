@@ -114,7 +114,9 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	unsigned tint = 0;
 	// LIBRARY Delta6 (Phobos 0.5's fix): not for a strike of its own.
 	if (Airstrike != nullptr && !(Library::Points && Library::Delta6::Strike_Owner(this, Airstrike))) { // +0x294
-		tint |= TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
+		// LIBRARY Delta6 LaserTargetColor= (Phobos 0.5): the designator's.
+		tint |= TintWord(Library::Points ? Library::Delta6::Laser_Color(Airstrike, RulesClass::Instance->LaserTargetColor)
+										: RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
 	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
 	if (IsIronCurtained() && (ForceShielded == 1 || (Library::Points && Library::Delta4::Curtain_Tinted(this)))) { // slot 88; +0x1C4
@@ -344,7 +346,9 @@ void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
 	unsigned tint = 0;
 	// LIBRARY Delta6 (Phobos 0.5's fix): not for a strike of its own.
 	if (Airstrike != nullptr && !(Library::Points && Library::Delta6::Strike_Owner(this, Airstrike))) { // +0x294
-		tint = TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
+		// LIBRARY Delta6 LaserTargetColor= (Phobos 0.5): the designator's.
+		tint = TintWord(Library::Points ? Library::Delta6::Laser_Color(Airstrike, RulesClass::Instance->LaserTargetColor)
+									   : RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
 	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
 	if (IsIronCurtained() && (ForceShielded == 1 || (Library::Points && Library::Delta4::Curtain_Tinted(this)))) { // slot 88; +0x1C4

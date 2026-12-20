@@ -44,6 +44,8 @@ void Reset()
 	Reset_Targeting();
 	Reset_Combat();
 	Reset_Anims();
+	Reset_Overload();
+	Reset_Looks();
 }
 
 } // namespace Delta6

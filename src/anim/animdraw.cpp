@@ -16,6 +16,7 @@
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
@@ -232,7 +233,10 @@ void AnimClass::DrawIt(Point2D const * location, RectangleStruct const * bounds)
 		if (object != nullptr) {
 			TechnoClass const * const building = static_cast<TechnoClass const *>(object);
 			if (building->Airstrike != nullptr) { // +0x294
-				tint |= AnimTintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
+				// LIBRARY Delta6 LaserTargetColor= (Phobos 0.5): the designator's.
+				tint |= AnimTintWord(Library::Points
+						? Library::Delta6::Laser_Color(building->Airstrike, RulesClass::Instance->LaserTargetColor)
+						: RulesClass::Instance->LaserTargetColor); // +0x18A4
 			}
 			// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
 			if (building->IsIronCurtained()

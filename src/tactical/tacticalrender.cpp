@@ -28,6 +28,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/delta4.h"
 #include "library/gamma11.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "linetrail/linetrail.h"
 #include "map/mapclass.h"
@@ -771,7 +772,14 @@ void TacticalClass::Render(Surface * surface, bool redraw, int pass)
 				FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(FPU::Chop_Multiply(phase, 0.37)), 15.0), centre.X)); // 0x4CAD00
 			CoordStruct flh;
 			techno->GetFLH(&flh, 0, CoordStruct{0, 0, 0}); // slot 44
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 AirstrikeLineColor= (Phobos 0.5): the designator's.
+				Library::Delta6::Set_Flare(techno);
+			}
 			TechnoClass::DrawFlickerLine(flh, CoordStruct{side, centre.Y, up}); // 0x705860
+			if constexpr (Library::Points) {
+				Library::Delta6::Set_Flare(nullptr);
+			}
 		}
 	}
 	if (planning) {

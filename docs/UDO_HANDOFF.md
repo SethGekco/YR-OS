@@ -3726,3 +3726,38 @@ a game.
 
 **Port:** Udo's Revenge can take these as they are if it carries the
 Delta 4 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) overload per type, radar invisibility per house, airstrike colours
+
+**Files:** src/library/delta6overload.cpp (new), delta6looks.cpp (new),
+delta6.h, delta6.cpp, library.cpp; src/capture/capturemanagerunits.cpp
+(HandleOverload); src/radar/radarclass.cpp (the objects' radar test);
+src/building/buildingdraw.cpp, src/anim/animdraw.cpp,
+src/airstrike/airstrikeclass.cpp (the target's tint);
+src/tactical/tacticalrender.cpp, src/techno/technolines.cpp (the flare
+line); tests/delta6looks_test.cpp (new).
+
+**What:** read only when Delta 6 is chosen:
+- A TechnoType's `Overload.Count=` / `.Damage=` / `.Frames=` (lists),
+  `.DeathSound=`, `.ParticleSys=`, `.ParticleSysCount=` and
+  `[CombatDamage] Overload.ParticleSysCount=` (5): HandleOverload asks
+  `Library::Delta6::Overload(this)` after its wait; true means handled.
+  The library repeats gamemd's body with those values.
+- `RadarInvisibleToHouse=` (house names; enemies with RadarInvisible=yes):
+  the radar's test becomes `Radar_Hidden(object, CurrentPlayer)`.
+- A designator's `LaserTargetColor=` and `AirstrikeLineColor=`
+  ([AudioVisual] AirstrikeLineColor=, 255,0,0): the four LaserTargetColor
+  reads go through `Laser_Color(strike, stock)`; the render loop sets the
+  designator (Set_Flare) around DrawFlickerLine, which takes Flare_Line /
+  Flare_Dot.
+
+**Judgement calls:** a short Damage/Frames list gives its last entry; a
+LaserTargetColor outside 0..15 falls back; a non-red line colour is drawn
+at the flicker's shade, each part times shade/255 capped at 255.
+
+**Checked:** delta6looks_test and the capture, lines, radar, airstrike
+and building drawing tests pass on native and win32. Nothing was checked
+in a game.
+
+**Port:** Udo's Revenge can take these as they are if it carries the
+Delta 6 plugin files.

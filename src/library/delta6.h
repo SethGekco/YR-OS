@@ -12,6 +12,9 @@ class BuildingClass;
 class AnimTypeClass;
 class BulletTypeClass;
 class CCINIClass;
+class CaptureManagerClass;
+class ParticleSystemTypeClass;
+struct ColorStruct;
 class FootClass;
 class AirstrikeClass;
 class ObjectClass;
@@ -297,6 +300,43 @@ void Read_Anims_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Promote_Anim(TechnoClass * techno, bool elite);
 AnimTypeClass * Promote_Anim_Type(TechnoTypeClass const * type, bool elite);
 unsigned Spawn_Facing(TechnoClass const * owner, unsigned raw);
+// The Mastermind's overload per type (delta6overload.cpp):
+// [CombatDamage] Overload.ParticleSysCount= (5) and a TechnoType's
+// Overload.Count=, .Damage=, .Frames= (lists), .DeathSound=,
+// .ParticleSys=, .ParticleSysCount=.
+// - Overload_Step: the step for `held` units of `type`'s overload with
+//   its values; false (gamemd's own) before Delta 6 or with none given.
+// - Overload (CaptureManagerClass::HandleOverload, once the wait is
+//   done): the overload with those values; false: gamemd's own.
+struct OverloadStep
+{
+	int Index = 0;
+	int Frames = 0;
+	int Damage = 0;
+	int Sound = -1;
+	ParticleSystemTypeClass * System = nullptr;
+	int Systems = 5;
+};
+void Read_Overload_Rules(CCINIClass * ini);
+void Read_Overload_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Overload_Step(TechnoTypeClass const * type, int held, OverloadStep & step);
+bool Overload(CaptureManagerClass * manager);
+// Radar invisibility per house and the airstrike's colours
+// (delta6looks.cpp): a TechnoType's RadarInvisibleToHouse=,
+// LaserTargetColor=, AirstrikeLineColor= ([AudioVisual]'s).
+// - Radar_Hidden (RadarClass's objects): whether `viewer`'s radar leaves
+//   `object` out (gamemd's RadarInvisible= test before Delta 6).
+// - Laser_Color: the [ColorAdd] index for the target of `strike`.
+// - Set_Flare (before TechnoClass::DrawFlickerLine, null after), Flare_Line
+//   (false: gamemd's red flicker), Flare_Shade (the colour at a shade).
+void Read_Looks_Rules(CCINIClass * ini);
+void Read_Looks_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Radar_Hidden(TechnoClass const * object, HouseClass const * viewer);
+int Laser_Color(AirstrikeClass const * strike, int stock);
+void Set_Flare(TechnoClass const * designator);
+bool Flare_Line(ColorStruct * color);
+ColorStruct Flare_Dot();
+ColorStruct Flare_Shade(ColorStruct const & color, int shade);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -308,6 +348,8 @@ void Reset_Keys();
 void Reset_Targeting();
 void Reset_Combat();
 void Reset_Anims();
+void Reset_Overload();
+void Reset_Looks();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 

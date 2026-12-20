@@ -24,6 +24,7 @@
 #include "house/houseclass.h"
 #include "library/beta2.h"
 #include "library/gamma1.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
@@ -101,8 +102,16 @@ void TechnoClass::DrawFlickerLine(CoordStruct from, CoordStruct to)
 		color.R = static_cast<unsigned char>(shade);
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AirstrikeLineColor= (Phobos 0.5): another colour
+		// at the flicker's brightness, and for the dot.
+		ColorStruct line;
+		if (Library::Delta6::Flare_Line(&line)) {
+			color = Library::Delta6::Flare_Shade(line, shade);
+		}
+	}
 	if (end.Y < start.Y) {
-		unsigned const red = PackColor(ColorStruct{0xFF, 0, 0});
+		unsigned const red = PackColor(Library::Points ? Library::Delta6::Flare_Dot() : ColorStruct{0xFF, 0, 0});
 		Point2D const across1a{end.X - 2, end.Y + 1};
 		Point2D const across1b{end.X + 1, end.Y + 1};
 		surface->DrawLine(&across1a, &across1b, red); // slot 12

@@ -2384,8 +2384,8 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Removed dependency on blowfish.dll (0.5) | tags | planned |
 | Warhead that can not kill (0.5) | tags | built 12-19 (`[Warhead] CanKill=` (yes); delta6keys.cpp Spared_Damage in ObjectClass::ReceiveDamage, after the armor: no, the damage leaves at least 1 health, and a target at 1 takes nothing (modelled); tests/w10a_trigger_test.cpp) |
 | Customize parasite culling targets (0.5) | tags | planned |
-| Overload characteristic dehardcoded (0.5) | tags | planned |
-| RadarInvisible for non-enemy house (0.5) | tags | planned |
+| Overload characteristic dehardcoded (0.5) | tags | built 12-20 (delta6overload.cpp Overload_Step, Overload; CaptureManagerClass::HandleOverload once its wait is done: from Delta 6, a TechnoType's `Overload.Count=`, `Overload.Damage=`, `Overload.Frames=` (lists, [CombatDamage]'s), `Overload.DeathSound=` ([AudioVisual] MasterMindOverloadDeathSound=), `Overload.ParticleSys=` ([CombatDamage] DefaultSparkSystem=) and `Overload.ParticleSysCount=` (`[CombatDamage] Overload.ParticleSysCount=`, 5) for a controller with InfiniteMindControl=; the lists keep gamemd's meaning; a Damage or Frames list shorter than the step gives its last entry (modelled; gamemd reads past the end); tests/delta6looks_test.cpp). Not checked in a game |
+| RadarInvisible for non-enemy house (0.5) | tags | built 12-20 (delta6looks.cpp Radar_Hidden; RadarClass's drawing of the objects for the player's house: from Delta 6, a TechnoType's `RadarInvisibleToHouse=` (Affected House names; enemies with RadarInvisible=yes, none otherwise) names the houses, by their relation to the owner, whose radar leaves the techno out; tests/delta6looks_test.cpp). Not checked in a game |
 | New Pips.HideIfNoStrength and SelfHealing.EnabledBy additions for shields (0.5) | tags | planned |
 | Customize harvester dump amount (0.5) | tags | planned |
 | Select box logic (0.5) | tags | planned |
@@ -2399,7 +2399,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Tiberium eater logic (0.5) | tags | planned |
 | Customize the damage taken when falling from a bridge (0.5) | tags | planned |
 | Dehardcoded 255 limit of OverlayType (0.5) | tags | planned |
-| Customizable airstrike flare colors (0.5) | tags | planned |
+| Customizable airstrike flare colors (0.5) | tags | built 12-20 (delta6looks.cpp Laser_Color, Flare_Line, Flare_Dot, Flare_Shade; the airstrike target's tint (BuildingClass's drawing twice, AnimClass's, AirstrikeClass's ColorAdd) and TechnoClass::DrawFlickerLine: from Delta 6, a designator TechnoType's `LaserTargetColor=` ([AudioVisual]'s; outside the sixteen [ColorAdd] entries: [AudioVisual]'s) and `AirstrikeLineColor=` (`[AudioVisual] AirstrikeLineColor=`, 255,0,0) for the line and the dot; red flickers as gamemd's, another colour at the flicker's brightness, each part times the shade over 255, 255 at most (modelled); tests/delta6looks_test.cpp). Not checked in a game |
 | Allowed player’s self-healing effects to be benefited by allied or PlayerControl=true houses (0.5) | tags | planned |
 | Exclusive SuperWeapon Sidebar (0.5) | tags | planned |
 | Customize the scatter caused by aircraft attack mission (0.5) | tags | built 12-20 (delta6combat.cpp Firing_Scatters; AircraftClass's attack, the target cell's scatter: from Delta 6, `[General] AircraftFiringForceScatter=` (yes) and an AircraftType's `FiringForceScatter=` over it: no, an attacking aircraft does not scatter what stands in its target's cell; tests/delta6combat_test.cpp). Not checked in a game |

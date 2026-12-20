@@ -341,7 +341,10 @@ void AirstrikeClass::Launch(ObjectClass * target)
 		BuildingClass * const building = static_cast<BuildingClass *>(target);
 		building->Airstrike = this;                                       // +0x294
 		building->StartAirstrikeTimer(100000);                            // slot 87 (+0x15C)
-		building->ColorAdd = RulesClass::Instance->ColorAdd[RulesClass::Instance->LaserTargetColor]; // +0x6F8, three bytes
+		// LIBRARY Delta6 LaserTargetColor= (Phobos 0.5): the designator's.
+		building->ColorAdd = RulesClass::Instance->ColorAdd[Library::Points
+				? Library::Delta6::Laser_Color(this, RulesClass::Instance->LaserTargetColor)
+				: RulesClass::Instance->LaserTargetColor]; // +0x6F8, three bytes
 		building->unknown_int_6FC = 1;                                    // +0x6FC
 		building->Mark(MarkType::Change);                                 // slot 73 (+0x124)
 	}

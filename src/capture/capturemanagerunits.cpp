@@ -13,6 +13,7 @@
 #include "library/delta3.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
@@ -324,6 +325,12 @@ void CaptureManagerClass::HandleOverload()
 	if (OverloadDamageDelay > 0) { // +0x4C
 		--OverloadDamageDelay;
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Overload.* (Phobos 0.5): the owner type's own.
+		if (Library::Delta6::Overload(this)) {
+			return;
+		}
 	}
 	RulesClass const * const rules = RulesClass::Instance;
 	// The first step whose count reaches the units held, the last one at

@@ -8,6 +8,7 @@
 #include "game/initialvalues.h"
 #include "library/beta4.h"
 #include "library/gamma1.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -345,8 +346,10 @@ void RadarClass::RedrawPixel(Point2D const * point)
 		if (shrouded && !object->Owner->IsControlledByCurrentPlayer()) { // +0x21C
 			continue;
 		}
-		if (object->GetTechnoType()->RadarInvisible // slot 33; +0x22F
-			&& !HouseClass::CurrentPlayer->IsAlliedWith(static_cast<ObjectClass const *>(object))) {
+		// LIBRARY Delta6 RadarInvisibleToHouse= (Phobos 0.5).
+		if (Library::Points ? Library::Delta6::Radar_Hidden(object, HouseClass::CurrentPlayer)
+							: object->GetTechnoType()->RadarInvisible // slot 33; +0x22F
+								&& !HouseClass::CurrentPlayer->IsAlliedWith(static_cast<ObjectClass const *>(object))) {
 			continue;
 		}
 		if (object->GetTechnoType()->Insignificant        // +0x232
