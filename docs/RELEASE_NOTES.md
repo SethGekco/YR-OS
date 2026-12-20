@@ -109,6 +109,10 @@ the section of that version into the release's text on GitHub.
   started with the mouse); not on Windows or a graphics card. The game's
   own drawing and logic still use one core. See "Performance" in
   `docs/PLUGINS.md`.
+- Phobos 0.5 (`Delta6`): a vehicle's own `HarvesterLoadRate=` and
+  `HarvesterDumpRate=`, and `HarvesterDumpAmount=` ([General] and a
+  vehicle's own): the most ore one dump hands the refinery, as in Tiberian
+  Sun. Tested by unit tests only, not in a game.
 - `Performance` keeps the game's archives in memory
   (`PreloadArchives=`, 1,024 MB by default; movie archives stay on disk):
   a stock install reads about 690 MB of them at start. Run under Wine (the

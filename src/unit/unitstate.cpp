@@ -335,7 +335,9 @@ bool UnitClass::Harvesting()
 	if (Type->Weeder) { // +0xE0F
 		cell->ReduceVeins(); // 0x486E30
 		Tiberium.AddAmount(1.0f, 0); // +0x33C; 0x6C9690
-		restart(RulesClass::Instance->HarvesterLoadRate * 3); // +0x1520;
+		// LIBRARY Delta6 a VehicleType's HarvesterLoadRate= (Phobos 0.5).
+		restart((Library::Points ? Library::Delta6::Harvester_Load_Rate(Type, RulesClass::Instance->HarvesterLoadRate)
+				: RulesClass::Instance->HarvesterLoadRate) * 3); // +0x1520;
 		return true;
 	}
 	int const tiberium = cell->GetContainedTiberiumIndex(); // 0x485010
@@ -349,7 +351,9 @@ bool UnitClass::Harvesting()
 		return false;
 	}
 	Tiberium.AddAmount(FPU::Chop_To_Float(static_cast<double>(taken)), tiberium);
-	restart(RulesClass::Instance->HarvesterLoadRate); // +0x1520
+	// LIBRARY Delta6 a VehicleType's HarvesterLoadRate= (Phobos 0.5).
+	restart(Library::Points ? Library::Delta6::Harvester_Load_Rate(Type, RulesClass::Instance->HarvesterLoadRate)
+		: RulesClass::Instance->HarvesterLoadRate); // +0x1520
 	return true;
 }
 

@@ -9,6 +9,20 @@
 // TiberiumLongScan=), and when it is nearer than that cell, counted in
 // the scan's rings (the larger of the two distances across), the
 // harvester goes to it instead (modelled). Once per unload.
+//
+// A VehicleType's own HarvesterLoadRate= (frames; [General]'s when not
+// given) and HarvesterDumpRate= ([General]'s when not given): gamemd's
+// [General] values in UnitClass::Harvesting (a load, a weeder's three
+// times as long) and Mission_Harvest's loading animation, and in the
+// unloading at a refinery (a dump each time the animation count reaches
+// the rate x 900).
+//
+// [General] HarvesterDumpAmount= (0.0) and a VehicleType's own ([General]'s
+// when not given): above 0, the most of the first stored kind one dump
+// gives the refinery (Tiberian Sun's way); the harvester stays docked and
+// dumps again after the next HarvesterDumpRate x 900 counts until it is
+// empty. 0 or less: no limit, the whole kind at once (gamemd). The
+// purifier bonus is counted on what is given (modelled).
 
 #include "library/delta6.h"
 
@@ -33,6 +47,26 @@ namespace {
 bool scanGeneral = false; // [General] HarvesterScanAfterUnload=
 std::unordered_map<TechnoTypeClass const *, bool> scanTypes;
 std::unordered_set<UnitClass const *> unloaded;
+
+// A VehicleType's own rates and dump amount, each when given.
+struct Rate_Keys
+{
+	bool HasLoad = false;
+	int Load = 0; // HarvesterLoadRate=
+	bool HasDump = false;
+	double Dump = 0.0; // HarvesterDumpRate=
+	bool HasAmount = false;
+	double Amount = 0.0; // HarvesterDumpAmount=
+};
+
+double amountGeneral = 0.0; // [General] HarvesterDumpAmount=
+std::unordered_map<TechnoTypeClass const *, Rate_Keys> rateTypes;
+
+Rate_Keys const * Rates_Of(TechnoTypeClass const * type)
+{
+	auto const found = rateTypes.find(type);
+	return found != rateTypes.end() ? &found->second : nullptr;
+}
 
 bool Scans(UnitClass const * unit)
 {
@@ -61,17 +95,70 @@ void Read_Harvest_Rules(CCINIClass * ini)
 		return;
 	}
 	scanGeneral = ini->ReadBool("General", "HarvesterScanAfterUnload", scanGeneral);
+	amountGeneral = ini->ReadDouble("General", "HarvesterDumpAmount", amountGeneral);
 }
 
 void Read_Harvest_Techno(TechnoTypeClass * type, INIClass * ini)
 {
-	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::UnitType
-		|| !ini->Exists(type->ID, "HarvesterScanAfterUnload")) {
+	if (!In_Series() || type == nullptr || ini == nullptr || type->WhatAmI() != AbstractType::UnitType) {
 		return;
 	}
-	auto const found = scanTypes.find(type);
-	scanTypes[type] = ini->ReadBool(type->ID, "HarvesterScanAfterUnload",
-		found != scanTypes.end() ? found->second : scanGeneral);
+	char const * const section = type->ID;
+	if (ini->Exists(section, "HarvesterScanAfterUnload")) {
+		auto const found = scanTypes.find(type);
+		scanTypes[type] = ini->ReadBool(section, "HarvesterScanAfterUnload",
+			found != scanTypes.end() ? found->second : scanGeneral);
+	}
+	bool const load = ini->Exists(section, "HarvesterLoadRate");
+	bool const dump = ini->Exists(section, "HarvesterDumpRate");
+	bool const amount = ini->Exists(section, "HarvesterDumpAmount");
+	if (!load && !dump && !amount) {
+		return;
+	}
+	Rate_Keys & keys = rateTypes[type];
+	if (load) {
+		keys.Load = ini->ReadInteger(section, "HarvesterLoadRate", keys.Load);
+		keys.HasLoad = true;
+	}
+	if (dump) {
+		keys.Dump = ini->ReadDouble(section, "HarvesterDumpRate", keys.Dump);
+		keys.HasDump = true;
+	}
+	if (amount) {
+		keys.Amount = ini->ReadDouble(section, "HarvesterDumpAmount", keys.Amount);
+		keys.HasAmount = true;
+	}
+}
+
+int Harvester_Load_Rate(TechnoTypeClass const * type, int gamemd)
+{
+	if (!In_Series()) {
+		return gamemd;
+	}
+	Rate_Keys const * const keys = Rates_Of(type);
+	return keys != nullptr && keys->HasLoad ? keys->Load : gamemd;
+}
+
+double Harvester_Dump_Rate(TechnoTypeClass const * type, double gamemd)
+{
+	if (!In_Series()) {
+		return gamemd;
+	}
+	Rate_Keys const * const keys = Rates_Of(type);
+	return keys != nullptr && keys->HasDump ? keys->Dump : gamemd;
+}
+
+float Harvester_Dump_Amount(TechnoTypeClass const * type, float amount)
+{
+	if (!In_Series()) {
+		return amount;
+	}
+	Rate_Keys const * const keys = Rates_Of(type);
+	double const limit = keys != nullptr && keys->HasAmount ? keys->Amount : amountGeneral;
+	if (limit > 0.0 && static_cast<double>(amount) > limit) {
+		return static_cast<float>(limit);
+	}
+	return amount;
 }
 
 void Note_Unloaded(UnitClass * unit)
@@ -109,6 +196,8 @@ void Reset_Harvest()
 	scanGeneral = false;
 	scanTypes.clear();
 	unloaded.clear();
+	amountGeneral = 0.0;
+	rateTypes.clear();
 }
 
 } // namespace Delta6

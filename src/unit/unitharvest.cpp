@@ -210,7 +210,11 @@ int UnitClass::Mission_Harvest()
 		// Loading: the animation's first 9 stages, then Harvesting.
 		if (Animation.Rate == 0) {
 			Animation.Value = 0;
-			int const rate = RulesClass::Instance->HarvesterLoadRate; // +0x1520
+			int rate = RulesClass::Instance->HarvesterLoadRate; // +0x1520
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 a VehicleType's HarvesterLoadRate= (Phobos 0.5).
+				rate = Library::Delta6::Harvester_Load_Rate(Type, rate);
+			}
 			Animation.Rate = rate;
 			Animation.Timer.StartTime = Unsorted::CurrentFrame;
 			Animation.Timer.TimeLeft = rate;

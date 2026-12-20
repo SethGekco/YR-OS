@@ -2387,7 +2387,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Overload characteristic dehardcoded (0.5) | tags | built 12-20 (delta6overload.cpp Overload_Step, Overload; CaptureManagerClass::HandleOverload once its wait is done: from Delta 6, a TechnoType's `Overload.Count=`, `Overload.Damage=`, `Overload.Frames=` (lists, [CombatDamage]'s), `Overload.DeathSound=` ([AudioVisual] MasterMindOverloadDeathSound=), `Overload.ParticleSys=` ([CombatDamage] DefaultSparkSystem=) and `Overload.ParticleSysCount=` (`[CombatDamage] Overload.ParticleSysCount=`, 5) for a controller with InfiniteMindControl=; the lists keep gamemd's meaning; a Damage or Frames list shorter than the step gives its last entry (modelled; gamemd reads past the end); tests/delta6looks_test.cpp). Not checked in a game |
 | RadarInvisible for non-enemy house (0.5) | tags | built 12-20 (delta6looks.cpp Radar_Hidden; RadarClass's drawing of the objects for the player's house: from Delta 6, a TechnoType's `RadarInvisibleToHouse=` (Affected House names; enemies with RadarInvisible=yes, none otherwise) names the houses, by their relation to the owner, whose radar leaves the techno out; tests/delta6looks_test.cpp). Not checked in a game |
 | New Pips.HideIfNoStrength and SelfHealing.EnabledBy additions for shields (0.5) | tags | planned |
-| Customize harvester dump amount (0.5) | tags | planned |
+| Customize harvester dump amount (0.5) | tags | built 12-20 (delta6harvest.cpp Harvester_Dump_Amount: [General] `HarvesterDumpAmount=` (0.0) and a VehicleType's own, [General]'s when not given; UnitClass::Mission_Unload at the refinery gives at most that much of the first stored kind a dump, the purifier bonus counted on it (modelled), and dumps again after the next HarvesterDumpRate x 900 counts until empty; 0 or less: all at once, gamemd); tests/w17a_unload_test.cpp |
 | Select box logic (0.5) | tags | planned |
 | Customize airstrike targets (0.5) | tags | built 12-19 (with the AirstrikeTargets= migration row above; and AirstrikeClass::Launch sends the planes at the target itself, not its cell, as the 0.5 page says; tests/w14l_airstrike_test.cpp) |
 | Aggressive attack move mission (0.5) | tags | planned |
@@ -2519,10 +2519,10 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow replacing vanilla repairing with togglable auto repairing (0.5) | tags | planned |
 | Use OpenTopped.AllowFiringIfAttackedByLocomotor to control whether the passengers of a non-building transport unit can fire when the unit is being attacked by a weapon whose warhead has IsLocomotor=true (0.5) | tags | planned |
 | Framework for dynamic sight (0.5) | tags | planned |
-| Customize HarvesterLoadRate (0.5) | tags | planned |
+| Customize HarvesterLoadRate (0.5) | tags | built 12-20 (delta6harvest.cpp Harvester_Load_Rate: a VehicleType's own `HarvesterLoadRate=`, [General]'s when not given, in UnitClass::Harvesting (a load; a weeder's three times) and Mission_Harvest's loading animation); tests/w12n_state_test.cpp |
 | Toggle to prevent ShrapnelWeapon from targeting buildings multiple times (0.5) | tags | planned |
 | Laser drawing Z-adjust customization (0.5) | tags | planned |
-| Customize HarvesterDumpRate (0.5) | tags | planned |
+| Customize HarvesterDumpRate (0.5) | tags | built 12-20 (delta6harvest.cpp Harvester_Dump_Rate: a VehicleType's own `HarvesterDumpRate=`, [General]'s when not given, in UnitClass::Mission_Unload's dump count at the refinery, x 900); tests/w17a_unload_test.cpp |
 | Allow users to define the time interval of DisplayIncome (0.5) | tags | planned |
 | Electric bolt Z-adjust (0.5) | tags | planned |
 | Allow disabling the processing of the Z-depth of EBolt drawn by BuildingType being clamped to non-positive numbers (0.5) | tags | planned |

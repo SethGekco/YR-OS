@@ -14,12 +14,17 @@
 #include "astar/astarclass.h"
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
+#include "library/library.h"
+#include "library/delta6.h"
+#include "ini/cciniclass.h"
 #include "infantry/infantryclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "terraintype/terraintypeclass.h"
+
+#include <cstring>
 
 using namespace W12n;
 
@@ -187,6 +192,28 @@ void TestHarvesting(Things & t)
 	SetAnimation(unit, 77);
 	Check("weeder, rate 5: true", unit.Harvesting());
 	Check("weeder, rate 5: animation 15", AnimationIs(unit, Frame, y, 15, 15));
+	// Delta 6 (Phobos 0.5): the VehicleType's own HarvesterLoadRate= (4: 12).
+	Library::Select(Library::Id::Delta6);
+	std::strcpy(t.Type.ID, "D6WEED");
+	{
+		CCINIClass ini;
+		ini.WriteString("D6WEED", "HarvesterLoadRate", "4");
+		Library::Delta6::Read_Harvest_Techno(&t.Type, &ini);
+	}
+	// (A Delta series' weeder takes weeds, Delta 4's rule: a weeds cell.)
+	unit.Tiberium.Tiberiums[0] = 0.0f;
+	cell.Land = LandType::Weeds;
+	auto const savedOverlay = cell.OverlayData;
+	cell.OverlayData = 0x30;
+	SetAnimation(unit, 77);
+	Check("delta6 weeder, its own rate 4: animation 12", unit.Harvesting() && AnimationIs(unit, Frame, y, 12, 12));
+	cell.OverlayData = savedOverlay;
+	Library::Clear();
+	t.Type.ID[0] = '\0';
+	unit.Tiberium.Tiberiums[0] = 0.0f;
+	cell.Land = LandType::Tiberium;
+	SetAnimation(unit, 77);
+	Check("not chosen: [General]'s 5 again, animation 15", unit.Harvesting() && AnimationIs(unit, Frame, y, 15, 15));
 	world->Rules.HarvesterLoadRate = 2;
 	unit.Tiberium.Tiberiums[0] = 1.0f;
 	cell.Land = LandType::Tiberium;

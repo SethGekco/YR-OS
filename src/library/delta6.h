@@ -410,10 +410,18 @@ ColorStruct Flare_Shade(ColorStruct const & color, int shade);
 //   harvester for one scan.
 // - Return_Target (the harvest mission and the dock's leaving, in place
 //   of the archive target): a nearer ore cell, or `archive`.
+// Its rates and dump amount, in the same file: a VehicleType's own
+// HarvesterLoadRate= and HarvesterDumpRate= (gamemd's [General] values,
+// `gamemd`, when not given), and [General] and a VehicleType's
+// HarvesterDumpAmount= (0.0: no limit): Harvester_Dump_Amount gives the
+// most of `amount` one dump hands the refinery.
 void Read_Harvest_Rules(CCINIClass * ini);
 void Read_Harvest_Techno(TechnoTypeClass * type, INIClass * ini);
 void Note_Unloaded(UnitClass * unit);
 AbstractClass * Return_Target(UnitClass * unit, AbstractClass * archive);
+int Harvester_Load_Rate(TechnoTypeClass const * type, int gamemd);
+double Harvester_Dump_Rate(TechnoTypeClass const * type, double gamemd);
+float Harvester_Dump_Amount(TechnoTypeClass const * type, float amount);
 // The weapons forced by the target's state, range and kind
 // (delta6force.cpp): a TechnoType's ForceWeapon.UnderEMP=,
 // ForceWeapon.InRange= (.Overrides=, .TechnoOnly=, .ApplyRangeModifiers=),

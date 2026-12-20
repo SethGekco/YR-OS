@@ -20,6 +20,7 @@
 // VERIFIES 0x41C000
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "types/weapontypeclass.h"
 #include "w12n_common.h"
@@ -791,6 +792,54 @@ int main()
 	other.IsHumanPlayer = true;
 	SessionClass::Instance.GameMode = 0;
 	world->Rules.AIVirtualPurifiers.Clear();
+	// Delta 6 (Phobos 0.5): the type's own HarvesterDumpRate= (0.02: 18)
+	// and HarvesterDumpAmount= (1.5): half the load a dump, the rest at
+	// the next.
+	Library::Select(Library::Id::Delta6);
+	std::strcpy(type.ID, "D6HARV");
+	{
+		CCINIClass ini;
+		ini.WriteString("D6HARV", "HarvesterDumpRate", "0.02");
+		ini.WriteString("D6HARV", "HarvesterDumpAmount", "1.5");
+		Library::Delta6::Read_Harvest_Techno(&type, &ini);
+	}
+	unit.Tiberium.AddAmount(3.0f, 0);
+	other.Balance = 0;
+	reset();
+	unit.MissionStatus = 3;
+	unit.Animation.Value = 17;
+	Check("delta6: its dump rate, 17 of 18: waits", unit.Mission_Unload() == 1 && unit.Tiberium.GetAmount(0) == 3.0f
+		&& other.Balance == 0);
+	unit.Animation.Value = 18;
+	unit.Mission_Unload();
+	int const firstDump = other.Balance;
+	Check("delta6: 1.5 of the 3 dumped", unit.Tiberium.GetAmount(0) == 1.5f && firstDump > 0 && firstDump < 93
+		&& unit.MissionStatus == 3 && unit.Animation.Value == 0);
+	unit.Animation.Value = 18;
+	unit.Mission_Unload();
+	Check("delta6: the rest at the next", unit.Tiberium.GetAmount(0) == 0.0f && other.Balance > firstDump
+		&& unit.MissionStatus == 3);
+	// [General] HarvesterDumpAmount= for a type without its own; the
+	// [General] dump rate again.
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	{
+		CCINIClass ini;
+		ini.WriteString("General", "HarvesterDumpAmount", "1");
+		Library::Delta6::Read_Harvest_Rules(&ini);
+	}
+	unit.Tiberium.AddAmount(3.0f, 0);
+	reset();
+	unit.MissionStatus = 3;
+	unit.Animation.Value = 15;
+	unit.Mission_Unload();
+	Check("delta6: [General] HarvesterDumpAmount=1", unit.Tiberium.GetAmount(0) == 2.0f);
+	// Not chosen: the rest at once (gamemd).
+	Library::Clear();
+	unit.Animation.Value = 15;
+	unit.Mission_Unload();
+	Check("not chosen: the whole kind at once", unit.Tiberium.GetAmount(0) == 0.0f);
+	type.ID[0] = '\0';
 	// A destination with another mission queued: the refinery's end.
 	unit.Tiberium.AddAmount(3.0f, 0);
 	reset();

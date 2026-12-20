@@ -359,7 +359,12 @@ int UnloadHarvester(UnitClass & unit)
 	}
 	// A load is dumped each time the animation count reaches
 	// HarvesterDumpRate x 900 (chopped; a NaN limit dumps too).
-	double const dumpAt = FPU::Chop_Multiply(RulesClass::Instance->HarvesterDumpRate, 900.0); // +0x1528
+	double dumpRate = RulesClass::Instance->HarvesterDumpRate; // +0x1528
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 a VehicleType's HarvesterDumpRate= (Phobos 0.5).
+		dumpRate = Library::Delta6::Harvester_Dump_Rate(unit.Type, dumpRate);
+	}
+	double const dumpAt = FPU::Chop_Multiply(dumpRate, 900.0);
 	if (!(dumpAt > static_cast<double>(unit.Animation.Value))) {
 		refinery->UpdateRefinerySmokeSystems(); // slot 282
 		if (refinery->Anims[static_cast<int>(BuildingAnimSlot::Special)] == nullptr) {
@@ -378,7 +383,12 @@ int UnloadHarvester(UnitClass & unit)
 				purifiers += virtuals.Items[difficulty];
 			}
 		}
-		float const amount = slot != -1 ? unit.Tiberium.GetAmount(slot) : 0.0f; // 0x6C9680
+		float amount = slot != -1 ? unit.Tiberium.GetAmount(slot) : 0.0f; // 0x6C9680
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 HarvesterDumpAmount= (Phobos 0.5): at most
+			// that much a dump.
+			amount = Library::Delta6::Harvester_Dump_Amount(unit.Type, amount);
+		}
 		// fild purifiers, fmul PurifierBonus, fmul amount, fstp DWORD.
 		float const bonus = FPU::Chop_To_Float(FPU::Chop_Multiply(
 			FPU::Chop_Multiply(static_cast<double>(purifiers), RulesClass::Instance->PurifierBonus), amount)); // +0xF3C

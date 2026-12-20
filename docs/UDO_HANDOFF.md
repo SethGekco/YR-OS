@@ -4380,3 +4380,32 @@ scratch build (not committed). No real beam seen glowing.
 **Port:** Udo's Revenge can take performanceram.* and the glow code with
 its performancegpu.*; its MixFileClass needs the same constructor call
 and Offset change, its laser and screen-copy code the same three calls.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) harvester rates and dump amount
+
+**Files:** src/library/delta6harvest.cpp (added to the scan-after-unload
+file: Rate_Keys, Harvester_Load_Rate, Harvester_Dump_Rate,
+Harvester_Dump_Amount; Read_Harvest_Rules and Read_Harvest_Techno read
+the new keys, Reset_Harvest empties them), src/library/delta6.h;
+src/unit/unitharvest.cpp (Mission_Harvest's loading animation),
+src/unit/unitstate.cpp (Harvesting's two restarts), src/unit/unitunload.cpp
+(the dump count and the amount); tests/w12n_state_test.cpp,
+tests/w17a_unload_test.cpp. All under Library::Points.
+
+**What:** a VehicleType's own HarvesterLoadRate= (int) and
+HarvesterDumpRate= (float), each [General]'s value when not given;
+[General] HarvesterDumpAmount= (0.0) and a VehicleType's own ([General]'s
+when not given): above 0 the amount taken from the first stored kind in
+one dump is at most that, so a load takes several dumps, each after
+HarvesterDumpRate x 900 counts; the purifier bonus is counted on what
+was given (modelled; the page does not say). 0 or less: gamemd's whole
+kind at once. Only with a Delta 6 library chosen.
+
+**Checked:** w17a_unload_test (its own dump rate: waits at 17 of 18,
+dumps at 18; 1.5 of 3 dumped, the rest at the next; [General]'s amount;
+not chosen: all at once), w12n_state_test (a weeder's own load rate,
+three times), w22a_harvest_test, delta6harvest_test; native and win32.
+Not in a game.
+
+**Port:** the three calls in Udo's Revenge's harvester code and the keys'
+reading.
