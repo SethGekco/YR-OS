@@ -1862,3 +1862,26 @@ on the building under it is left alone, as in gamemd.
 checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: non-crashable NotHuman paratroopers explode (2026-12-19)
+
+**Files:**
+- `src/infantry/infantrydamage.cpp` (`InfantryClass::ReceiveDamage`).
+- `tests/w20l_inf_damage_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. A soldier
+killed under its parachute (the `Paradrop` sequence) normally takes death
+3 and explodes. gamemd checks `NotHuman=` first, though. A NotHuman
+paratrooper plays `Die1` instead, and its body stays and falls to the
+ground, as if it were `Crashable=yes`.
+
+**What it changes in the game (Delta 6 only):** a NotHuman soldier killed
+in its Paradrop sequence, whose type isn't `Crashable`, skips the NotHuman
+branch. It takes the paratrooper's explosion (`InfantryExplode`) and is
+removed. A `Crashable=yes` one keeps gamemd's `Die1` and fall.
+
+**Checked:** `w20l_inf_damage_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

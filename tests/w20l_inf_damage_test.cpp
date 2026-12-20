@@ -34,6 +34,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -500,6 +501,35 @@ int main()
 		Check("NotHuman, InfDeath 8: Die1, the virus gone again (fix)", soldier.LastAnimPlayed == Sequence::Die1
 			&& Made(anims).empty() && soldier.UnInits == 0);
 	}
+	// Under its parachute: gamemd's Die1 all the same. LIBRARY Delta6
+	// (Phobos 0.5's fix): unless Crashable, the paratrooper's explosion,
+	// and the soldier goes.
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		ready();
+		soldier.SequenceAnim = Sequence::Paradrop;
+		warhead.InfDeath = 1;
+		Library::Select(id);
+		kill(&enemy);
+		Library::Clear();
+		if (id == Library::Id::Delta6) {
+			Check("NotHuman, paradrop, delta6: an explosion, gone", MadeOnly(anims, &explode) && soldier.AnimsPlayed == 0
+				&& soldier.UnInits == 1);
+		} else {
+			Check("NotHuman, paradrop, delta5: Die1, stays", soldier.LastAnimPlayed == Sequence::Die1 && Made(anims).empty()
+				&& soldier.UnInits == 0);
+		}
+		DropAnims(anims, destroyed);
+	}
+	type->Crashable = true;
+	ready();
+	soldier.SequenceAnim = Sequence::Paradrop;
+	warhead.InfDeath = 1;
+	Library::Select(Library::Id::Delta6);
+	kill(&enemy);
+	Library::Clear();
+	Check("NotHuman, paradrop, Crashable, delta6: Die1, stays", soldier.LastAnimPlayed == Sequence::Die1
+		&& Made(anims).empty() && soldier.UnInits == 0);
+	type->Crashable = false;
 	type->NotHuman = false;
 
 	// A jumpjet soldier and a crawling cyborg explode.

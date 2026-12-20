@@ -17,6 +17,7 @@
 #include "library/alpha5.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -311,7 +312,12 @@ DamageState InfantryClass::ReceiveDamage(int * damage, int distance, WarheadType
 			}
 			return false;
 		}
-		if (Type->NotHuman) { // +0xEAD
+		// LIBRARY Delta6 (Phobos 0.5's fix): a NotHuman soldier killed under
+		// its parachute that may not crash explodes as any paratrooper
+		// does (gamemd plays Die1, and the body falls to the ground).
+		if (Type->NotHuman // +0xEAD
+			&& !(Library::Points && Library::Delta6::In_Series() && SequenceAnim == Sequence::Paradrop
+				&& !Type->Crashable)) { // +0xD95
 			// LIBRARY Delta3 NotHuman.DeathSequence=, NotHuman.RandomDeathSequence= (Phobos 0.3).
 			PlayAnim(Library::Points ? static_cast<Sequence>(Library::Delta3::Infantry_Death(Type, warhead, static_cast<int>(Sequence::Die1)))
 				: Sequence::Die1, true, false); // slot 342
