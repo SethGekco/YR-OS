@@ -1932,3 +1932,26 @@ building is put down, the factory is sent `RequestEndProduction`.
 checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: cloaked jumpjet soldiers cast no shadow (2026-12-19)
+
+**Files:**
+- `src/infantry/infantrydraw.cpp` (`InfantryClass::DrawIt`).
+- `tests/w20l_inf_draw_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog. A soldier
+above the ground (a jumpjet trooper) gets its ground shadow, frame 1 of
+`INFSHDW.SHP`, from a separate `CC_Draw_Shape` drawn before the body.
+Only the body's `Draw_A_SHP` checks for "hidden". So a cloaked trooper
+that enemies can't see still shows its shadow.
+
+**What it changes in the game (Delta 6 only):** that shadow isn't drawn
+while the soldier's `VisualCharacter` is 5 (hidden). A soldier the player
+can see through the cloak (the owner's translucent view) keeps its
+shadow, as vehicles keep theirs in `Draw_A_SHP`.
+
+**Checked:** `w20l_inf_draw_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

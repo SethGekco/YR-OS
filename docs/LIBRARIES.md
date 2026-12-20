@@ -2405,7 +2405,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | DeployingAnim using unit drawer now also tint accordingly with the unit (0.5) | vanilla fix | planned |
 | Jumpjets in air now can correctly spawn missiles (0.5) | vanilla fix | planned |
 | Fixed an issue that the currently hovered planning node not update up-to-date, such as using hotkeys to select technos (0.5) | vanilla fix | planned |
-| Fixed an issue that jumpjet infantry’ shadow is always drawn even if they are cloaked (0.5) | vanilla fix | planned |
+| Fixed an issue that jumpjet infantry’ shadow is always drawn even if they are cloaked (0.5) | vanilla fix | built 12-19 (InfantryClass::DrawIt, Delta 6: the shadow under a soldier above the ground, INFSHDW.SHP, is not drawn while the soldier's VisualCharacter is 5, hidden, cloaked to this player, when Draw_A_SHP draws no body either; gamemd draws the shadow all the same; seen through cloak, shadowy, it stays; tests/w20l_inf_draw_test.cpp) |
 | Fixed an issue that technos head to building’s dock even they are not going to dock (0.5) | vanilla fix | planned |
 | Fixed an issue that the jumpjet vehicles cannot stop correctly after going berserk (0.5) | vanilla fix | planned |
 | Fixed an issue that infantry walking through a cell containing a tree would cause it to be impassable to other houses (0.5) | vanilla fix | planned |

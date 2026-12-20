@@ -15,6 +15,7 @@
 #include "library/alpha2.h"
 #include "library/alpha5.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
@@ -325,7 +326,12 @@ void InfantryClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 
 	// Above that: the shadow, frame 1 of INFSHDW.SHP (loaded once), at the
 	// ground's place on the screen.
-	if (height > 0) {
+	// LIBRARY Delta6 (Phobos 0.5's fix): not while the soldier is hidden
+	// (cloaked to this player: VisualCharacter 5, which draws no body);
+	// gamemd draws it all the same.
+	bool const shadowed = height > 0
+		&& !(Library::Points && Library::Delta6::In_Series() && VisualCharacter(0, nullptr) == 5); // slot 26
+	if (shadowed) {
 		if (ShadowShape == nullptr) {
 			ShadowShape = static_cast<SHPStruct *>(MixFileClass::Retrieve("INFSHDW.SHP", false)); // 0x825524
 		}

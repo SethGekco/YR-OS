@@ -202,6 +202,12 @@ struct Soldier : FakeInfantry
 		DisguiseAsked = againstAllies ? 1 : 0;
 		return Disguise;
 	}
+	// Slot 26: Visual when set (5: hidden), else TechnoClass's.
+	int VisualCharacter(short specificOwner, HouseClass * whoIsAsking) const override
+	{
+		return Visual >= 0 ? Visual : FakeInfantry::VisualCharacter(specificOwner, whoIsAsking);
+	}
+	int Visual = -1;
 	void Draw_A_SHP(SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
 		int unknown5, int unknown6, int zAdjust, int zGradient, bool zWrite, int brightness, int tint,
 		SHPStruct * zShape, int zFrame, int zOffsetX, int zOffsetY, unsigned removeFlags) override
@@ -573,6 +579,21 @@ void TestDraw()
 	Draw(*s);
 	Check("draw: the +0x6B4 ripple, -3", Body(*s, Point2D{30, 43}, 320, 0) && Shadow(49));
 	s->IonRippleBump = 0;
+
+	// Hidden (cloaked to the player): the body is not drawn (Draw_A_SHP's
+	// own test, not this stand-in's), the shadow is in gamemd. LIBRARY
+	// Delta6 (Phobos 0.5's fix): no shadow either.
+	s->Visual = 5;
+	Draw(*s);
+	Check("draw: hidden, the shadow drawn (gamemd)", Shadow(46));
+	Library::Select(Library::Id::Delta6);
+	Draw(*s);
+	Check("draw, delta6: hidden, no shadow", blits.empty());
+	s->Visual = 3;
+	Draw(*s);
+	Check("draw, delta6: shadowy, the shadow", Shadow(46));
+	Library::Clear();
+	s->Visual = -1;
 	Raise(*s, 0);
 
 	// Berzerk: [ColorAdd] 3 = (1, 1, 2) packed by the colour mode: 0x402
