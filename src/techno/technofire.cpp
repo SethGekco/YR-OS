@@ -78,6 +78,12 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	if (LocomotorTarget == target) { // +0x2AC
 		return REARM;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 96 (NPatch Extended): not at a crashing soldier.
+		if (Library::Beta4::Crashing_Target(target)) {
+			return ILLEGAL;
+		}
+	}
 	if (IsBeingWarpedOut() || Deactivated || IsSinking) { // slot 117; +0x1C8; +0x3CD
 		return ILLEGAL;
 	}

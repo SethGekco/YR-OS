@@ -15,8 +15,8 @@
 // batch 19 (TestBatch19), batch 20 (TestBatch20), batch 21 (TestBatch21),
 // batch 22 (TestBatch22), batch 23 (TestBatch23), batch 24 (TestBatch24),
 // batch 25 (TestBatch25), batch 26 (TestBatch26), batch 27 (TestBatch27),
-// batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30) and
-// batch 31 (TestBatch31).
+// batch 28 (TestBatch28), batch 29 (TestBatch29), batch 30 (TestBatch30),
+// batch 31 (TestBatch31) and batch 32 (TestBatch32).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -2403,6 +2403,64 @@ void TestBatch31()
 	Library::Clear();
 }
 
+// Batch 32: NPatch Extended's fixes 30 and 96.
+void TestBatch32()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	HouseClass & other = *new HouseClass; // kept
+	other.Type = &sideType;
+	side.ArrayIndex = 0;
+	other.ArrayIndex = 1;
+	InfantryTypeClass & tanyaType = *new InfantryTypeClass("B4TANYA"); // kept
+	InfantryTypeClass & borisType = *new InfantryTypeClass("B4BORIS"); // kept
+	InfantryTypeClass & rocketType = *new InfantryTypeClass("B4ROCKET"); // kept
+	tanyaType.C4 = true;
+	borisType.AirstrikeTeam = 1;
+	BuildingTypeClass & labType = *new BuildingTypeClass("B4CAPTLAB"); // kept
+	FakeInfantry tanya;
+	tanya.Type = &tanyaType;
+	tanya.Owner = &side;
+	FakeInfantry boris;
+	boris.Type = &borisType;
+	boris.Owner = &side;
+	FakeInfantry rocketeer;
+	rocketeer.Type = &rocketType;
+	rocketeer.Owner = &other;
+	FakeInfantry gi;
+	gi.Type = &rocketType;
+	gi.Owner = &side;
+	FakeBuilding lab;
+	lab.Type = &labType;
+	lab.Owner = &side; // captured by the side's engineer
+	tanya.Target = &lab;
+	boris.Target = &lab;
+	gi.Target = &lab;
+	rocketeer.IsCrashing = true;
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Friendly_Target_Dropped(&tanya) && !Library::Beta4::Crashing_Target(&rocketeer));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 30: Tanya leaves a friendly building", Library::Beta4::Friendly_Target_Dropped(&tanya) == npext);
+		Check("fix 30: Boris too", Library::Beta4::Friendly_Target_Dropped(&boris) == npext);
+		Check("fix 30: others as before", !Library::Beta4::Friendly_Target_Dropped(&gi));
+		lab.Owner = &other;
+		Check("fix 30: an enemy building kept", !Library::Beta4::Friendly_Target_Dropped(&tanya));
+		lab.Owner = &side;
+		Check("fix 96: a crashing soldier", Library::Beta4::Crashing_Target(&rocketeer) == npext);
+		rocketeer.IsCrashing = false;
+		Check("fix 96: flying as before", !Library::Beta4::Crashing_Target(&rocketeer));
+		rocketeer.IsCrashing = true;
+	}
+	tanya.Target = nullptr;
+	boris.Target = nullptr;
+	gi.Target = nullptr;
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -2638,6 +2696,7 @@ int main()
 	TestBatch29();
 	TestBatch30();
 	TestBatch31();
+	TestBatch32();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

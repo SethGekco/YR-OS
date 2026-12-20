@@ -7,6 +7,9 @@
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
+#include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "runtime/fpu.h"
 #include "rules/rulesclass.h"
 #include "techno/technoclass.h"
@@ -68,6 +71,28 @@ void Missile_Rank(TechnoClass const * carrier, AircraftClass * missile)
 void Reset_Fire()
 {
 	Suicider = nullptr;
+}
+
+bool Crashing_Target(AbstractClass const * target)
+{
+	return Fix(96) && target != nullptr && target->WhatAmI() == AbstractType::Infantry
+		&& static_cast<InfantryClass const *>(target)->IsCrashing;
+}
+
+bool Friendly_Target_Dropped(TechnoClass const * techno)
+{
+	if (!Fix(30) || techno == nullptr || techno->Target == nullptr
+		|| techno->Target->WhatAmI() != AbstractType::Building || techno->Owner == nullptr
+		|| !techno->Owner->IsAlliedWith(static_cast<ObjectClass const *>(techno->Target))) {
+		return false;
+	}
+	TechnoTypeClass const * const type = techno->GetTechnoType();
+	if (type == nullptr) {
+		return false;
+	}
+	bool const bomber = techno->WhatAmI() == AbstractType::Infantry
+		&& static_cast<InfantryClass const *>(techno)->Type->C4;
+	return bomber || type->AirstrikeTeam > 0 || type->EliteAirstrikeTeam > 0;
 }
 
 } // namespace Beta4

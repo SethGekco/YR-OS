@@ -554,6 +554,13 @@ void TechnoClass::Update()
 			}
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 30 (NPatch Extended): C4 and airstrikes leave a
+		// building that is now friendly.
+		if (Library::Beta4::Friendly_Target_Dropped(this)) {
+			SetTarget(nullptr);
+		}
+	}
 
 	// A target out of reach (another zone, or the object rides in an
 	// open-topped transport) is approached by a foot without a

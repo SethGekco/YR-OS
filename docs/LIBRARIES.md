@@ -603,7 +603,7 @@ followed and the row says so.
 | Fix 27. The Repair IFV answers VoiceIFVRepair, not ChronoLegionAttack | fix | open (the manual names no case: gamemd reads [AudioVisual] VoiceIFVRepair= into the field TechnoClass::VoiceAttack answers for a repairing IFV; where ChronoLegionAttack comes from needs a game to find) |
 | Fix 28. Ctrl+Alt on a unit still warping in gives the guard cursor | fix | planned |
 | Fix 29. Passengers escape a helicopter destroyed on the ground | fix | planned |
-| Fix 30. Tanya and Boris stop attacking a building that became friendly | fix | planned |
+| Fix 30. Tanya and Boris stop attacking a building that became friendly | fix | built 12-20 (beta4fire.cpp; TechnoClass::Update): a soldier with C4= (Tanya) or an object with an AirstrikeTeam= (Boris) gives up a building target that is now friendly (captured, say). Beta 4 and 5. Not checked in a game |
 | Fix 31. Dolphins and squids are not repaired by shipyards | fix | built 12-20 (beta4repair.cpp; BuildingClass::ReceiveCommand's QueryCanEnter): a Naval UnitRepair building (the shipyard) refuses an Organic=yes unit, so dolphins and squids are not repaired there (and get no enter cursor on it). Beta 4 and 5. Not checked in a game |
 | Fix 32. Aircraft are repaired by the Machine Shop unless MissileSpawn=yes | fix | built 12-20 (beta4repair.cpp; TechnoClass::Update's self-heal): aircraft heal as vehicles do while the house has a UnitsGainSelfHeal building (the Machine Shop), unless MissileSpawn=yes. Beta 4 and 5. Not checked in a game |
 | Fix 33. A spy entering a friendly building is not kicked out | fix | planned |
@@ -667,7 +667,7 @@ followed and the row says so.
 | Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | built 12-20 in part (Gamma 1's, AircraftClass::Drop_Paratrooper: vehicles centred; Beta 4 to 6). One killed in the air blocking its cell: planned. Not checked in a game |
 | Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | built 12-20 (beta4mind.cpp; TechnoClass::ReceiveDamage's SlaveManagerClass::Killed): a master killed by no unit frees its slaves to the attacking house (gamemd: civilians). Beta 4 to 6. Not checked in a game |
 | Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | built 12-20 (beta4repair.cpp; BuildingClass::PlayAnim): a NeedsEngineer building without its engineer keeps its Powered animations stopped, the damaged ones too, so a neutral oil derrick's arm (any tech building) does not start at half health; Ares's rule (Gamma 6). Beta 4 and 5. Not checked in a game |
-| Fix 96. A crashing Rocketeer cannot be attacked and does no damage below | fix | planned |
+| Fix 96. A crashing Rocketeer cannot be attacked and does no damage below | fix | built 12-20 in part (beta4fire.cpp; TechnoClass::GetFireError, the auto target): a crashing soldier (a Rocketeer shot down) is no target. Not built: the damage its fall does below. Beta 4 and 5. Not checked in a game |
 | Fix 98. Anti-air missiles chasing a cruise missile that self-destructs in the air do not follow it to its target | fix | planned |
 | Fix 99. Missiles at an aircraft killed while landing do not hit its landing place | fix | planned |
 

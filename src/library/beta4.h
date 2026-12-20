@@ -446,6 +446,14 @@ bool Transport_Held(UnitClass const * transport);
 bool Repairs_On_Pads();
 bool Organic_Unrepaired(ObjectClass const * object);
 bool Radar_Drops(int action);
+
+// Batch 32 (beta4fire.cpp; Beta 4 and 5). Fix 96: a crashing soldier (a
+// Rocketeer shot down) is no target (TechnoClass::GetFireError and the
+// auto target); the damage of its fall is not built. Fix 30: a soldier
+// with C4= (Tanya) or an object with an AirstrikeTeam= (Boris) gives up a
+// building that is now friendly (TechnoClass::Update).
+bool Crashing_Target(AbstractClass const * target);
+bool Friendly_Target_Dropped(TechnoClass const * techno);
 bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);

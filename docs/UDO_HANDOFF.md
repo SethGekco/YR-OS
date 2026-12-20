@@ -3282,3 +3282,22 @@ aircraft drop), `radar/radarclass.cpp` (RTacticalClass::Action). Test:
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 32 (fixes 30, 96)
+
+**Files:** `src/library/beta4fire.cpp` (Crashing_Target,
+Friendly_Target_Dropped), `beta4.h`. Hooks: `techno/technofire.cpp`
+(GetFireError), `techno/technoautotarget.cpp` (the auto target),
+`techno/technoupdate.cpp` (the friendly building dropped). Test:
+`beta4_test` (TestBatch32).
+
+**What it changes:** Beta 4 and 5, as the LIBRARIES rows say.
+
+**Judgement calls:** fix 30 covers any C4= soldier and any object with
+an AirstrikeTeam= (Tanya and Boris are the stock ones); fix 96 covers any
+crashing soldier, not the damage of its fall.
+
+**Checked:** 5 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

@@ -268,6 +268,10 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 		&& SessionClass::Instance.GameMode == 0 && target->WhatAmI() != AbstractType::Aircraft) { // 0xA8B238
 		return false;
 	}
+	// LIBRARY Beta4 fix 96 (NPatch Extended): not a crashing soldier.
+	if (Library::Points && Library::Beta4::Crashing_Target(target)) {
+		return false;
+	}
 	if (target->WhatAmI() == AbstractType::Building
 		&& static_cast<BuildingClass *>(target)->Type->InvisibleInGame) { // +0x520; +0x1701
 		return false;
