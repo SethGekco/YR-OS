@@ -4557,3 +4557,27 @@ old const error either way). Not in a game.
 
 **Port:** the file; the one sum line in Udo's Revenge's ThreatCoeffients
 and the Note_Last_Target call in its TechnoClass::Update.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) taunt warhead
+
+**Files:** src/library/delta6taunt.cpp (new: Read_Taunt_Warhead, Taunted,
+Reset_Taunt), src/library/delta6.h, src/library/delta6.cpp (Reset),
+src/library/library.cpp (the warhead reader), src/techno/technodeath.cpp
+(TechnoClass::ReceiveDamage, right after `if (healing) return result;`);
+tests/delta6taunt_test.cpp. All under Library::Points.
+
+**What:** [Warhead] Taunt= (no). Yes: the damaged techno (alive, the
+damage not a heal) is given Override_Mission(Attack, source) for the
+techno behind the damage, the call gamemd's retaliation makes, whether or
+not it would have retaliated (CanRetaliate=, its mission); gamemd's
+retaliation and scatter after it are skipped. No source techno: nothing.
+Modelled: not for a dead source, the techno itself, an allied source, or
+when the techno's chosen weapon against the source is none.
+
+**Checked:** delta6taunt_test (Delta 5 none; taunts; another warhead; no
+source; a source that is no techno; itself; an ally; dead; no weapon; not
+chosen), delta4_test, w20l_inf_damage_test; native and win32.
+technodeath.cpp byte-matches VC6 as the baseline. Not in a game.
+
+**Port:** the file and the one call in Udo's Revenge's
+TechnoClass::ReceiveDamage.

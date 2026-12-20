@@ -648,6 +648,12 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 	if (healing) {
 		return result;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Taunt= (Phobos 0.5): it attacks the source.
+		if (Library::Delta6::Taunted(this, attacker, warhead)) {
+			return result;
+		}
+	}
 
 	bool const foot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
 	// LIBRARY Delta4 Nonprovocative= (Phobos 0.4): no retaliation.

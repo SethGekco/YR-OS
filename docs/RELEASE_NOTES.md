@@ -143,6 +143,9 @@ the section of that version into the release's text on GitHub.
   `.Facing=` and `.DistanceToLastTarget=` ([General] and a unit's own),
   and `AlwaysConsideredThreat=`: more weights when a unit picks its own
   target. Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `Taunt=` warheads: a unit they damage drops
+  what it is doing and attacks the unit that fired. Tested by unit tests
+  only, not in a game.
 - Phobos 0.5 (`Delta6`): `blowfish.dll` is no longer needed. When the
   game cannot make the DLL's cipher, YR OS uses its own copy of it, which
   gave the DLL's own answers for 142 keys and data. Run under Wine: a

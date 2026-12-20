@@ -54,6 +54,7 @@ void Reset()
 	Reset_Fall();
 	Reset_Range();
 	Reset_Threat();
+	Reset_Taunt();
 	Reset_Force();
 	Reset_Control();
 }

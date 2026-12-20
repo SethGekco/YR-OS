@@ -898,6 +898,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Keys_Warhead(warhead, ini);
 			Delta6::Read_Targeting_Warhead(warhead, ini);
 			Delta6::Read_Control_Warhead(warhead, ini);
+			Delta6::Read_Taunt_Warhead(warhead, ini);
 			Delta6::Read_Parasite_Warhead(warhead, ini);
 			Delta6::Read_Kill_Warhead(warhead, ini);
 			Delta6::Read_Sell_Warhead(warhead, ini);

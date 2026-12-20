@@ -486,7 +486,14 @@ void Read_Threat_Rules(CCINIClass * ini);
 void Read_Threat_Techno(TechnoTypeClass * type, INIClass * ini);
 double Extra_Threat(TechnoClass const * self, ObjectClass const * target, Vector3D<int> const * coords, int range);
 void Note_Last_Target(TechnoClass const * techno);
+// Taunt= (delta6taunt.cpp): Taunted (TechnoClass::ReceiveDamage, the
+// techno alive, not healed) sends `techno` to attack the techno behind a
+// taunting warhead's damage; true when it did (gamemd's retaliation is
+// then skipped).
+void Read_Taunt_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Taunted(TechnoClass * techno, ObjectClass * attacker, WarheadTypeClass const * warhead);
 // Each file's state, emptied by Reset.
+void Reset_Taunt();
 void Reset_Threat();
 void Reset_Range();
 void Reset_Fall();
