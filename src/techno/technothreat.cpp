@@ -525,8 +525,17 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 		&& (Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) {
 		CoordStruct const zero{0, 0, 0}; // 0xB0EA90
 		double const current = ThreatCoeffients(static_cast<ObjectClass *>(Target), &zero);
-		if (!(ThreatCoeffients(attacker, &zero) >= current)) {
+		double const threat = ThreatCoeffients(attacker, &zero);
+		if (!(threat >= current)) {
 			return false;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.5's fix): another attacker of the
+			// same worth leaves the target alone; gamemd answers it, so two
+			// such attackers take turns as the target.
+			if (threat == current && attacker != Target && Library::Delta6::In_Series()) {
+				return false;
+			}
 		}
 	}
 	if (isFoot && attacker == static_cast<FootClass *>(this)->ParasiteEatingMe) { // +0x694

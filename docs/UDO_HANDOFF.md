@@ -2165,3 +2165,30 @@ warped out from. It lands back there.
 was checked in a game.
 
 **Port:** yes, with Delta 6. It touches one engine file.
+
+### Delta 6: equal-threat attackers no longer swap a unit's target (2026-12-19)
+
+**Files:**
+- `src/techno/technothreat.cpp` (`TechnoClass::CanRetaliateToAttacker`,
+  0x7087C0).
+- `tests/w12u_technothreat_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code.
+- A computer's unit with an object target compares the attacker's
+  threat with its target's (`ThreatCoeffients`). It answers when the
+  attacker's is greater **or equal**.
+- So with two attackers of the same worth, each hit from the one it is
+  not shooting turns it to that one, and back.
+
+**What it changes in the game (Delta 6 only):** an attacker of exactly
+the same worth as the target, and not the target itself, is not
+answered. A worthier attacker still is. Human players' units take the
+earlier "has a target" exit in gamemd, so this only touches computer
+houses.
+
+**Checked:** `w12u_technothreat_test` passes on native and win32.
+Nothing was checked in a game.
+
+**Port:** yes, with Delta 6. It touches one engine file.

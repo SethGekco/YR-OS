@@ -31,6 +31,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "unittype/unittypeclass.h"
+#include "library/library.h"
 
 #include <cstdio>
 
@@ -420,6 +421,25 @@ void TestRetaliate()
 	me.Target = &theWorld->At(3, 3);
 	Check("computer cell target", me.CanRetaliateToAttacker(&them, nullptr));
 	me.Target = nullptr;
+	{
+		// Another attacker of the same worth (2 cells the other side):
+		// gamemd answers it; LIBRARY Delta6 (Phobos 0.5's fix) keeps the
+		// target; the target itself is still answered.
+		FakeUnit twin;
+		Ready(twin, fx->theirs, &fx->enemy, 0, 2);
+		CoordStruct const zero{0, 0, 0};
+		Check("twin: the same worth", me.ThreatCoeffients(&twin, &zero) == me.ThreatCoeffients(&other, &zero));
+		me.Target = &other;
+		Check("computer equal attacker", me.CanRetaliateToAttacker(&twin, nullptr));
+		Library::Select(Library::Id::Delta6);
+		Check("computer equal attacker, delta6: kept", !me.CanRetaliateToAttacker(&twin, nullptr));
+		Check("computer same target, delta6", me.CanRetaliateToAttacker(&other, nullptr));
+		Check("computer target nearer, delta6", me.CanRetaliateToAttacker(&them, nullptr));
+		me.Target = &them;
+		Check("computer target farther, delta6", !me.CanRetaliateToAttacker(&other, nullptr));
+		me.Target = nullptr;
+		Library::Clear();
+	}
 
 	me.ParasiteEatingMe = &them;
 	Check("parasite inside", !me.CanRetaliateToAttacker(&them, nullptr));
