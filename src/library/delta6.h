@@ -129,6 +129,12 @@ bool Spawn_Home(TechnoClass const * owner, int dx, int dy);
 // (delta6fixes.cpp); false before Delta 6.
 bool Amphibious_Enters(int zone);
 
+// FootClass::ApproachTarget: a vehicle that cannot move, its Speed= 0 or
+// its MovementRestrictedTo= ground (or a tunnel) on none of the eight
+// cells around it (delta6fixes.cpp); false before Delta 6 and for any
+// other foot.
+bool Cannot_Move(FootClass const * foot);
+
 // A techno the current player sees as its disguise, and that disguise an
 // overlay or a terrain object (a tree): drawn with no Iron Curtain or air
 // strike light and no tint of its own (delta6fixes.cpp); false before

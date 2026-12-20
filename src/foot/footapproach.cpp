@@ -13,6 +13,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -164,6 +165,13 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 		if (InOpenToppedTransport) { // +0x82
 			canApproach = false;
 		}
+		// LIBRARY Delta6 (Phobos 0.5): a vehicle that cannot move (Speed=0,
+		// or no ground of its MovementRestrictedTo= around it) neither
+		// approaches nor keeps a target out of reach on any mission.
+		bool const stuck = Library::Points && !closeEnough && Library::Delta6::Cannot_Move(this);
+		if (stuck) {
+			canApproach = false;
+		}
 		if (!closeEnough && !canApproach) {
 			bool keep = CurrentMission == Mission::Attack;
 			if (CurrentMission == Mission::Area_Guard && Owner->IsControlledByHuman()) { // +0x21C; 0x50B730
@@ -172,7 +180,7 @@ AbstractClass * FootClass::ApproachTarget(bool unknown)
 			if (CurrentMission == Mission::Hunt && !Owner->IsControlledByHuman()) {
 				keep = true;
 			}
-			giveUp = !keep;
+			giveUp = !keep || stuck;
 		}
 	}
 	if (giveUp) {

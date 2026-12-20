@@ -2396,3 +2396,33 @@ unit, or seen clearly, nothing changes.
 was checked in a game.
 
 **Port:** yes, with Delta 6. Two engine files plus the Delta 6 helper.
+
+### Delta 6: vehicles that cannot move drop targets out of reach (2026-12-19)
+
+**Files:**
+- `src/foot/footapproach.cpp` (`FootClass::ApproachTarget`, 0x4D5690).
+- `src/library/delta6.h` and `src/library/delta6fixes.cpp` (new
+  `Cannot_Move`).
+- `tests/w21a_approach_test.cpp`.
+- `docs/LIBRARIES.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog; the cause
+was found in the code. ApproachTarget only lets a unit give up a target
+out of reach when its type has `CanApproachTarget=no` (or it is draining,
+bunkered or in an open-topped transport), and even then keeps it on
+Attack, a human's Area Guard and the computer's Hunt. A vehicle with
+`Speed=0` never gets there, so it keeps trying to drive to the target.
+
+**What it changes in the game (Delta 6 only):** a vehicle with `Speed=0`,
+or whose `MovementRestrictedTo=` ground (or a tunnel) is on none of the
+eight cells around it, drops a target out of its weapon's reach on any
+mission, and its destination with it. A target in reach is kept as
+before.
+
+**Judgement call:** "cannot move due to MovementRestrictedTo" is read as
+no cell of that ground beside the vehicle.
+
+**Checked:** `w21a_approach_test` passes on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.

@@ -224,6 +224,59 @@ void TestGivingUp(Scene & s)
 		&& foot.TargetsSet == 1 && foot.unknown_abstract_array_588.Count == 1);
 	foot.Owner = s.house;
 	s.vehicleType.CanApproachTarget = true;
+
+	// LIBRARY Delta6 (Phobos 0.5): a vehicle that cannot move, Speed=0 or
+	// none of its MovementRestrictedTo= ground around it, drops a target
+	// out of reach on any mission; gamemd heads for it.
+	int const speed = s.vehicleType.Speed;
+	s.vehicleType.Speed = 0;
+	Library::Clear();
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.unknown_abstract_array_588.AddItem(&At(6, 9));
+	// VERIFIES 0x4D5690
+	Check("cannot move, attacking: gamemd, the queued destination", foot.FootClass::ApproachTarget(false) == &At(6, 9)
+		&& foot.TargetsSet == 0);
+	Library::Select(Library::Id::Delta6);
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.unknown_abstract_array_588.AddItem(&At(6, 9));
+	Check("cannot move, attacking: delta6, dropped", foot.FootClass::ApproachTarget(false) == nullptr
+		&& foot.TargetsSet == 1 && foot.LastTargetSet == nullptr && foot.DestinationsSet == 1);
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.CurrentMission = Mission::Hunt; // the computer's
+	foot.unknown_abstract_array_588.AddItem(&At(6, 9));
+	Check("cannot move, the computer hunting: delta6, dropped", foot.FootClass::ApproachTarget(false) == nullptr
+		&& foot.TargetsSet == 1 && foot.LastTargetSet == nullptr);
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.CloseEnough = true;
+	foot.FootClass::ApproachTarget(false);
+	Check("cannot move, in reach: delta6, kept", foot.TargetsSet == 0 && foot.Target == &s.victim);
+	s.vehicleType.Speed = 4;
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.unknown_abstract_array_588.AddItem(&At(6, 9));
+	Check("moves: delta6, the queued destination", foot.FootClass::ApproachTarget(false) == &At(6, 9)
+		&& foot.TargetsSet == 0);
+	s.vehicleType.MovementRestrictedTo = LandType::Railroad;
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.unknown_abstract_array_588.AddItem(&At(6, 9));
+	Check("no rail around: delta6, dropped", foot.FootClass::ApproachTarget(false) == nullptr
+		&& foot.TargetsSet == 1 && foot.LastTargetSet == nullptr);
+	LandType const land = At(6, 5).Land;
+	At(6, 5).Land = LandType::Railroad;
+	foot.Reset();
+	foot.Target = &s.victim;
+	foot.unknown_abstract_array_588.AddItem(&At(6, 9));
+	Check("a rail beside it: delta6, the queued destination", foot.FootClass::ApproachTarget(false) == &At(6, 9)
+		&& foot.TargetsSet == 0);
+	At(6, 5).Land = land;
+	s.vehicleType.MovementRestrictedTo = static_cast<LandType>(-1);
+	s.vehicleType.Speed = speed;
+	Library::Clear();
 }
 
 void TestQueueAndDestination(Scene & s)

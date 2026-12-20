@@ -33,6 +33,9 @@
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "types/technotypeclass.h"
+#include "foot/footclass.h"
+#include "unittype/unittypeclass.h"
+#include "unit/unitclass.h"
 
 namespace Library {
 namespace Delta6 {
@@ -110,6 +113,29 @@ void Barrel_Keep(TechnoTypeClass * type, INIClass * ini, char const * section)
 			*fields[i] = BarrelValue[i];
 		}
 	}
+}
+
+bool Cannot_Move(FootClass const * foot)
+{
+	if (!In_Series() || foot->WhatAmI() != AbstractType::Unit) {
+		return false;
+	}
+	UnitTypeClass const * const type = static_cast<UnitClass const *>(foot)->Type;
+	if (type->Speed == 0) {
+		return true;
+	}
+	LandType const restricted = type->MovementRestrictedTo;
+	if (static_cast<int>(restricted) == -1) {
+		return false;
+	}
+	CellClass const * const here = foot->GetCell();
+	for (int facing = 0; facing < 8; ++facing) {
+		CellClass const * const next = here->GetNeighbourCell(static_cast<FacingType>(facing));
+		if (next != nullptr && (next->Land == restricted || next->Land == LandType::Tunnel)) {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool Scenery_Disguise(TechnoClass const * techno)
