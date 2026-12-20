@@ -32,8 +32,12 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "unittype/unittypeclass.h"
 #include "library/library.h"
+#include "library/delta6.h"
+#include "ini/cciniclass.h"
+#include "game/globals.h"
 
 #include <cstdio>
+#include <cstring>
 
 using namespace W10a;
 
@@ -230,6 +234,65 @@ void TestThreat()
 	them.Type = nullptr;
 	Check("threat no type", me.ThreatCoeffients(&them, &zero) == 0.0);
 	them.Type = fx->theirs;
+
+	// Library Delta 6 ExtraThreat.* (Phobos 0.5): [General]'s IsThreat=
+	// 10; the firer's own InRange= 100, InRangeDistance= 2, Facing=
+	// 1/1024, DistanceToLastTarget= 0.5.
+	std::strncpy(fx->mine->ID, "D6TMINE", sizeof(fx->mine->ID) - 1);
+	std::strncpy(fx->theirs->ID, "D6TTHEIRS", sizeof(fx->theirs->ID) - 1);
+	CCINIClass ini;
+	ini.WriteString("General", "ExtraThreat.IsThreat", "10");
+	ini.WriteString("D6TMINE", "ExtraThreat.InRange", "100");
+	ini.WriteString("D6TMINE", "ExtraThreatCoefficient.InRangeDistance", "2");
+	ini.WriteString("D6TMINE", "ExtraThreatCoefficient.Facing", "0.0009765625");
+	ini.WriteString("D6TMINE", "ExtraThreatCoefficient.DistanceToLastTarget", "0.5");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(fx->mine, &ini);
+		Library::Read_Techno_Type(fx->theirs, &ini);
+	};
+	// Facing them as the game works the direction out (east comes out
+	// one step short of 0x4000).
+	DirStruct east{};
+	me.GetTargetDirection(&east, &them);
+	me.PrimaryFacing.SetCurrent(east);
+	read(Library::Id::Delta5);
+	Check("extra threat: Delta 5, none", me.ThreatCoeffients(&them, &zero) == 101056.0);
+	read(Library::Id::Delta6);
+	Check("extra threat: a threat, out of range, facing it: +10", me.ThreatCoeffients(&them, &zero) == 101066.0);
+	me.PrimaryFacing.SetCurrent(DirStruct{static_cast<unsigned short>(east.Raw - 0x4000), 0});
+	Check("extra threat: a quarter turn away, 16384 / 1024: +16", me.ThreatCoeffients(&them, &zero) == 101082.0);
+	me.PrimaryFacing.SetCurrent(east);
+	them.Location = Center(4, 2);
+	Check("extra threat: in range, 2 cells: +10 +100 +4", me.ThreatCoeffients(&them, &zero) == 101122.0);
+	them.Location = Center(10, 2);
+	// The last target 4 cells from them.
+	FakeUnit other;
+	Ready(other, fx->theirs, &fx->enemy, 10, 6);
+	me.Target = &other;
+	Library::Delta6::Note_Last_Target(&me);
+	me.Target = nullptr;
+	Check("extra threat: last target 4 cells away: +2", me.ThreatCoeffients(&them, &zero) == 101068.0);
+	int const frame = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = frame + 15;
+	Check("extra threat: kept 15 frames", me.ThreatCoeffients(&them, &zero) == 101068.0);
+	Unsorted::CurrentFrame = frame + 16;
+	Check("extra threat: then gone", me.ThreatCoeffients(&them, &zero) == 101066.0);
+	// Their gun without a warhead: no threat; AlwaysConsideredThreat=yes: one.
+	fx->answer.Warhead = nullptr;
+	Check("extra threat: no answer, no threat", me.ThreatCoeffients(&them, &zero) == 101055.0);
+	ini.WriteString("D6TTHEIRS", "AlwaysConsideredThreat", "yes");
+	read(Library::Id::Delta6);
+	Check("extra threat: AlwaysConsideredThreat=yes", me.ThreatCoeffients(&them, &zero) == 101065.0);
+	fx->answer.Warhead = &fx->answerHead;
+	Library::Clear();
+	Check("extra threat: not chosen, none", me.ThreatCoeffients(&them, &zero) == 101056.0);
+	Unsorted::CurrentFrame = frame;
+	me.PrimaryFacing.SetCurrent(DirStruct{0, 0});
+	fx->mine->ID[0] = '\0';
+	fx->theirs->ID[0] = '\0';
 }
 
 void TestRetaliate()

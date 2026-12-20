@@ -138,6 +138,11 @@ the section of that version into the release's text on GitHub.
   shield type's `ApplyArmorMult=`: yes, a shield's damage is divided by
   its unit's armor multipliers (the country's, the unit's own, attached
   effects). Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): extra threat: `ExtraThreat.IsThreat=`,
+  `ExtraThreat.InRange=`, `ExtraThreatCoefficient.InRangeDistance=`,
+  `.Facing=` and `.DistanceToLastTarget=` ([General] and a unit's own),
+  and `AlwaysConsideredThreat=`: more weights when a unit picks its own
+  target. Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `blowfish.dll` is no longer needed. When the
   game cannot make the DLL's cipher, YR OS uses its own copy of it, which
   gave the DLL's own answers for 142 keys and data. Run under Wine: a

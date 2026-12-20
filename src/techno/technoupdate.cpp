@@ -109,6 +109,8 @@ void TechnoClass::Update()
 		Library::Delta6::Hold_Timers(this);
 		// LIBRARY Delta6 RecountBurst= (Phobos 0.5).
 		Library::Delta6::Burst_Idle(this);
+		// LIBRARY Delta6 ExtraThreatCoefficient.DistanceToLastTarget=.
+		Library::Delta6::Note_Last_Target(this);
 		// LIBRARY Gamma4 AttachEffect (Ares 0.4): the effects' frame.
 		Library::Gamma4::Update_Effects(this);
 		// LIBRARY Delta4 attached effects (Phobos 0.4).

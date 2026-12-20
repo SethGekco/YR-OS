@@ -475,7 +475,19 @@ void Fall_Survived(ObjectClass * object);
 void Read_Range_Rules(CCINIClass * ini);
 void Read_Range_Weapon(WeaponTypeClass * weapon, INIClass * ini);
 bool Cylinder_Range(WeaponTypeClass const * weapon);
+// Extra threat (delta6threat.cpp): [General] ExtraThreat.IsThreat=,
+// ExtraThreat.InRange=, ExtraThreatCoefficient.InRangeDistance=, .Facing=,
+// .DistanceToLastTarget= (0.0) and a TechnoType's own, its
+// AlwaysConsideredThreat= (no): Extra_Threat is what they add to
+// TechnoClass::ThreatCoeffients for `target` (from `coords` when not zero;
+// `range` in cells); Note_Last_Target (TechnoClass::Update) notes where
+// the techno's target is.
+void Read_Threat_Rules(CCINIClass * ini);
+void Read_Threat_Techno(TechnoTypeClass * type, INIClass * ini);
+double Extra_Threat(TechnoClass const * self, ObjectClass const * target, Vector3D<int> const * coords, int range);
+void Note_Last_Target(TechnoClass const * techno);
 // Each file's state, emptied by Reset.
+void Reset_Threat();
 void Reset_Range();
 void Reset_Fall();
 void Reset_Airstrike();

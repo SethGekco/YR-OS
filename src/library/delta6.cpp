@@ -53,6 +53,7 @@ void Reset()
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();
+	Reset_Threat();
 	Reset_Force();
 	Reset_Control();
 }

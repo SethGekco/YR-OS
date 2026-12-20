@@ -4521,3 +4521,39 @@ it), delta2/3/4shields_test; native and win32. Not in a game.
 
 **Port:** the key reading and the division in Udo's Revenge's shield
 damage, where the shield's taken damage is worked out.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) extra threat
+
+**Files:** src/library/delta6threat.cpp (new: Read_Threat_Rules,
+Read_Threat_Techno, Extra_Threat, Note_Last_Target, Reset_Threat),
+src/library/delta6.h, src/library/delta6.cpp (Reset),
+src/library/library.cpp (the two readers), src/techno/technothreat.cpp
+(TechnoClass::ThreatCoeffients, before the return),
+src/techno/technoupdate.cpp (TechnoClass::Update's library calls);
+tests/w12u_technothreat_test.cpp. All under Library::Points.
+
+**What:** added to a target's threat value, each the firer type's value
+([General]'s of the same name when not given, 0.0):
+ExtraThreat.IsThreat= when the target threatens it (the target's type
+AlwaysConsideredThreat=yes, or the weapon the target would pick against
+it has a warhead whose Verses against its armor is above 0; modelled);
+ExtraThreat.InRange= plus ExtraThreatCoefficient.InRangeDistance= x the
+distance in cells when the target is within gamemd's range there (the
+weapon's, else GuardRange; from the asked coordinates when given, else the
+techno); ExtraThreatCoefficient.Facing= x the turn between the techno's
+TurretFacing (slot 170) and the direction to the target (0..32768 of
+65536), not for infantry; ExtraThreatCoefficient.DistanceToLastTarget= x
+the cells from the target to the last target's place, noted each frame
+in TechnoClass::Update while it has a target and kept 15 frames after
+(the place, not the pointer, so nothing dangles; modelled). Places are
+noted only when some DistanceToLastTarget is not 0.
+
+**Checked:** w12u_technothreat_test (Delta 5 none; a threat; a quarter
+turn; in range 2 cells; last target 4 cells, kept 15 frames, then gone; no
+answer no threat; AlwaysConsideredThreat; not chosen none),
+w13u_autotarget_test, w14u_greatestthreat_test; native and win32. The
+VC6 byte-match is as the baseline (ThreatCoeffients is dropped there by an
+old const error either way). Not in a game.
+
+**Port:** the file; the one sum line in Udo's Revenge's ThreatCoeffients
+and the Note_Last_Target call in its TechnoClass::Update.

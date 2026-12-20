@@ -442,6 +442,10 @@ double TechnoClass::ThreatCoeffients(ObjectClass const * target, CoordStruct con
 	}
 	int const beyond = static_cast<int>(static_cast<unsigned>(distance) - static_cast<unsigned>(range));
 	double const cells = static_cast<double>(beyond < 0 ? 0 : beyond);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 ExtraThreat.* (Phobos 0.5).
+		sum += Library::Delta6::Extra_Threat(this, target, coords, range);
+	}
 	return FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(cells, far), sum), 100000.0); // 0x7F4E90
 }
 
