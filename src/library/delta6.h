@@ -135,6 +135,11 @@ bool Amphibious_Enters(int zone);
 // other foot.
 bool Cannot_Move(FootClass const * foot);
 
+// TechnoClass::RenderVoxel: a section whose motion frame has a zero main
+// diagonal (scaled to nothing on all three axes) is skipped
+// (delta6fixes.cpp); false before Delta 6.
+bool Hidden_Section(float x, float y, float z);
+
 // A techno the current player sees as its disguise, and that disguise an
 // overlay or a terrain object (a tree): drawn with no Iron Curtain or air
 // strike light and no tint of its own (delta6fixes.cpp); false before

@@ -138,6 +138,11 @@ bool Cannot_Move(FootClass const * foot)
 	return true;
 }
 
+bool Hidden_Section(float x, float y, float z)
+{
+	return In_Series() && x == 0.0f && y == 0.0f && z == 0.0f;
+}
+
 bool Scenery_Disguise(TechnoClass const * techno)
 {
 	if (!In_Series() || techno->IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // slot 272

@@ -27,6 +27,7 @@
 #include "graphics/voxelcachestruct.h"
 #include "graphics/voxeldraw.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "runtime/indexclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/objecttypeclass.h"
@@ -398,6 +399,23 @@ void TestDrawVoxel()
 		CheckIs("slot 188: Ground for a techno", unit.TechnoClass::GetZGradient(), 2);
 		TechnoClass const & asTechno = unit;
 		CheckIs("slot 188: the locomotor's for a foot", asTechno.GetZGradient(), 3);
+
+		// LIBRARY Delta6 (Phobos 0.5): a section whose motion frame scales
+		// it to nothing (a zero main diagonal) is not queued; gamemd
+		// queues it.
+		Matrix3D const frame1 = body.transforms[1];
+		body.transforms[1].row[0][0] = 0.0f;
+		body.transforms[1].row[1][1] = 0.0f;
+		body.transforms[1].row[2][2] = 0.0f;
+		unit.DrawVoxel(body.Get(), 3, -1, nullptr, &bounds, &where, &matrix, 900, 0, 0);
+		CheckIs("scaled to nothing: gamemd, queued", VoxelDraw::SectionCount, 1);
+		Library::Select(Library::Id::Delta6);
+		unit.DrawVoxel(body.Get(), 3, -1, nullptr, &bounds, &where, &matrix, 900, 0, 0);
+		CheckIs("scaled to nothing: delta6, skipped", VoxelDraw::SectionCount, 0);
+		body.transforms[1] = frame1;
+		unit.DrawVoxel(body.Get(), 3, -1, nullptr, &bounds, &where, &matrix, 900, 0, 0);
+		CheckIs("scaled: delta6, queued", VoxelDraw::SectionCount, 1);
+		Library::Clear();
 
 		unit.Locomotor = nullptr;
 		unit.Owner = nullptr;

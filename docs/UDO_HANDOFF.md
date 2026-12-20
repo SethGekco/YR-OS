@@ -2426,3 +2426,26 @@ no cell of that ground beside the vehicle.
 checked in a game.
 
 **Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.
+
+### Delta 6: voxel sections scaled to nothing are not drawn (2026-12-19)
+
+**Files:**
+- `src/techno/technovoxel.cpp` (`TechnoClass::RenderVoxel`, 0x706ED0).
+- `src/library/delta6.h` and `src/library/delta6fixes.cpp` (new
+  `Hidden_Section`).
+- `tests/w14u_technovoxel_test.cpp`.
+- `docs/LIBRARIES.md`.
+
+**What it changes in the game (Delta 6 only):** when a voxel section's
+motion (HVA) frame scales it to 0 on all three axes (the frame matrix's
+main diagonal all zeros), the section is skipped instead of being queued
+and drawn as a point. Modders use such frames to hide parts of a voxel;
+skipping them saves the drawing work.
+
+**Judgement call:** only a techno's voxel bodies (RenderVoxel). Bullets',
+voxel animations' and the shadow's drawing are unchanged.
+
+**Checked:** `w14u_technovoxel_test` passes on native and win32. Nothing
+was checked in a game.
+
+**Port:** yes, with Delta 6. One engine file plus the Delta 6 helper.

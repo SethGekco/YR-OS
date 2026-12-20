@@ -21,6 +21,7 @@
 #include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/indexclass.h"
@@ -183,6 +184,11 @@ VoxelDraw::DrawnArea TechnoClass::RenderVoxel(VoxelStruct const & voxel, Matrix3
 			// The section's transform of this frame (+0x08 frames, +0x04
 			// sections a frame, +0x0C the transforms) under the matrix.
 			Matrix3D const own = motion->Matrixes[(frame % motion->FrameCount) * motion->LayerCount + section];
+			// LIBRARY Delta6 (Phobos 0.5): a section this frame scales to
+			// nothing (its main diagonal all zeros) is not drawn.
+			if (Library::Points && Library::Delta6::Hidden_Section(own.row[0][0], own.row[1][1], own.row[2][2])) {
+				continue;
+			}
 			Matrix3D product;
 			Matrix3D_MatrixMultiply(&product, &transform, &own); // 0x5AF980
 			placed = product;
