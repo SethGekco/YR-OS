@@ -74,6 +74,8 @@ the section of that version into the release's text on GitHub.
   not in a game.
 - Phobos 0.5 (`Delta6`): `MindControlSize=` and
   `MindControl.IgnoreSize=`. Tested by unit tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `PowerPlantEnhancer.Range=` (not its range
+  display). Tested by unit tests only, not in a game.
 
 ## 2026.12.20
 

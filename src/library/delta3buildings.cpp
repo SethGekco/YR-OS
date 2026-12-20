@@ -7,7 +7,10 @@
 // .Aircraft=, .Building= (no); delta3.h. Delta 6 (Phobos 0.5):
 // PowerPlantEnhancer.MaxCount= (-1): no more enhancers of the type than
 // that count for a plant, the house's first ones in its building list
-// (modelled); below 0 no limit.
+// (modelled); below 0 no limit. PowerPlantEnhancer.Range= (0 cells):
+// above 0, only a plant that far from the enhancer or nearer is raised
+// (gamemd's building distance, its footprint taken off: modelled); 0 no
+// limit. The range drawn while placing is not built.
 
 #include "library/delta3.h"
 #include "library/delta6.h"
@@ -42,6 +45,7 @@ struct BuildingKeys
 	int Amount = 0;                                // PowerPlantEnhancer.Amount=
 	double Factor = 1.0;                           // PowerPlantEnhancer.Factor=
 	int MaxCount = -1;                             // PowerPlantEnhancer.MaxCount= (Delta 6)
+	double Range = 0.0;                            // PowerPlantEnhancer.Range= (Delta 6)
 	bool KillSpawns = false;                       // Powered.KillSpawns=
 };
 
@@ -96,7 +100,8 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	char const * const section = type->ID;
 	static char const * const names[] = {"PowerPlantEnhancer.PowerPlants", "PowerPlantEnhancer.Amount",
 		"PowerPlantEnhancer.Factor", "Powered.KillSpawns"};
-	bool any = Delta6::Given(ini, section, "PowerPlantEnhancer.MaxCount");
+	bool any = Delta6::Given(ini, section, "PowerPlantEnhancer.MaxCount")
+		|| Delta6::Given(ini, section, "PowerPlantEnhancer.Range");
 	for (char const * name : names) {
 		any = any || ini->Exists(section, name);
 	}
@@ -107,6 +112,7 @@ void Read_Building_Keys(TechnoTypeClass const * type, INIClass * ini)
 	if (Delta_Series() >= 6) {
 		// LIBRARY Delta6 (Phobos 0.5).
 		keys.MaxCount = ini->ReadInteger(section, "PowerPlantEnhancer.MaxCount", keys.MaxCount);
+		keys.Range = ini->ReadDouble(section, "PowerPlantEnhancer.Range", keys.Range);
 	}
 	if (ini->Exists(section, "PowerPlantEnhancer.PowerPlants")) {
 		char value[0x800];
@@ -162,6 +168,10 @@ int Enhanced_Power(BuildingClass const * building, int output)
 		BuildingKeys const * const keys = Keys_Of(other->Type);
 		if (keys == nullptr || std::find(keys->Plants.begin(), keys->Plants.end(), building->Type) == keys->Plants.end()) {
 			continue;
+		}
+		if (keys->Range > 0.0
+			&& building->DistanceFrom(const_cast<BuildingClass *>(other)) > static_cast<int>(keys->Range * 256.0)) {
+			continue; // Range= (Delta 6)
 		}
 		if (keys->MaxCount >= 0 && counted[other->Type]++ >= keys->MaxCount) {
 			continue;

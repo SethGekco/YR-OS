@@ -4042,3 +4042,25 @@ tests pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 2
 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) PowerPlantEnhancer.Range
+
+**Files:** src/library/delta3buildings.cpp (the enhancer keys' reader and
+Enhanced_Power); tests/delta6small_test.cpp.
+
+**What:** a building's `PowerPlantEnhancer.Range=` (0 cells), read only
+when Delta 6 is chosen. Above 0, Enhanced_Power skips an enhancer whose
+AbstractClass::DistanceFrom the plant passes Range x 256 leptons, before
+MaxCount= counts it. 0 is no limit.
+
+**Not built:** the range drawn while placing a building
+(`[AudioVisual] ShowPowerPlantEnhancerRange=`, RA2MD.INI's).
+
+**Judgement calls:** 0 means no limit (the spec's default); the distance
+is gamemd's building distance (footprint taken off).
+
+**Checked:** delta6small_test, delta3buildings_test and w11l_power_test
+pass on native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 3
+and Delta 6 plugin files.

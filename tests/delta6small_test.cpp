@@ -110,6 +110,41 @@ void TestEnhancerMax()
 	house.Buildings.Clear();
 }
 
+// PowerPlantEnhancer.Range= through BuildingClass::GetPowerOutput.
+void TestEnhancerRange()
+{
+	BuildingTypeClass & plant = *new BuildingTypeClass("D6SRPLANT"); // kept
+	plant.Strength = 1000;
+	plant.Power = 100;
+	BuildingTypeClass & booster = *new BuildingTypeClass("D6SRBOOST"); // kept
+	booster.Strength = 500;
+	CCINIClass ini;
+	ini.WriteString("D6SRBOOST", "PowerPlantEnhancer.PowerPlants", "D6SRPLANT");
+	ini.WriteString("D6SRBOOST", "PowerPlantEnhancer.Amount", "10");
+	ini.WriteString("D6SRBOOST", "PowerPlantEnhancer.Range", "5");
+	auto const types = {static_cast<TechnoTypeClass *>(&plant), static_cast<TechnoTypeClass *>(&booster)};
+	HouseClass & house = *new HouseClass; // kept
+	FakeBuilding & generator = Building(plant, house);
+	generator.Location = CoordStruct{10 * 256 + 128, 10 * 256 + 128, 0};
+	FakeBuilding & near = Building(booster, house);
+	near.Location = CoordStruct{13 * 256 + 128, 10 * 256 + 128, 0};
+	FakeBuilding & far = Building(booster, house);
+	far.Location = CoordStruct{30 * 256 + 128, 10 * 256 + 128, 0};
+
+	Read(Library::Id::Delta5, ini, types);
+	CheckIs("Delta5: Range= not read, both: 100 + 20", generator.BuildingClass::GetPowerOutput(), 120);
+	Read(Library::Id::Delta6, ini, types);
+	CheckIs("Range=5: only the near one: 100 + 10", generator.BuildingClass::GetPowerOutput(), 110);
+	far.Location = CoordStruct{12 * 256 + 128, 12 * 256 + 128, 0};
+	CheckIs("moved near: both", generator.BuildingClass::GetPowerOutput(), 120);
+
+	Library::Clear();
+	for (FakeBuilding * building : {&generator, &near, &far}) {
+		building->InLimbo = true;
+	}
+	house.Buildings.Clear();
+}
+
 void TestPlantMax()
 {
 	BuildingTypeClass & lab = *new BuildingTypeClass("D6SLAB"); // kept
@@ -410,6 +445,7 @@ int main()
 {
 	static World world;
 	TestEnhancerMax();
+	TestEnhancerRange();
 	TestPlantMax();
 	TestKillCounts();
 	TestParadropDelay();
