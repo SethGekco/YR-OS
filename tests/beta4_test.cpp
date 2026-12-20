@@ -7,8 +7,9 @@
 // RegisterDestruction) are checked by the code review. Then batch 2
 // (TestBatch2) batch 3 (TestBatch3),
 // batch 4 (TestBatch4), batch 5 (TestBatch5*),
-// batch 6 (TestBatch6), batch 7 (TestBatch7) and
-// batch 8 (TestBatch8).
+// batch 6 (TestBatch6), batch 7 (TestBatch7),
+// batch 8 (TestBatch8), batch 9 (TestBatch9) and
+// batch 10 (TestBatch10).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -21,6 +22,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
+#include "game/globals.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -905,6 +907,186 @@ void TestBatch8()
 	Library::Clear();
 }
 
+// Batch 9: AI production (4), AI superweapon target values (13), burst
+// delays and FLHs (8).
+void TestBatch9()
+{
+	static HouseTypeClass sideType;
+	HouseClass & house = *new HouseClass; // kept
+	house.Type = &sideType;
+	BuildingTypeClass & factoryType = *new BuildingTypeClass("B4AIWF"); // kept
+	factoryType.Factory = AbstractType::UnitType;
+	BuildingTypeClass & templeType = *new BuildingTypeClass("B4AITEMPLE"); // kept
+	templeType.IsTemple = true;
+	BuildingTypeClass & oddType = *new BuildingTypeClass("B4AIODD"); // kept: special value 4
+	FakeBuilding first;
+	FakeBuilding second;
+	for (FakeBuilding * factory : {&first, &second}) {
+		factory->Type = &factoryType;
+		factory->Owner = &house;
+		house.Buildings.AddItem(factory);
+	}
+	FactoryClass * const busy = reinterpret_cast<FactoryClass *>(&sideType); // only compared with null
+	first.Factory = busy;
+	UnitTypeClass & limited = *new UnitTypeClass("B4AILIMIT"); // kept
+	limited.BuildLimit = 0;
+
+	WeaponTypeClass & gun = *new WeaponTypeClass("B4BGUN"); // kept
+	gun.Burst = 3;
+	gun.ROF = 50;
+	WeaponTypeClass & single = *new WeaponTypeClass("B4BSINGLE"); // kept
+	single.Burst = 1;
+	single.ROF = 40;
+	UnitTypeClass & gunnerType = *new UnitTypeClass("B4BGUNNER"); // kept
+	gunnerType.Weapon[0].WeaponType = &gun;
+	gunnerType.Weapon[1].WeaponType = &single;
+	gunnerType.AlternativeFLH[2] = CoordStruct{10, 20, 30};
+	FakeUnit gunner;
+	gunner.Type = &gunnerType;
+	gunner.Owner = &house;
+
+	CCINIClass rules;
+	rules.WriteString("General", "DisableAIParallelProduction", "yes");
+	rules.WriteString("General", "EnableAIBuildLimitation", "yes");
+	rules.WriteString("General", "AIIonCannonSpecialOneValue", "10,20,30");
+	rules.WriteString("General", "AIIonCannonSpecialTwoValue", "5");
+	rules.WriteString("B4AITEMPLE", "AISWTargetingSpecialValue", "2");
+	rules.WriteString("B4AIODD", "AISWTargetingSpecialValue", "4");
+	rules.WriteString("B4BGUNNER", "UseROFAsBurstDelays", "yes");
+	rules.WriteString("B4BGUNNER", "UseAlternateFLH", "yes");
+	CCINIClass * const saved = CCINIClass::INI_Rules;
+	CCINIClass::INI_Rules = &rules;
+	auto read = [&]() {
+		Library::Read_General(&rules);
+		for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&factoryType, &templeType, &oddType,
+				&limited, &gunnerType}) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+	};
+	int value = -1;
+	CoordStruct offset{0, 0, 0};
+
+	Library::Clear();
+	read();
+	gunner.CurrentBurstIndex = 1;
+	Check("unchosen: gamemd's AI and bursts", !Library::Beta4::Parallel_Blocked(&second)
+		&& !Library::Beta4::Special_Target_Value(&templeType, 1, &value) && Library::Beta4::Old_Special_Targets()
+		&& Library::Beta4::Burst_Delay(&gunner, &gun) == -1 && !Library::Beta4::Alternate_FLH(&gunner, 0, &offset));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		read();
+		bool const npext = id == Library::Id::Beta4;
+		Check("ai: one factory of a kind at a time", Library::Beta4::Parallel_Blocked(&second) == npext);
+		first.Factory = nullptr;
+		Check("ai: none busy, it may", !Library::Beta4::Parallel_Blocked(&second));
+		first.Factory = busy;
+		Check("ai: no positive BuildLimit=, no say", !Library::Beta4::At_Build_Limit(&house, &limited));
+		value = -1;
+		Check("ai: AISWTargetingSpecialValue=2 by difficulty", Library::Beta4::Special_Target_Value(&templeType, 1, &value)
+			== npext && value == (npext ? 5 : -1));
+		Check("ai: 4 is none", !Library::Beta4::Special_Target_Value(&oddType, 0, &value));
+		Check("ai: IsTemple= no longer rated", Library::Beta4::Old_Special_Targets() != npext);
+		gunner.CurrentBurstIndex = 1;
+		Check("burst: the ROF between shots", Library::Beta4::Burst_Delay(&gunner, &gun) == (npext ? 50 : -1));
+		gunner.CurrentBurstIndex = 0;
+		Check("burst: not before the first", Library::Beta4::Burst_Delay(&gunner, &gun) == -1);
+		gunner.CurrentBurstIndex = 5;
+		Check("burst: only BurstDelay0= to 3='s", Library::Beta4::Burst_Delay(&gunner, &gun) == -1);
+		gunner.CurrentBurstIndex = 1;
+		Check("burst: Burst= above 1 only", Library::Beta4::Burst_Delay(&gunner, &single) == -1);
+		gunner.CurrentBurstIndex = 7;
+		offset = CoordStruct{0, 0, 0};
+		Check("flh: shot 7, AlternateFLH2", Library::Beta4::Alternate_FLH(&gunner, 0, &offset) == npext
+			&& (npext ? offset.X == 10 && offset.Y == 20 && offset.Z == 30 : offset.X == 0));
+		Check("flh: not for a one-shot weapon", !Library::Beta4::Alternate_FLH(&gunner, 1, &offset));
+	}
+	CCINIClass map;
+	map.WriteString("General", "AIIonCannonSpecialOneValue", "7");
+	Library::Clear();
+	Library::Select(Library::Id::Beta4);
+	read();
+	Library::Read_General(&map);
+	value = -1;
+	rules.WriteString("B4AITEMPLE", "AISWTargetingSpecialValue", "1");
+	Library::Read_Techno_Type(&templeType, &rules);
+	Check("ai: a map's list over the rules'", Library::Beta4::Special_Target_Value(&templeType, 2, &value) && value == 7
+		&& Library::Beta4::Parallel_Blocked(&second));
+	gunner.CurrentBurstIndex = 0;
+	first.Factory = nullptr;
+	house.Buildings.Clear();
+	Library::Clear();
+	CCINIClass::INI_Rules = saved;
+}
+
+// Batch 10: the selection fixes (15, 24, 46).
+void TestBatch10()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	AircraftTypeClass & droneType = *new AircraftTypeClass("B4SDRONE"); // kept
+	UnitTypeClass & tankType = *new UnitTypeClass("B4STANK");           // kept
+	InfantryTypeClass & manType = *new InfantryTypeClass("B4SMAN");     // kept
+	BuildingTypeClass & factoryType = *new BuildingTypeClass("B4SWF");  // kept
+	factoryType.Factory = AbstractType::UnitType;
+	for (TechnoTypeClass * type : std::initializer_list<TechnoTypeClass *>{&droneType, &tankType, &manType, &factoryType}) {
+		type->Selectable = true;
+	}
+	FakeUnit carrier;
+	carrier.Type = &tankType;
+	carrier.Owner = &side;
+	FakeAircraft drone;
+	drone.Type = &droneType;
+	drone.Owner = &side;
+	drone.SpawnOwner = &carrier;
+	FakeInfantry man;
+	man.Type = &manType;
+	man.Owner = &side;
+	man.SequenceAnim = Sequence::Die1;
+	FakeUnit crasher;
+	crasher.Type = &tankType;
+	crasher.Owner = &side;
+	crasher.IsCrashing = true;
+	FakeUnit fresh;
+	fresh.Type = &tankType;
+	fresh.Owner = &side;
+	fresh.InLimbo = false;
+	fresh.Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 0};
+	FakeBuilding factory;
+	factory.Type = &factoryType;
+	factory.Owner = &side;
+	factory.SetLinkCount(1);
+	factory.RadioLinks.Items[0] = &fresh;
+	CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{6, 6});
+	ObjectClass * const first = cell->FirstObject;
+	cell->FirstObject = &factory;
+	bool const active = Game::IsActive;
+	Game::IsActive = true;
+
+	Library::Clear();
+	Check("unchosen: all selectable", !Library::Beta4::Unselectable(&drone) && !Library::Beta4::Unselectable(&man)
+		&& !Library::Beta4::Unselectable(&crasher) && !Library::Beta4::Unselectable(&fresh));
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 15: a spawned aircraft", Library::Beta4::Unselectable(&drone) && !drone.CanBeSelectedNow());
+		Check("fix 15: its carrier is", !Library::Beta4::Unselectable(&carrier));
+		Check("fix 46: dying infantry (NPExt's)", Library::Beta4::Unselectable(&man) == npext);
+		Check("fix 46: crashing (NPExt's)", Library::Beta4::Unselectable(&crasher) == npext);
+		Check("fix 24: still in its factory", Library::Beta4::Unselectable(&fresh));
+		factory.RadioLinks.Items[0] = nullptr;
+		Check("fix 24: out of contact, selectable", !Library::Beta4::Unselectable(&fresh));
+		factory.RadioLinks.Items[0] = &fresh;
+	}
+	Library::Clear();
+	factory.RadioLinks.Items[0] = nullptr;
+	cell->FirstObject = first;
+	Game::IsActive = active;
+}
+
 } // namespace
 
 int main()
@@ -1117,6 +1299,8 @@ int main()
 	TestBatch6();
 	TestBatch7();
 	TestBatch8();
+	TestBatch9();
+	TestBatch10();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

@@ -152,6 +152,7 @@ void Read_General(CCINIClass * ini)
 		General = GeneralKeys{};
 	}
 	Read_Emp_General(ini);
+	Read_Ai_General(ini);
 	General.DecloakSound = Sound(ini, "AudioVisual", "DecloakSound", General.DecloakSound);
 	General.PrismDelayVeteran = ini->ReadInteger("General", "PrismSupportDelayVeteran", General.PrismDelayVeteran);
 	General.PrismDelayElite = ini->ReadInteger("General", "PrismSupportDelayElite", General.PrismDelayElite);
@@ -175,6 +176,8 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 	Read_Emp_Techno(type, ini);
 	Read_Blast_Techno(type, ini);
 	Read_Deploy_Techno(type, ini);
+	Read_Ai_Techno(type, ini);
+	Read_Burst_Techno(type, ini);
 	char const * const section = type->ID;
 	static char const * const keys[] = {"CloakSound", "DecloakSound", "IsCyclicGattling", "TurretROT", "TrainPassengers",
 		"AIBasePlanningCount", "AIPlanningCount"};
@@ -632,6 +635,8 @@ void Reset()
 	Reset_Emp();
 	Reset_Blast();
 	Reset_Deploy();
+	Reset_Ai();
+	Reset_Burst();
 }
 
 } // namespace Beta4

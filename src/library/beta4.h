@@ -280,6 +280,37 @@ UnitTypeClass * Water_Art(UnitClass const * unit);
 void Read_Deploy_Techno(TechnoTypeClass const * type, INIClass * ini);
 void Reset_Deploy();
 
+// Batch 9, Beta 4 and 5. AI production (4; beta4ai.cpp):
+// DisableAIParallelProduction=yes, one AI factory of a kind at a time
+// (BuildingClass::UpdateFactory); EnableAIBuildLimitation=yes, the AI's
+// unit choice skips a type at its BuildLimit= (buildings: the planning
+// counts, row 14).
+bool Parallel_Blocked(BuildingClass const * factory);
+bool At_Build_Limit(HouseClass * house, TechnoTypeClass * type);
+// AI superweapon targets (13): a building's AISWTargetingSpecialValue= (1
+// to 3) rates it at AIIonCannonSpecialOneValue= to ...ThreeValue= for the
+// difficulty; IsPlug=, IsTemple= and HoverPad= are no longer rated
+// (Old_Special_Targets false).
+bool Special_Target_Value(BuildingTypeClass const * type, int difficulty, int * value);
+bool Old_Special_Targets();
+// UseROFAsBurstDelays= (8; beta4burst.cpp): the shots of a burst after
+// the first (to the fifth) wait the weapon's ROF (-1: no say);
+// UseAlternateFLH=: shot n leaves from the FLH plus AlternateFLH(n mod 5)
+// and is not mirrored. Both need Burst= above 1.
+int Burst_Delay(TechnoClass const * techno, WeaponTypeClass const * weapon);
+bool Alternate_FLH(TechnoClass const * techno, int weaponIndex, CoordStruct * offset);
+void Read_Ai_General(CCINIClass * ini);
+void Read_Ai_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Read_Burst_Techno(TechnoTypeClass const * type, INIClass * ini);
+void Reset_Ai();
+void Reset_Burst();
+
+// Batch 10 (beta4select.cpp): not selectable now (TechnoClass::
+// CanBeSelectedNow): fix 15, a spawned aircraft; fix 24, a vehicle still
+// in the factory that made it; fix 46, dying infantry and anything
+// crashing.
+bool Unselectable(TechnoClass const * techno);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

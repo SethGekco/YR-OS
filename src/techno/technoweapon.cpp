@@ -941,6 +941,11 @@ int TechnoClass::GetROF(int weaponIndex)
 			if (delay >= 0) {
 				return delay;
 			}
+			// LIBRARY Beta4 UseROFAsBurstDelays= (NPatch Extended).
+			int const rof = Library::Beta4::Burst_Delay(this, weapon);
+			if (rof >= 0) {
+				return rof;
+			}
 		}
 		if (CurrentBurstIndex > 0 && CurrentBurstIndex <= 4 && unit != nullptr) {
 			int const delay = unit->Type->BurstDelay[CurrentBurstIndex - 1]; // +0x6C4; +0xE48

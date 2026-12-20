@@ -10,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/library.h"
@@ -160,6 +161,12 @@ void PickForTeams(HouseClass & house, AbstractType kind, DynamicVectorClass<Obje
 		}
 		if (house.CanBuild(type, false, false) == CanBuildResult::Unbuildable) { // 0x4F7870
 			continue;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 EnableAIBuildLimitation= (NPatch Extended).
+			if (Library::Beta4::At_Build_Limit(&house, type)) {
+				continue;
+			}
 		}
 		int const cost = type->GetActualCost(&house); // slot 33
 		if (cost > house.Available_Money()) { // IHouse slot 6

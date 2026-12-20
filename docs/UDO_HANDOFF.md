@@ -2822,3 +2822,30 @@ UnloadingClass= leaves it deployed instead of NPExt's internal error.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batches 9 and 10 (AI, bursts, selection)
+
+**Files:** new `src/library/beta4ai.cpp`, `beta4burst.cpp`,
+`beta4select.cpp`; `beta4.h`, `beta4.cpp`. Hooks:
+`building/buildingupdate.cpp` (the AI factory's parallel check),
+`house/houseunitchoice.cpp` (the AI's unit pick), `house/housesupertargets.cpp`
+(the ion cannon target value; IsPlug/IsTemple/HoverPad gated),
+`techno/technoweapon.cpp` (GetROF), `techno/technoclass.cpp` (GetFLH,
+CanBeSelectedNow). Test: `beta4_test` (TestBatch9, TestBatch10).
+
+**What it changes:** Beta 4 and 5: DisableAIParallelProduction=,
+EnableAIBuildLimitation= (units only), AISWTargetingSpecialValue= with
+AIIonCannonSpecialOne/Two/ThreeValue=, UseROFAsBurstDelays=,
+UseAlternateFLH=, fix 46 (dying infantry, anything crashing: not
+selectable). Beta 4 to 6: fixes 15 (spawned aircraft) and 24 (a vehicle
+still in its factory) not selectable.
+
+**Judgement calls:** the special values default to 0; the AI building
+side of EnableAIBuildLimitation= left to the planning counts (no refund
+loop); "still in its factory" = on the factory's cell in its radio
+contact.
+
+**Checked:** 17 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

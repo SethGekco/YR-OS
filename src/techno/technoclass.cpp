@@ -1339,6 +1339,14 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 				lateral = shot.Y;
 				height = shot.Z;
 			}
+			// LIBRARY Beta4 UseAlternateFLH= (NPatch Extended): plus the
+			// shot's AlternateFLH.
+			CoordStruct alternate;
+			if (Library::Beta4::Alternate_FLH(this, weaponIndex, &alternate)) {
+				forward += alternate.X;
+				lateral += alternate.Y;
+				height += alternate.Z;
+			}
 		}
 	}
 	forward += base.X;
@@ -1375,8 +1383,10 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 	// Every second shot of a burst leaves from the other side (LIBRARY
 	// Delta3: not from a shot's own FLH.BurstN=; Delta4, Phobos 0.4: not
 	// from a passenger's place).
+	// Beta4 UseAlternateFLH= (NPatch Extended): not either.
 	int const side = CurrentBurstIndex % 2 != 0 && !(Library::Points
-		&& (Library::Delta3::Burst_FLH(this, weaponIndex, nullptr) || Library::Delta4::Passenger_Side(weaponIndex)))
+		&& (Library::Delta3::Burst_FLH(this, weaponIndex, nullptr) || Library::Delta4::Passenger_Side(weaponIndex)
+			|| Library::Beta4::Alternate_FLH(this, weaponIndex, nullptr)))
 		? -1 : 1;
 	Matrix3D_Translate(&matrix, IntToFloat(forward), IntToFloat(side * lateral), IntToFloat(height));
 
@@ -1594,6 +1604,12 @@ bool TechnoClass::CanBeSelectedNow() const
 	}
 	if (IsTether && GetCell()->GetBuilding() != nullptr) { // slot 111
 		return false;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fixes 15, 24, 46 (NPatch Extended).
+		if (Library::Beta4::Unselectable(this)) {
+			return false;
+		}
 	}
 	return ObjectClass::CanBeSelectedNow();
 }

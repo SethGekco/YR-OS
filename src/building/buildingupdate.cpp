@@ -18,6 +18,7 @@
 #include "infantry/infantryclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "library/alpha2.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -244,8 +245,9 @@ void BuildingClass::UpdateFactory()
 		// LIBRARY Gamma1 (Ares 0.1): one factory of a kind at a time;
 		// Delta3 ForbidParallelAIQueues.* (Phobos 0.3): for the kinds named;
 		// Delta4 ForbidParallelAIQueues= (Phobos 0.4): for the types named.
+		// Beta4 DisableAIParallelProduction= (NPatch Extended).
 		if (Library::Gamma1::Parallel_Blocked(this) || Library::Delta3::Parallel_Forbidden(this)
-			|| Library::Delta4::Parallel_Type_Forbidden(this, type)) {
+			|| Library::Delta4::Parallel_Type_Forbidden(this, type) || Library::Beta4::Parallel_Blocked(this)) {
 			return;
 		}
 	}

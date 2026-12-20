@@ -15,6 +15,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha3.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
@@ -92,6 +93,14 @@ int IonCannonValue(TechnoClass * techno, int difficulty)
 	}
 	case AbstractType::Building: {
 		BuildingTypeClass const * const type = static_cast<BuildingClass *>(techno)->Type; // +0x520
+		if constexpr (Library::Points) {
+			// LIBRARY Beta4 AISWTargetingSpecialValue= (NPatch Extended):
+			// over every other trait.
+			int special = 0;
+			if (Library::Beta4::Special_Target_Value(type, difficulty, &special)) {
+				return special;
+			}
+		}
 		if (type->Factory == AbstractType::BuildingType) { // +0xEB8
 			return rules.AIIonCannonConYardValue.Items[difficulty]; // +0x1198
 		}
@@ -104,13 +113,14 @@ int IonCannonValue(TechnoClass * techno, int difficulty)
 		if (type->IsBaseDefense) { // +0x1706
 			return rules.AIIonCannonBaseDefenseValue.Items[difficulty]; // +0x1294
 		}
-		if (type->IsPlug) { // +0x154D
+		// LIBRARY Beta4 (NPatch Extended): these three no longer rated.
+		if (type->IsPlug && (!Library::Points || Library::Beta4::Old_Special_Targets())) { // +0x154D
 			return rules.AIIonCannonPlugValue.Items[difficulty]; // +0x12B0
 		}
-		if (type->IsTemple) { // +0x154C
+		if (type->IsTemple && (!Library::Points || Library::Beta4::Old_Special_Targets())) { // +0x154C
 			return rules.AIIonCannonTempleValue.Items[difficulty]; // +0x12E8
 		}
-		if (type->HoverPad) { // +0x154E
+		if (type->HoverPad && (!Library::Points || Library::Beta4::Old_Special_Targets())) { // +0x154E
 			return rules.AIIonCannonHelipadValue.Items[difficulty]; // +0x12CC
 		}
 		if (Contains(rules.BuildTech, const_cast<BuildingTypeClass *>(type))) { // +0x920
