@@ -491,8 +491,7 @@ TeamTypeClass * Team_Field(char const * token)
 	return TeamTypeClass::FindByNameOrID(name);
 }
 
-// The weights: atof (0x7C9D66, the host's strtod: the integer part the
-// truncation keeps is the same for the numbers AI files hold), truncated
+// The weights: atof (0x7C9D66, runtime/crtfloat.h), truncated
 // by _ftol (0x7C5F00) and the low 32 bits loaded back unsigned (fild
 // QWORD of the dword and a zero dword): a weight is read as a whole
 // number, a negative one as a number near 2^32.

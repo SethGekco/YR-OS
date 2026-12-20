@@ -5,6 +5,13 @@ the section of that version into the release's text on GitHub.
 
 ## Unreleased
 
+- Numbers in rules files are read as the original reads them: YR OS's
+  text-to-float reader (`atof`, and `sscanf`'s `%f` behind every float
+  key, `Verses=` and the three-number keys) is now the original's own
+  algorithm instead of the host library's. Checked against the original
+  program's answers for 2,055 texts (all equal); the host library had
+  differed on 24 of them, mostly in the last bit, and on texts such as
+  `1D5`, `1.5e`, `0x10` and `inf`.
 - `LiveRules` grows: a live file, `openyr-live.ini`, for the values you
   are trying out (read last, over the mod and the map, and at the start
   of every game); units keep their share of health when `Strength=`

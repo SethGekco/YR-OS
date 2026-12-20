@@ -7,6 +7,7 @@
 #include "library/library.h"
 #include "runtime/cachestraw.h"
 #include "runtime/crc.h"
+#include "runtime/crtfloat.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
 #include "runtime/pipe.h"
@@ -563,15 +564,12 @@ double INIClass::ReadDouble(char const * section, char const * key, double defau
 		return defaultValue;
 	}
 	// Scanned as a float, so the value has single precision; the scan's
-	// float conversion is the C runtime's (library.tsv: sscanf). The scan
+	// float conversion is the C runtime's (runtime/crtfloat.h). The scan
 	// target is the stack slot of the section argument, so a text that is
 	// not a number gives the section pointer's bits read as a float; that
 	// garbage is 0 here.
 	float single = 0.0f;
-	{
-		FPU::Nearest const nearest; // the C runtime's text to float
-		std::sscanf(entry->Value, "%f", &single);
-	}
+	CRT_sscanf_floats(entry->Value, "%f", &single); // 0x825BD8
 	double result = static_cast<double>(single);
 	if (std::strchr(entry->Value, '%') != nullptr) {
 		result = result * 0.01;
@@ -1688,10 +1686,7 @@ float * INIClass::ReadFloatPoint3D(float * result, char const * section, char co
 			float x = Float_Bits(static_cast<unsigned>(NameId(key)));
 			float y = Float_Bits(ySlot);
 			float z = Float_Bits(reinterpret_cast<std::uintptr_t>(defaultValue));
-			{
-				FPU::Nearest const nearest; // the C runtime's text to float
-				std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
-			}
+			CRT_sscanf_floats(buffer, "%f,%f,%f", &x, &y, &z); // 0x825BFC
 			result[0] = x;
 			result[1] = y;
 			result[2] = z;
@@ -1729,10 +1724,7 @@ float * INIClass::ReadFloatPoint3D(float * result, Wstring & section, Wstring & 
 				float x = Float_Bits(reinterpret_cast<std::uintptr_t>(value));
 				float y = Float_Bits(reinterpret_cast<std::uintptr_t>(defaultValue));
 				float z = 0.0f;
-				{
-					FPU::Nearest const nearest; // the C runtime's text to float
-					std::sscanf(buffer, "%f,%f,%f", &x, &y, &z);
-				}
+				CRT_sscanf_floats(buffer, "%f,%f,%f", &x, &y, &z); // 0x825BFC
 				result[0] = x;
 				result[1] = y;
 				result[2] = z;

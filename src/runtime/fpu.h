@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/crtfloat.h"
+
 #include <cstdlib>
 
 // The x87 arithmetic the game runs on. WinMain sets the control word to
@@ -41,12 +43,12 @@ void Set_Chop_Mode();
 // Whether the calling thread is in that mode.
 bool Chop_Mode();
 
-// The executable's C runtime converts text to float (atof, sscanf's %f:
-// __strgtold12 then _ld12tod, 0x7D9872) and float to text (printf's %f:
+// The executable's C runtime converts float to text (printf's %f:
 // $I10_OUTPUT) on integers, rounding to nearest whatever the control word
 // says; the host's routines follow the rounding mode. Each such call runs
 // inside one of these: round to nearest while it lives, the thread's mode
-// back after.
+// back after. (Text to float, atof and sscanf's %f, is converted:
+// runtime/crtfloat.h.)
 class Nearest
 {
 public:
@@ -60,11 +62,10 @@ private:
 	bool SavedChop;
 };
 
-// atof (0x7C9D66) as the executable's C runtime has it: round to nearest.
+// atof (0x7C9D66) as the executable's C runtime has it (crtfloat.h).
 inline double Atof(char const * text)
 {
-	Nearest const nearest;
-	return std::atof(text);
+	return CRT_atof(text);
 }
 
 } // namespace FPU

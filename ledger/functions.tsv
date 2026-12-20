@@ -19440,7 +19440,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7c9b72	139	FUN_007c9b72	pseudocode		1	0x7d1311	
 0x7c9bfd	11	CRT::atoi(const char*)	pseudocode		1	0x7c9b72	
 0x7c9cc2	164	CRT::strtok(char*, const char*)	pseudocode		1	0x7d140b	
-0x7c9d66	87	CRT::atof(const char*)	pseudocode		2	0x7d1311 0x7d151e	
+0x7c9d66	87	CRT::atof(char const *)	verified	src/runtime/crtfloat.cpp	2	0x7d1311 0x7d151e	
 0x7c9dbd	23	FUN_007c9dbd	pseudocode		1	0x7c9dd4	
 0x7c9dd4	517	FUN_007c9dd4	pseudocode		3	0x7c97d3 0x7d1311 0x7d168e	
 0x7c9fd9	23	FUN_007c9fd9	pseudocode		1	0x7c9dd4	
@@ -19598,7 +19598,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7ceac1	62	FUN_007ceac1	pseudocode		0		
 0x7ceaff	41	FUN_007ceaff	pseudocode		1	0x7ceac1	
 0x7ceb28	90	FUN_007ceb28	pseudocode		2	0x7caff4 0x7d1311	
-0x7cebe8	62	__fassign	pseudocode		2	0x7d7cc1 0x7d7d1c	
+0x7cebe8	62	CRT::__fassign(int, char *, char *)	verified	src/runtime/crtfloat.cpp	2	0x7d7cc1 0x7d7d1c	
 0x7cec26	97	FUN_007cec26	pseudocode		3	0x7cec87 0x7d7d49 0x7d7dc0	
 0x7cec87	194	FUN_007cec87	pseudocode		2	0x7cef29 0x7d4bf0	
 0x7ced49	85	FUN_007ced49	pseudocode		3	0x7ced9e 0x7d7d49 0x7d7dc0	
@@ -19650,7 +19650,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7d1386	84	FUN_007d1386	pseudocode		3	0x7cd960 0x7d13f8 0x7d3374	
 0x7d13f8	19	FUN_007d13f8	pseudocode		0		
 0x7d140b	103	FUN_007d140b	pseudocode		2	0x7d13f8 0x7d3374	
-0x7d151e	127	FUN_007d151e	pseudocode		2	0x7d7c1b 0x7d9872	
+0x7d151e	127	CRT::_fltin2(_flt *, char const *, int, int, int)	verified	src/runtime/crtfloat.cpp	2	0x7d7c1b 0x7d9872	
 0x7d15a0	123	CRT::strlen(const char*)	pseudocode		0		
 0x7d161b	115	FUN_007d161b	pseudocode		2	0x7d168e 0x7d1697	
 0x7d168e	9	FUN_007d168e	pseudocode		1	0x7d140b	
@@ -19774,20 +19774,20 @@ address	size	name	status	file	callee_count	callees	seam
 0x7d777d	89	FUN_007d777d	pseudocode		3	0x7cd9f5 0x7cda56 0x7d77d6	
 0x7d77d6	105	FUN_007d77d6	pseudocode		1	0x7d168e	
 0x7d7840	117	__aullrem	pseudocode		0		
-0x7d78b5	73	FUN_007d78b5	pseudocode		0		
-0x7d78fe	86	FUN_007d78fe	pseudocode		1	0x7db066	
-0x7d7954	140	FUN_007d7954	pseudocode		2	0x7d78b5 0x7d78fe	
-0x7d79e0	27	FUN_007d79e0	pseudocode		0		
-0x7d79fb	12	FUN_007d79fb	pseudocode		0		
-0x7d7a07	27	FUN_007d7a07	pseudocode		0		
-0x7d7a22	141	FUN_007d7a22	pseudocode		0		
-0x7d7aaf	364	FUN_007d7aaf	pseudocode		5	0x7d7954 0x7d79e0 0x7d79fb 0x7d7a07 0x7d7a22	
-0x7d7c1b	22	FUN_007d7c1b	pseudocode		1	0x7d7aaf	
-0x7d7c31	22	FUN_007d7c31	pseudocode		1	0x7d7aaf	
+0x7d78b5	73	CRT::_IsZeroTail(_PMAN, int) (?)	verified	src/runtime/crtfloat.cpp	0		
+0x7d78fe	86	CRT::_IncMan(_PMAN, int) (?)	verified	src/runtime/crtfloat.cpp	1	0x7db066	
+0x7d7954	140	CRT::_RoundMan(_PMAN, int) (?)	verified	src/runtime/crtfloat.cpp	2	0x7d78b5 0x7d78fe	
+0x7d79e0	27	CRT::_CopyMan(_PMAN, _PMAN) (?)	verified	src/runtime/crtfloat.cpp	0		
+0x7d79fb	12	CRT::_ZeroMan(_PMAN) (?)	verified	src/runtime/crtfloat.cpp	0		
+0x7d7a07	27	CRT::_IsZeroMan(_PMAN) (?)	verified	src/runtime/crtfloat.cpp	0		
+0x7d7a22	141	CRT::_ShrMan(_PMAN, int) (?)	verified	src/runtime/crtfloat.cpp	0		
+0x7d7aaf	364	CRT::_ld12cvt(_LDBL12 *, void *, FpFormatDescriptor *)	verified	src/runtime/crtfloat.cpp	5	0x7d7954 0x7d79e0 0x7d79fb 0x7d7a07 0x7d7a22	
+0x7d7c1b	22	CRT::_ld12tod(_LDBL12 *, _CRT_DOUBLE *)	verified	src/runtime/crtfloat.cpp	1	0x7d7aaf	
+0x7d7c31	22	CRT::_ld12tof(_LDBL12 *, _CRT_FLOAT *)	verified	src/runtime/crtfloat.cpp	1	0x7d7aaf	
 0x7d7c47	122	FUN_007d7c47	pseudocode		1	0x7d7954	
-0x7d7cc1	45	FUN_007d7cc1	pseudocode		2	0x7d7c1b 0x7d9872	
+0x7d7cc1	45	CRT::_atodbl(_CRT_DOUBLE *, char *)	verified	src/runtime/crtfloat.cpp	2	0x7d7c1b 0x7d9872	
 0x7d7cee	46	FUN_007d7cee	pseudocode		2	0x7d7c47 0x7d9872	
-0x7d7d1c	45	FUN_007d7d1c	pseudocode		2	0x7d7c31 0x7d9872	
+0x7d7d1c	45	CRT::_atoflt(_CRT_FLOAT *, char *)	verified	src/runtime/crtfloat.cpp	2	0x7d7c31 0x7d9872	
 0x7d7d49	119	FUN_007d7d49	pseudocode		1	0x7ca090	
 0x7d7dc0	92	FUN_007d7dc0	pseudocode		3	0x7d4bf0 0x7d7e1c 0x7db207	
 0x7d7e1c	182	FUN_007d7e1c	pseudocode		0		
@@ -19816,7 +19816,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7d9729	249	FUN_007d9729	pseudocode		1	0x7ca650	
 0x7d9822	4	FUN_007d9822	pseudocode		0		
 0x7d9826	76	FUN_007d9826	pseudocode		0		
-0x7d9872	1185	FUN_007d9872	pseudocode		3	0x7d1311 0x7db140 0x7dc0f6	
+0x7d9872	1185	CRT::__strgtold12(_LDBL12 *, char const **, char const *, int, int, int, int)	verified	src/runtime/crtfloat.cpp	3	0x7d1311 0x7db140 0x7dc0f6	
 0x7d9d43	60	FUN_007d9d43	pseudocode		2	0x7d7c47 0x7d9872	
 0x7d9d7f	93	FUN_007d9d7f	pseudocode		3	0x7cd9f5 0x7cda56 0x7d9ddc	
 0x7d9ddc	201	FUN_007d9ddc	pseudocode		1	0x7d168e	
@@ -19856,11 +19856,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x7dae9f	137	FUN_007dae9f	pseudocode		0		
 0x7daf28	312	FUN_007daf28	pseudocode		4	0x7c93e8 0x7d1311 0x7dc4c9 0x7dc5dc	
 0x7db060	6	FUN_007db060	pseudocode		0		
-0x7db066	33	FUN_007db066	pseudocode		0		
-0x7db087	94	___add_12	pseudocode		1	0x7db066	
-0x7db0e5	46	FUN_007db0e5	pseudocode		0		
-0x7db113	45	FUN_007db113	pseudocode		0		
-0x7db140	199	FUN_007db140	pseudocode		1	0x7db0e5	
+0x7db066	33	CRT::__addl(unsigned, unsigned, unsigned *)	verified	src/runtime/crtfloat.cpp	0		
+0x7db087	94	CRT::___add_12(_LDBL12 *, _LDBL12 const *)	verified	src/runtime/crtfloat.cpp	1	0x7db066	
+0x7db0e5	46	CRT::__shl_12(_LDBL12 *)	verified	src/runtime/crtfloat.cpp	0		
+0x7db113	45	CRT::__shr_12(_LDBL12 *)	verified	src/runtime/crtfloat.cpp	0		
+0x7db140	199	CRT::__mtold12(char *, unsigned, _LDBL12 *)	verified	src/runtime/crtfloat.cpp	1	0x7db0e5	
 0x7db207	659	FUN_007db207	pseudocode		5	0x7d4bf0 0x7db0e5 0x7db113 0x7dbed6 0x7dc0f6	
 0x7db49a	84	FUN_007db49a	pseudocode		3	0x7d168e 0x7dbb55 0x7dbc77	
 0x7db4ee	96	FUN_007db4ee	pseudocode		3	0x7d168e 0x7dbb55 0x7dbc77	
@@ -19878,8 +19878,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x7dbc77	35	FUN_007dbc77	pseudocode		0		
 0x7dbc9a	86	FUN_007dbc9a	pseudocode		0		
 0x7dbcf0	486	FUN_007dbcf0	pseudocode		6	0x7d8d3b 0x7d8dc8 0x7d8e22 0x7db4ee 0x7db5e6 0x7dbc77	
-0x7dbed6	544	FUN_007dbed6	pseudocode		3	0x7db066 0x7db0e5 0x7db113	
-0x7dc0f6	124	FUN_007dc0f6	pseudocode		1	0x7dbed6	
+0x7dbed6	544	CRT::__ld12mul(_LDBL12 *, _LDBL12 const *)	verified	src/runtime/crtfloat.cpp	3	0x7db066 0x7db0e5 0x7db113	
+0x7dc0f6	124	CRT::__multtenpow12(_LDBL12 *, int, int)	verified	src/runtime/crtfloat.cpp	1	0x7dbed6	
 0x7dc1aa	24	FUN_007dc1aa	pseudocode		0		
 0x7dc1c2	72	FUN_007dc1c2	pseudocode		2	0x7d140b 0x7dc6fa	
 0x7dc20a	4	FUN_007dc20a	pseudocode		0		

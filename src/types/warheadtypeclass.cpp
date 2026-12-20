@@ -466,7 +466,7 @@ bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 	// Verses (+0xA0): eleven pieces split at commas, the default string at
 	// 0x847C40 ("100%%" eleven times: the doubled sign is text here). A
 	// piece with a '%' is its atoi times 0.01 (0x7E3808, on the x87:
-	// chopped), any other its atof (the host's; see ledger/library.tsv).
+	// chopped), any other its atof (runtime/crtfloat.h).
 	if (ini->ReadString(section, "Verses",
 			"100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%", name, listSize) != 0) {
 		char * piece = std::strtok(name, ",");

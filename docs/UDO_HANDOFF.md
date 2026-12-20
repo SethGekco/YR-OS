@@ -4289,3 +4289,43 @@ against 2,221 to 3,511, speed 21). Not on Windows or a graphics card.
 **Port:** Udo's Revenge can take performancegpu.* as they are if it has
 the Platform DirectDraw hooks (platform/ddraw.h, ddrawmode.h); the
 bink.cpp change is needed for movies with the renderer.
+
+## 2026-12-20: The C runtime's text-to-float reader
+
+**Files:** new src/runtime/crtfloat.h, crtfloat.cpp; src/runtime/fpu.h
+(FPU::Atof calls CRT_atof; Nearest's comment); src/ini/iniclass.cpp
+(ReadDouble and both ReadFloatPoint3D call CRT_sscanf_floats in place of
+std::sscanf under FPU::Nearest); comments only in
+src/aitrigger/aitriggertypeclass.cpp, src/types/warheadtypeclass.cpp,
+src/ini/inilists.cpp, src/rules/rulesreaders.cpp; new
+tests/crtfloat_oracle_test.cpp (generated), tools/oracle/float_oracle.c,
+float_jobs.py, float_test.py, run_float.sh; ledger/LIBRARY.md,
+ledger/functions.tsv, ledger/SUMMARY.md.
+
+**What:** MSVC 6's atof (0x7C9D66, _fltin2 0x7D151E, __strgtold12
+0x7D9872, __mtold12, __ld12mul, __multtenpow12, _ld12cvt with RoundMan and
+the mantissa helpers, _ld12tod/_ld12tof) and the %f path of sscanf
+(_input 0x7D170D's float field, _fassign 0x7CEBE8, _atoflt) converted from
+the pseudocode, integer arithmetic only. The power-of-ten tables
+(0x87D720, 0x87D880) were generated from the executable's bytes; the
+format descriptors (0x87D3C0, 0x87D3D8) are checked by tools/datacheck.py.
+Behaviour that differs from a correct strtod and is kept: at most 24
+digits (a 25th rounds the 24th by looking at the 24th itself), products
+cut to 96 bits, a halfway number cut instead of rounded to even, the bit
+after the first dropped one not looked at, atof's `d`/`D` exponent
+letter, no hexadecimal, infinity or NaN, an exponent letter with no digits
+after it ending the number before the letter.
+
+**Not built:** swscanf 0x7CBBDB's %f (no game caller converted uses it);
+widths, `*` and `%lf` in CRT_sscanf_floats (the game's formats have
+none). Library (plugin) code keeps the host's atof/strtod.
+
+**Checked:** crtfloat_oracle_test (2,055 texts: atof's double,
+__strgtold12's 12-byte number, flags and end, sscanf "%f" and "%f,%f,%f"
+with preset slots: all equal to the executable's answers under Wine)
+plus the INI, rules, warhead and AI trigger tests, native and win32. Not
+in a game.
+
+**Port:** Udo's Revenge can take crtfloat.* as they are and make the same
+four call-site changes; FPU::Nearest stays for printf's float to text.
+

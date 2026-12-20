@@ -246,8 +246,8 @@ float * INIClass::Read3Floats(float * result, char const * section, char const *
 		result[2] = defaultValue[2];
 		return result;
 	}
-	// strtok (0x7C9CC2) with "," and the host's atof (0x7C9D66, see
-	// ledger/library.tsv), each stored with fstp DWORD under the game's
+	// strtok (0x7C9CC2) with "," and atof (0x7C9D66, runtime/crtfloat.h),
+	// each stored with fstp DWORD under the game's
 	// chopping. A missing piece (fewer than three) is handed to atof as
 	// null.
 	auto const next = [](char * from) -> double {
