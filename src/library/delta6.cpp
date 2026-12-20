@@ -55,6 +55,7 @@ void Reset()
 	Reset_Range();
 	Reset_Threat();
 	Reset_Taunt();
+	Reset_Aircraft();
 	Reset_Force();
 	Reset_Control();
 }

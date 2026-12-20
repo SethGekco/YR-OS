@@ -3516,6 +3516,21 @@ void TestSkirmish()
 	Series(Library::Id::Delta4);
 	Library::Read_General(&ai);
 	Check("delta4 AISuperWeaponDelay=0: every frame", AI_Super_Weapons(house.get()) && AI_Super_Weapons(house.get()));
+	// Delta 6 (Phobos 0.5) PowerSurplus.ScaleToDrainAmount=: 50 x drain / 400.
+	ai.WriteString("AI", "PowerSurplus.ScaleToDrainAmount", "400");
+	house->PowerDrain = 1000;
+	Series(Library::Id::Delta5);
+	Library::Read_General(&ai);
+	CheckIs("delta5: ScaleToDrainAmount unread", Power_Surplus(house.get()), 50);
+	Series(Library::Id::Delta6);
+	Library::Read_General(&ai);
+	CheckIs("delta6 ScaleToDrainAmount=400, drain 1000: 125", Power_Surplus(house.get()), 125);
+	house->PowerDrain = 0;
+	CheckIs("delta6: no drain, no surplus", Power_Surplus(house.get()), 0);
+	ai.WriteString("AI", "EnablePowerSurplus", "no");
+	Series(Library::Id::Delta6);
+	Library::Read_General(&ai);
+	CheckIs("delta6 EnablePowerSurplus=no: the house's", Power_Surplus(house.get()), 0);
 	SessionClass::Instance.GameMode = savedMode;
 	RulesClass::Instance = savedRules;
 

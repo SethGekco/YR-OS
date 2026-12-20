@@ -4581,3 +4581,29 @@ technodeath.cpp byte-matches VC6 as the baseline. Not in a game.
 
 **Port:** the file and the one call in Udo's Revenge's
 TechnoClass::ReceiveDamage.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) CurleyShuffle per aircraft, PowerSurplus scaling
+
+**Files:** src/library/delta6aircraft.cpp (new: Read_Aircraft_Techno,
+Curley_Shuffle, Reset_Aircraft), src/library/delta6.h,
+src/library/delta6.cpp (Reset), src/library/library.cpp (the reader),
+src/aircraft/aircraftattack.cpp (ShuffleStep takes the aircraft);
+src/library/delta4skirmish.cpp (Power_Surplus, its reader and reset);
+tests/w18l_aircraftattack_test.cpp, tests/delta4_test.cpp. All under
+Library::Points.
+
+**What:** an AircraftType's CurleyShuffle= ([General]'s when not given)
+picks Mission_Attack's step after a run that cannot fire now (yes 1, no
+4). [AI] PowerSurplus.ScaleToDrainAmount= (0): with Delta 4's
+EnablePowerSurplus=yes and a value above 0, the computer house's power
+margin is [AI] PowerSurplus x its PowerDrain / the value, truncated
+(modelled; the page gives no rounding).
+
+**Checked:** w18l_aircraftattack_test (Delta 5 [General]'s; Delta 6 its
+own yes; its own no over [General]'s yes), delta4_test (Delta 5 unread;
+400 with drain 1000: 125; no drain 0; EnablePowerSurplus=no the house's);
+native and win32. aircraftattack.cpp byte-matches VC6 as the baseline. Not
+in a game.
+
+**Port:** the file; ShuffleStep's lookup in Udo's Revenge's
+Mission_Attack; the scaling in its Power_Surplus.

@@ -88,8 +88,12 @@ void FaceTarget(AircraftClass * self, bool both)
 
 // The step after an attack run that cannot fire now: the Rules'
 // CurleyShuffle (+0x17E1) makes it 1 (turn and come again), else 4.
-int ShuffleStep()
+int ShuffleStep([[maybe_unused]] AircraftClass const * self)
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 [Aircraft] CurleyShuffle= (Phobos 0.5).
+		return Library::Delta6::Curley_Shuffle(self, RulesClass::Instance->CurleyShuffle) ? 1 : 4;
+	}
 	return RulesClass::Instance->CurleyShuffle ? 1 : 4; // neg, sbb, and -3, add 4
 }
 
@@ -238,7 +242,7 @@ int AircraftClass::Mission_Attack()
 				return 1;
 			}
 			if (IsCloseEnoughToAttack(Target) && Is_Strafe() == 0) { // slot 235
-				MissionStatus = Is_Fighter() != 0 ? 4 : ShuffleStep();
+				MissionStatus = Is_Fighter() != 0 ? 4 : ShuffleStep(this);
 			} else {
 				MissionStatus = 1;
 			}
@@ -281,7 +285,7 @@ int AircraftClass::Mission_Attack()
 				MissionStatus = 10;
 				break;
 			}
-			MissionStatus = ShuffleStep();
+			MissionStatus = ShuffleStep(this);
 			break;
 		case FireFacing:
 			if (Ammo == 0) {
@@ -289,7 +293,7 @@ int AircraftClass::Mission_Attack()
 				break;
 			}
 			if (IsCloseEnoughToAttack(Target) && Is_Strafe() == 0) {
-				MissionStatus = ShuffleStep();
+				MissionStatus = ShuffleStep(this);
 			} else {
 				MissionStatus = 1;
 			}
@@ -307,7 +311,7 @@ int AircraftClass::Mission_Attack()
 				MissionStatus = 10;
 				break;
 			}
-			MissionStatus = IsCloseEnoughToAttack(Target) ? ShuffleStep() : 1;
+			MissionStatus = IsCloseEnoughToAttack(Target) ? ShuffleStep(this) : 1;
 			break;
 		}
 		break;

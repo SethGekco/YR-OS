@@ -22,9 +22,13 @@
 // [AI] EnablePowerSurplus= (no): computer houses keep [AI] PowerSurplus=
 // (50) power spare when planning their base (HouseClass's base plan and
 // Become_Computer's plants; gamemd: the house's own PowerSurplus, never set
-// from the rules, 0).
+// from the rules, 0). Delta 6 (Phobos 0.5): [AI]
+// PowerSurplus.ScaleToDrainAmount= (0) above 0 makes it PowerSurplus x the
+// house's power drain / that amount (truncated; modelled: the page gives
+// no rounding).
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 
 #include "game/globals.h"
 #include "house/houseclass.h"
@@ -49,6 +53,7 @@ bool superDelaySet = false;               // AISuperWeaponDelay= given
 int superDelay = 0;                       // AISuperWeaponDelay= (frames)
 std::unordered_map<int, int> superChecks; // a house's index: the frame of its next look
 bool powerSurplus = false;                // [AI] EnablePowerSurplus=
+double powerScale = 0.0;                  // [AI] PowerSurplus.ScaleToDrainAmount= (Delta 6)
 
 } // namespace
 
@@ -92,6 +97,9 @@ void Read_Skirmish_Rules(CCINIClass * ini)
 		superDelay = ini->ReadInteger("General", "AISuperWeaponDelay", superDelay);
 	}
 	powerSurplus = ini->ReadBool("AI", "EnablePowerSurplus", powerSurplus);
+	if (Delta6::In_Series()) {
+		powerScale = ini->ReadDouble("AI", "PowerSurplus.ScaleToDrainAmount", powerScale);
+	}
 }
 
 bool AI_Super_Delay_Set()
@@ -125,6 +133,9 @@ bool AI_Super_Weapons(HouseClass * house)
 int Power_Surplus(HouseClass const * house)
 {
 	if (In_Series() && powerSurplus && RulesClass::Instance != nullptr) {
+		if (Delta6::In_Series() && powerScale > 0.0) {
+			return static_cast<int>(RulesClass::Instance->PowerSurplus * static_cast<double>(house->PowerDrain) / powerScale);
+		}
 		return RulesClass::Instance->PowerSurplus;
 	}
 	return house->PowerSurplus;
@@ -138,6 +149,7 @@ void Reset_Skirmish()
 	mcvGather = true;
 	saleStarts.clear();
 	superDelaySet = false;
+	powerScale = 0.0;
 	superDelay = 0;
 	superChecks.clear();
 	powerSurplus = false;

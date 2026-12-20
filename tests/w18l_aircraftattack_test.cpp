@@ -471,6 +471,34 @@ void TestFire()
 	Check("4, FACING close, fighter: 4", jet.MissionStatus == 4);
 	t.Type.Fighter = false;
 	RulesClass::Instance->CurleyShuffle = false;
+	// Library Delta 6 (Phobos 0.5): the aircraft's own CurleyShuffle=.
+	{
+		std::strncpy(t.Type.ID, "D6CURLEY", sizeof(t.Type.ID) - 1);
+		CCINIClass ini;
+		ini.WriteString("D6CURLEY", "CurleyShuffle", "yes");
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Techno_Type(&t.Type, &ini);
+		};
+		read(Library::Id::Delta5);
+		jet.MissionStatus = 4;
+		Run(jet);
+		Check("4, FACING close, Delta 5: [General]'s no, 4", jet.MissionStatus == 4);
+		read(Library::Id::Delta6);
+		jet.MissionStatus = 4;
+		Run(jet);
+		Check("4, FACING close, Delta 6: its own yes, 1", jet.MissionStatus == 1);
+		RulesClass::Instance->CurleyShuffle = true;
+		ini.WriteString("D6CURLEY", "CurleyShuffle", "no");
+		read(Library::Id::Delta6);
+		jet.MissionStatus = 4;
+		Run(jet);
+		Check("4, FACING close, Delta 6: its own no over [General]'s yes, 4", jet.MissionStatus == 4);
+		RulesClass::Instance->CurleyShuffle = false;
+		Library::Clear();
+		t.Type.ID[0] = '\0';
+	}
 	jet.Close = false;
 	Run(jet);
 	Check("4, FACING not close: 1", jet.MissionStatus == 1);

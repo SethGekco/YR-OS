@@ -8,6 +8,7 @@
 // declarations only (VC6).
 
 class AbstractClass;
+class AircraftClass;
 struct ClassID;
 class BuildingClass;
 class BuildingTypeClass;
@@ -492,7 +493,13 @@ void Note_Last_Target(TechnoClass const * techno);
 // then skipped).
 void Read_Taunt_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 bool Taunted(TechnoClass * techno, ObjectClass * attacker, WarheadTypeClass const * warhead);
+// Aircraft (delta6aircraft.cpp): an AircraftType's CurleyShuffle=;
+// Curley_Shuffle gives it for `aircraft` ([General]'s, `general`, when not
+// given).
+void Read_Aircraft_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Curley_Shuffle(AircraftClass const * aircraft, bool general);
 // Each file's state, emptied by Reset.
+void Reset_Aircraft();
 void Reset_Taunt();
 void Reset_Threat();
 void Reset_Range();
