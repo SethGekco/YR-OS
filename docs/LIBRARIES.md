@@ -580,27 +580,27 @@ followed and the row says so.
 | Fix 4. The Genetic Mutator's brute blocked by a unit leaks no memory each frame (and its stuck animation removed) | fix | planned |
 | Fix 5. A map's or mode's [General] no longer multiplies PrismSupportModifier by 100 each read | fix | built 12-20 (beta4.cpp; RulesClass's [General] read, after Gamma 1's same fix, never twice): Beta 4 to 6 |
 | Fix 6. MCV repacking: no free infantry from selling then repacking; a Crewed=yes building that can be sold does not repack; a repacking building's crew once | fix | planned |
-| Fix 7. Temporal warheads: no experience for friendly kills, no double experience | fix | planned |
+| Fix 7. Temporal warheads: no experience for friendly kills, no double experience | fix | built 12-20 (gamma1.cpp's Temporal_Gains, as Ares 0.2's: none from the erasing itself, the kill pays once and never for an ally's; TemporalClass::Update): Beta 4, 5. Not checked in a game |
 | Fix 8. Ships in a shipyard can be hurt | fix | planned |
-| Fix 9. The AI's nukes and storms ignore cloaked units | fix | planned |
-| Fix 10. No guard order on enemy harvesters | fix | planned |
+| Fix 9. The AI's nukes and storms ignore cloaked units | fix | built 12-20 (Gamma 1's, HouseClass::PickIonCannonTarget): Beta 4, 5. Not checked in a game |
+| Fix 10. No guard order on enemy harvesters | fix | built 12-20 (Gamma 1's, Game::GuardSelected: only the player's own units take it): Beta 4, 5. Not checked in a game |
 | Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | planned |
 | Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | planned |
 | Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | planned |
 | Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
 | Fix 15. Spawned aircraft cannot be selected | fix | planned |
-| Fix 16. Alternative factory exits from every building with the same Factory= and Naval=, not only the same type | fix | planned |
+| Fix 16. Alternative factory exits from every building with the same Factory= and Naval=, not only the same type | fix | built 12-20 (Gamma 1's, BuildingClass::KickOutUnit): Beta 4, 5. Not checked in a game |
 | Fix 17. Shipyards take no land rally point | fix | planned |
-| Fix 18. Prism towers being built or sold do not support | fix | planned |
-| Fix 19. Units a Magnetron lifts play no MoveSound; lifted jumpjets keep their speed and do not crash when killed; lifted helicopters make no crash sound and break up in the air | fix | planned |
+| Fix 18. Prism towers being built or sold do not support | fix | built 12-20 (beta4.cpp; BuildingClass::Mission_Attack's support search skips a tower on Construction or Selling): Beta 4 to 6. Not checked in a game |
+| Fix 19. Units a Magnetron lifts play no MoveSound; lifted jumpjets keep their speed and do not crash when killed; lifted helicopters make no crash sound and break up in the air | fix | built 12-20 in part (Gamma 1's, FootClass::Update: no MoveSound while lifted; Beta 4, 5). The lifted jumpjet's speed and crash and the helicopter's break-up: planned. Not checked in a game |
 | Fix 20. No stray sounds while a map loads | fix | planned |
 | Fix 21. No orders into a hover transport a Squid holds | fix | planned |
 | Fix 22. NPatch lasers: IsBigLaser only where set, LaserSize= in every colour | fix | planned |
 | Fix 23. The war factory's roof after a helicopter | fix | planned |
 | Fix 24. Units still inside a factory cannot be selected | fix | planned |
 | Fix 25. SEALs and Tanya cannot plant C4 through the radar map | fix | planned |
-| Fix 26. A terror drone from a destroyed helicopter falls and dies | fix | planned |
-| Fix 27. The Repair IFV answers VoiceIFVRepair, not ChronoLegionAttack | fix | planned |
+| Fix 26. A terror drone from a destroyed helicopter falls and dies | fix | built 12-20 (Gamma 1's, ParasiteClass::ExitUnit: dropped from the host's height): Beta 4, 5. Not checked in a game |
+| Fix 27. The Repair IFV answers VoiceIFVRepair, not ChronoLegionAttack | fix | open (the manual names no case: gamemd reads [AudioVisual] VoiceIFVRepair= into the field TechnoClass::VoiceAttack answers for a repairing IFV; where ChronoLegionAttack comes from needs a game to find) |
 | Fix 28. Ctrl+Alt on a unit still warping in gives the guard cursor | fix | planned |
 | Fix 29. Passengers escape a helicopter destroyed on the ground | fix | planned |
 | Fix 30. Tanya and Boris stop attacking a building that became friendly | fix | planned |
@@ -624,7 +624,7 @@ followed and the row says so.
 | Fix 48. Prism Tank scatter beams (ShrapnelWeapon) cannot hit paradropping infantry | fix | planned |
 | Fix 49. A primary factory not done deploying receives no units | fix | planned |
 | Fix 50. No Alt-forced fighter landing on any building | fix | planned |
-| Fix 51. SEALs and Tanya in an OpenTopped vehicle play no water sounds at shores | fix | planned |
+| Fix 51. SEALs and Tanya in an OpenTopped vehicle play no water sounds at shores | fix | built 12-20 (Gamma 1's, InfantryClass::PlayAnim): Beta 4 to 6. Sound untested |
 | Fix 52. Occupants blocked from leaving do not empty the building | fix | planned |
 | Fix 53. SensorArray placement circle not changed (SensorsSight, not CloakRadiusInCells) | fix | planned |
 | Fix 54. No endless burst fire after a stop or a lost target | fix | planned |
@@ -639,7 +639,7 @@ followed and the row says so.
 | Fix 64. A cloaked mind-controlled unit has no ring | fix | planned |
 | Fix 65. A building at exactly half health plays BuildingDamageSound | fix | planned |
 | Fix 66. Garrison experience to the soldier who fired | fix | planned |
-| Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | planned |
+| Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | built 12-20 (beta4.cpp; TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker compare Verses with the doubles 0.01 and 0.02, not the floats; RockPatch's EVerses kept): Beta 4, 5. Not checked in a game |
 | Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | planned |
 | Fix 69. Tanya and SEALs on water do not go prone | fix | planned |
 | Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | planned |
@@ -653,18 +653,18 @@ followed and the row says so.
 | Fix 79. Screen shake does not carry into the next game | fix | planned |
 | Fix 80. Psychic Dominator kills by buildings counted | fix | planned |
 | Fix 81. "Base under attack" when a building gets C4 | fix | planned |
-| Fix 82. Units that start veteran show AltCameo | fix | planned |
-| Fix 83. An infiltrated war factory does not switch naval cameos | fix | planned |
+| Fix 82. Units that start veteran show AltCameo | fix | built 12-20 (Gamma 1's TechnoTypeClass::GetCameo: the country's veteran lists and an infiltrated factory): Beta 4, 5. Not checked in a game |
+| Fix 83. An infiltrated war factory does not switch naval cameos | fix | built 12-20 (with fix 82, Gamma 1's: naval units excepted): Beta 4, 5. Not checked in a game |
 | Fix 84. Arcing SubjectToCliffs=no projectiles can hit units on high bridges | fix | planned |
 | Fix 85. The AI's Magnetron cannot lift from out of range | fix | planned |
-| Fix 86. Secret Lab boons: even odds, no empty lab while boons remain, no duplicates | fix | planned |
+| Fix 86. Secret Lab boons: even odds, no empty lab while boons remain, no duplicates | fix | built 12-20 (Gamma 1's ScenarioClass::Assign_Secret_Labs): Beta 4, 5. Not checked in a game |
 | Fix 87. The AI's repair vehicles repair friendly units | fix | planned |
 | Fix 88. An infantry type redefined by a map or mode without Pip=/OccupyPip= shows the right pip | fix | planned |
 | Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | planned |
 | Fix 90. Held scroll keys stop while battlefield control is offline | fix | planned |
 | Fix 91. An elite Boomer's cruise missile stays elite | fix | planned |
 | Fix 92. No attack cursor or order on units the weapon cannot affect (radiation, poison, psionic immunity, DoesntAffectEnemies, NPatch immunity); a Primary that cannot does not fall to the Secondary | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError, which the cursor, orders and force-fire ask): poison on ImmuneToPoison, psychic damage on ImmuneToPsionicWeapons, RadLevel= on ImmuneToRadiation, DoesntAffectEnemies=, RockPatch ImmunityType= (Alpha 5); the secondary refused when the primary cannot; Beta 4 and 5 (Beta 6: also MindControl on ImmuneToPsionics, no secondary rule). Force-fire refused too (modelled: the manual names the cursor and the order). Not checked in a game |
-| Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | planned |
+| Fix 93. Paradropped vehicles land at the cell's centre; one killed in the air does not block its cell | fix | built 12-20 in part (Gamma 1's, AircraftClass::Drop_Paratrooper: vehicles centred; Beta 4 to 6). One killed in the air blocking its cell: planned. Not checked in a game |
 | Fix 94. Slaves freed by a Lightning Storm or Dominator join the liberating house | fix | planned |
 | Fix 95. Tech buildings (the oil derrick's arm) do not start animating at half health | fix | planned |
 | Fix 96. A crashing Rocketeer cannot be attacked and does no damage below | fix | planned |

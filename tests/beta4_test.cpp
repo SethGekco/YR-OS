@@ -5,7 +5,7 @@
 // aircraft and their carrier). The hooks (TechnoClass::Cloak and Uncloak,
 // GattlingRateUp, BuildingClass::FireLaser, UnitClass's constructor,
 // RegisterDestruction) are checked by the code review. Then batch 2
-// (TestBatch2).
+// (TestBatch2) and batch 3 (TestBatch3).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -213,6 +213,80 @@ void TestBatch2()
 	CCINIClass::INI_Rules = saved;
 }
 
+// Batch 3: NPatch Extended's fixes that Ares made too (Gamma 1's code
+// asks Beta4::Fix), fix 18's prism support and fix 67's thresholds.
+void TestBatch3()
+{
+	static HouseTypeClass sideType;
+	HouseClass & mine = *new HouseClass; // kept
+	mine.Type = &sideType;
+	BuildingTypeClass & factoryA = *new BuildingTypeClass("B4FACTA"); // kept
+	BuildingTypeClass & factoryB = *new BuildingTypeClass("B4FACTB"); // kept
+	factoryA.Factory = AbstractType::UnitType;
+	factoryB.Factory = AbstractType::UnitType;
+	BuildingTypeClass & towerType = *new BuildingTypeClass("B4TOWER"); // kept
+	FakeBuilding a;
+	a.Type = &factoryA;
+	a.Owner = &mine;
+	FakeBuilding b;
+	b.Type = &factoryB;
+	b.Owner = &mine;
+	FakeBuilding tower;
+	tower.Type = &towerType;
+	tower.Owner = &mine;
+	InfantryTypeClass & sealType = *new InfantryTypeClass("B4SEAL"); // kept
+	FakeInfantry seal;
+	seal.Type = &sealType;
+	seal.Owner = &mine;
+	seal.InOpenToppedTransport = true;
+	UnitTypeClass & lifted = *new UnitTypeClass("B4LIFTED"); // kept
+	FakeUnit tank;
+	tank.Type = &lifted;
+	tank.Owner = &mine;
+	tank.IsBeingManipulated = true;
+	FakeUnit chrono;
+	chrono.Type = &lifted;
+	chrono.Owner = &mine;
+
+	Library::Clear();
+	Check("unchosen: no NPExt fix", !Library::Beta4::Fix(9) && !Library::Beta4::Fix(18));
+	Check("unchosen: gamemd's", !Library::Gamma1::Skip_Cloaked_Targets() && Library::Gamma1::May_Guard(nullptr)
+		&& !Library::Gamma1::Shares_Load(&a, &b) && !Library::Gamma1::Riding(&seal)
+		&& !Library::Gamma1::Centred_Drop(&tank) && !Library::Gamma1::Hush_Move_Sound(&tank)
+		&& Library::Gamma1::Temporal_Gains(&chrono, &tank));
+	tower.CurrentMission = Mission::Selling;
+	Check("unchosen: a tower on sale supports", !Library::Beta4::Prism_Cannot_Support(&tower));
+	Check("unchosen: the float threshold", Library::Beta4::Verses_Threshold(0.02, 0.5) == 0.5);
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta5}) {
+		Library::Clear();
+		Library::Select(id);
+		Check("NPExt: every fix", Library::Beta4::Fix(1) && Library::Beta4::Fix(67) && Library::Beta4::Fix(99)
+			&& !Library::Beta4::Fix(0) && !Library::Beta4::Fix(100));
+		Check("NPExt: Ares's same fixes", Library::Gamma1::Skip_Cloaked_Targets() && !Library::Gamma1::May_Guard(nullptr)
+			&& Library::Gamma1::Shares_Load(&a, &b) && Library::Gamma1::Riding(&seal)
+			&& Library::Gamma1::Centred_Drop(&tank) && Library::Gamma1::Hush_Move_Sound(&tank)
+			&& !Library::Gamma1::Temporal_Gains(&chrono, &tank));
+		Check("NPExt: the exact threshold", Library::Beta4::Verses_Threshold(0.02, 0.5) == 0.02);
+		tower.CurrentMission = Mission::Selling;
+		Check("prism: on sale, no support", Library::Beta4::Prism_Cannot_Support(&tower));
+		tower.CurrentMission = Mission::Construction;
+		Check("prism: being built, no support", Library::Beta4::Prism_Cannot_Support(&tower));
+		tower.CurrentMission = Mission::Guard;
+		Check("prism: on guard, supports", !Library::Beta4::Prism_Cannot_Support(&tower));
+	}
+	Library::Clear();
+	Library::Select(Library::Id::Beta6);
+	Check("NPSE 2.0: its list", Library::Beta4::Fix(18) && Library::Beta4::Fix(51) && Library::Beta4::Fix(93)
+		&& !Library::Beta4::Fix(9) && !Library::Beta4::Fix(67) && !Library::Beta4::Fix(86));
+	Check("NPSE 2.0: the listed ones only", !Library::Gamma1::Skip_Cloaked_Targets() && Library::Gamma1::Riding(&seal)
+		&& Library::Gamma1::Centred_Drop(&tank) && !Library::Gamma1::Shares_Load(&a, &b));
+	Check("NPSE 2.0: the float threshold", Library::Beta4::Verses_Threshold(0.02, 0.5) == 0.5);
+	tower.CurrentMission = Mission::Selling;
+	Check("NPSE 2.0: prism fix 18", Library::Beta4::Prism_Cannot_Support(&tower));
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -418,6 +492,7 @@ int main()
 	delete manager;
 
 	TestBatch2();
+	TestBatch3();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

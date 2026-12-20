@@ -4,6 +4,7 @@
 #include "techno/technoclass.h"
 
 #include "library/alpha8.h"
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
@@ -103,13 +104,14 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	if constexpr (Library::Points) {
 		// LIBRARY Alpha8 [ArmorTypes] (1.10): EVerses= past the eleven.
 		// LIBRARY Gamma1 (Ares 0.1): 2% itself acquires nothing.
+		// LIBRARY Beta4 (NPatch Extended's fix 67): the same test.
 		if (weapon != nullptr && weapon->Warhead != nullptr
 			// LIBRARY Delta2 shields (Phobos 0.2): the shield's armor.
 			&& (Library::Gamma1::In_Series()
 				? !Library::Gamma1::Acquires(weapon->Warhead,
 					Library::Delta2::Armor_Of(target, target->GetTechnoType()->Armor, weapon->Warhead))
 				: !(Library::Alpha8::Verse(weapon->Warhead,
-					Library::Delta2::Armor_Of(target, target->GetTechnoType()->Armor, weapon->Warhead)) > static_cast<double>(0.02f)))) {
+					Library::Delta2::Armor_Of(target, target->GetTechnoType()->Armor, weapon->Warhead)) > Library::Beta4::Verses_Threshold(0.02, static_cast<double>(0.02f))))) {
 			return false;
 		}
 	} else {

@@ -8,6 +8,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
@@ -260,7 +261,10 @@ int BuildingClass::Mission_Attack()
 					|| candidate->DelayBeforeFiring != 0 // +0x714
 					|| candidate->IsBeingDrained() // 0x70FEC0
 					|| candidate->GetCurrentMission() == Mission::Attack
-					|| candidate == this) {
+					|| candidate == this
+					// LIBRARY Beta4 (NPatch Extended's fix 18): not one
+					// being built or sold.
+					|| (Library::Points && Library::Beta4::Prism_Cannot_Support(candidate))) {
 					continue;
 				}
 				CoordStruct there{};

@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "mission/missionclass.h"
@@ -99,7 +100,8 @@ void New_Secret_Lab(BuildingClass * lab)
 
 bool Riding(InfantryClass const * infantry)
 {
-	return In_Series() && infantry != nullptr && infantry->InOpenToppedTransport;
+	// Beta 4 (NPatch Extended's fix 51): the same.
+	return (In_Series() || Beta4::Fix(51)) && infantry != nullptr && infantry->InOpenToppedTransport;
 }
 
 WarheadTypeClass * Anim_Warhead(AnimTypeClass const * type, WarheadTypeClass * fallback)
@@ -230,7 +232,8 @@ bool Unlimited_Palettes()
 
 bool Shares_Load(BuildingClass const * self, BuildingClass const * other)
 {
-	if (!In_Series()) {
+	// Beta 4 (NPatch Extended's fix 16): the same.
+	if (!In_Series() && !Beta4::Fix(16)) {
 		return other->Type == self->Type;
 	}
 	return other->Type->Factory == self->Type->Factory && other->Type->Naval == self->Type->Naval;

@@ -2658,3 +2658,32 @@ first one on (as gamemd's extra refineries).
 checked in a game.
 
 **Port:** yes, library code plus one-line hooks.
+
+## 2026-12-20: NPatch Extended batch 3 (fixes shared with Ares)
+
+**Files:** `src/library/beta4.h`/`.cpp` (`Beta4::Fix(n)`: whether the
+chosen series has NPExt fix n; Beta 6 has only the ones NPSE 2.0's manual
+restates), `gamma1.cpp`, `gamma1type2.cpp`, `gamma1type2d.cpp` (Ares's
+same fixes also on for Beta 4 to 6), hooks `building/buildingattack.cpp`
+(prism support), `techno/technoautotarget.cpp`, `techno/technothreat.cpp`
+(1%/2% thresholds), `types/technotypeclass.cpp` (cameo). Test:
+`beta4_test` (TestBatch3). Docs: `docs/LIBRARIES.md`.
+
+**What it changes:** with Beta 4 or 5 (Beta 6: only 18, 51, 93), NPExt's
+fixes 7 (temporal experience), 9 (AI super weapons skip cloaked units),
+10 (no guard order on enemies), 16 (factory exits by Factory= and
+Naval=), 18 (a prism tower being built or sold does not support), 19's
+first part (no MoveSound while a Magnetron lifts), 26 (a parasite falls
+from a destroyed helicopter), 51 (no water sounds riding OpenTopped), 67
+(Verses 1%/2% compared exactly), 82 and 83 (veteran cameos, naval ones
+not switched by a spied factory), 86 (Secret Lab boons), 93's first part
+(paradropped vehicles centred). Each uses Ares's code where Ares made the
+same fix.
+
+**Judgement calls:** Ares's implementation stands for NPExt's wherever
+the two describe the same fix. Fix 27 left open (no failing case).
+
+**Checked:** 15 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes; small conditions in existing library functions.

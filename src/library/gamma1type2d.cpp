@@ -14,6 +14,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/beta4.h"
 #include "library/gamma2.h"
 #include "library/gamma8.h"
 #include "library/library.h"
@@ -360,7 +361,8 @@ int Shadow_Drop(TechnoClass const * techno)
 
 bool Centred_Drop(FootClass const * passenger)
 {
-	return In_Series() && passenger != nullptr && passenger->WhatAmI() != AbstractType::Infantry;
+	// Beta 4 (NPatch Extended's fix 93, its first part): the same.
+	return (In_Series() || Beta4::Fix(93)) && passenger != nullptr && passenger->WhatAmI() != AbstractType::Infantry;
 }
 
 void Reset_Type2d()

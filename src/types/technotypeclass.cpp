@@ -1,3 +1,4 @@
+#include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
 #include "library/gamma11.h"
@@ -607,8 +608,8 @@ SHPStruct * TechnoTypeClass::GetCameo() const
 {
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 (Ares 0.1): the veteran cameo for what the player
-		// builds veteran.
-		if (Library::Gamma1::In_Series()) {
+		// builds veteran. LIBRARY Beta4 (NPatch Extended's fixes 82, 83).
+		if (Library::Gamma1::In_Series() || Library::Beta4::Fix(82)) {
 			return Library::Gamma1::Cameo(this);
 		}
 	}

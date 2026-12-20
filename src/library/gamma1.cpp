@@ -8,6 +8,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/beta4.h"
 #include "library/gamma11.h"
 #include "library/gamma12a.h"
 #include "library/gamma4.h"
@@ -80,12 +81,14 @@ bool In_Series()
 
 bool Temporal_Gains(TechnoClass const * owner, ObjectClass const * target)
 {
-	if (!In_Series() || owner == nullptr || owner->Owner == nullptr || target == nullptr) {
+	// Beta 4 (NPatch Extended's fix 7): as Gamma 2.
+	bool const npext = Beta4::Fix(7);
+	if ((!In_Series() && !npext) || owner == nullptr || owner->Owner == nullptr || target == nullptr) {
 		return true;
 	}
 	// Gamma 2 (0.2, "Temporal Warheads Gain Double Experience"): none
 	// here at all; the kill's own (RegisterDestruction) pays once.
-	if (Gamma_Series() >= 2) {
+	if (Gamma_Series() >= 2 || npext) {
 		return false;
 	}
 	return !owner->Owner->IsAlliedWith(target);
@@ -106,7 +109,8 @@ bool Delete_Stuck_Mutation()
 
 SHPStruct * Cameo(TechnoTypeClass const * type)
 {
-	if (!In_Series() || type == nullptr) {
+	// Beta 4 (NPatch Extended's fixes 82, 83): the same.
+	if ((!In_Series() && !Beta4::Fix(82)) || type == nullptr) {
 		return nullptr;
 	}
 	HouseClass const * const player = HouseClass::CurrentPlayer;
@@ -124,7 +128,8 @@ bool Veteran_Cameo(TechnoTypeClass const * type)
 
 bool Assign_Secret_Labs()
 {
-	if (!In_Series()) {
+	// Beta 4 (NPatch Extended's fix 86): the same.
+	if (!In_Series() && !Beta4::Fix(86)) {
 		return false;
 	}
 	DynamicVectorClass<BuildingClass *> const & labs = BuildingClass::SecretLabs;
@@ -139,12 +144,14 @@ bool Assign_Secret_Labs()
 
 bool Skip_Cloaked_Targets()
 {
-	return In_Series();
+	// Beta 4 (NPatch Extended's fix 9): the same.
+	return In_Series() || Beta4::Fix(9);
 }
 
 bool May_Guard(TechnoClass const * techno)
 {
-	if (!In_Series()) {
+	// Beta 4 (NPatch Extended's fix 10): the same.
+	if (!In_Series() && !Beta4::Fix(10)) {
 		return true;
 	}
 	return techno != nullptr && techno->Owner != nullptr && techno->Owner == HouseClass::CurrentPlayer;
@@ -152,7 +159,8 @@ bool May_Guard(TechnoClass const * techno)
 
 void Drop_Parasite(FootClass * parasite, FootClass const * victim)
 {
-	if (!In_Series() || parasite == nullptr || victim == nullptr || !victim->IsInAir()) {
+	// Beta 4 (NPatch Extended's fix 26): the same.
+	if ((!In_Series() && !Beta4::Fix(26)) || parasite == nullptr || victim == nullptr || !victim->IsInAir()) {
 		return;
 	}
 	parasite->SetHeight(victim->GetHeight());
@@ -161,7 +169,8 @@ void Drop_Parasite(FootClass * parasite, FootClass const * victim)
 
 bool Hush_Move_Sound(FootClass const * foot)
 {
-	return In_Series() && foot != nullptr && foot->IsBeingManipulated;
+	// Beta 4 (NPatch Extended's fix 19, its first part): the same.
+	return (In_Series() || Beta4::Fix(19)) && foot != nullptr && foot->IsBeingManipulated;
 }
 
 void Reset()

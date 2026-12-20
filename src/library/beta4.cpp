@@ -341,6 +341,37 @@ void Add_Planning_Counts(HouseClass const * house, DynamicVectorClass<BuildingTy
 	}
 }
 
+bool Fix(int number)
+{
+	if (In_Series()) {
+		return number >= 1 && number <= 99;
+	}
+	if (!NPSE2()) {
+		return false;
+	}
+	static int const restated[] = {2, 3, 4, 5, 11, 15, 18, 24, 28, 34, 42, 48, 49, 51, 52, 73, 89, 92, 93, 94};
+	for (int listed : restated) {
+		if (listed == number) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Prism_Cannot_Support(BuildingClass const * tower)
+{
+	if (!Fix(18) || tower == nullptr) {
+		return false;
+	}
+	Mission const mission = const_cast<BuildingClass *>(tower)->GetCurrentMission();
+	return mission == Mission::Construction || mission == Mission::Selling;
+}
+
+double Verses_Threshold(double exact, double stock)
+{
+	return Fix(67) ? exact : stock;
+}
+
 int Prism_Support_Modifier(int read, bool present)
 {
 	// Ares's own fix (Gamma 1) has divided already when it is chosen.

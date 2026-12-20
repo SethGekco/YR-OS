@@ -145,6 +145,22 @@ void Add_Planning_Counts(HouseClass const * house, DynamicVectorClass<BuildingTy
 // or a game mode's) keeps the field (gamemd multiplies it by 100 again).
 int Prism_Support_Modifier(int read, bool present);
 
+// Whether the chosen series has NPatch Extended's fix `number` (its
+// manual's list, 1 to 99): Beta 4 and 5 all of them, Beta 6 (NPSE 2.0)
+// the ones its manual restates (2, 3, 4, 5, 11, 15, 18, 24, 28, 34, 42,
+// 48, 49, 51, 52, 73, 89, 92, 93, 94). Where Ares made the same fix
+// (Gamma 1, 2), its code asks this beside its own series.
+bool Fix(int number);
+
+// Fix 18 (Beta 4 to 6, BuildingClass::Mission_Attack's support search):
+// a prism tower being built or sold does not support.
+bool Prism_Cannot_Support(BuildingClass const * tower);
+
+// Fix 67 (Beta 4, 5): the 1% and 2% Verses= tests in double precision
+// (gamemd compares with the float 0.01f and 0.02f, so exactly 1% still
+// retaliates and 2% still acquires). `stock` is gamemd's threshold.
+double Verses_Threshold(double exact, double stock);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 
