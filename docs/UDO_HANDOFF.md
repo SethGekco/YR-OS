@@ -3784,3 +3784,30 @@ pass on native and win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 6
 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) forced weapons by EMP, range and target kind
+
+**Files:** src/library/delta6force.cpp (new), delta6.h, delta6.cpp,
+library.cpp, delta4weapons.cpp (Select_Weapon asks Delta 6 after its own
+ForceWeapon.Cloaked=/.Disguised=); tests/delta6force_test.cpp (new).
+
+**What:** a TechnoType's `ForceWeapon.UnderEMP=`, `ForceWeapon.InRange=`
+(`.Overrides=` in cells, `.TechnoOnly=`, `.ApplyRangeModifiers=`),
+`ForceAAWeapon.InRange=` (`.Overrides=`, `.ApplyRangeModifiers=`),
+`ForceWeapon.Buildings=`, `.Defenses=`, `.Infantry=`, `.Naval.Units=`,
+`.Units=`, `.Aircraft=`, `ForceAAWeapon.Infantry=`, `.Units=`,
+`.Aircraft=`, and `[General]`'s `ForceWeapon.InRange.TechnoOnly=` (yes)
+and the two `.ApplyRangeModifiers=` (no); read only when Delta 6 is
+chosen. The order is the docs': UnderEMP, InRange (the AA list against
+the air when given; a -1 position in range ends the forcing), then the
+target's kind.
+
+**Judgement calls:** the row "Override target under EMP attack behavior"
+is read as ForceWeapon.UnderEMP=; the in-range distance is the 3D one;
+the range modifiers are Delta 4's attached-effect ones.
+
+**Checked:** delta6force_test and the Delta 3/4 weapon tests pass on
+native and win32. Nothing was checked in a game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 4
+and Delta 6 plugin files.

@@ -58,6 +58,7 @@
 // angle when the throw cannot get there (TechnoClass::Fire, Arc_Direction).
 
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/delta5.h"
 
 #include "building/buildingclass.h"
@@ -311,6 +312,11 @@ int Select_Weapon(TechnoClass const * techno, AbstractClass * target, WeaponType
 		if (forced >= 0) {
 			return forced;
 		}
+	}
+	// Delta 6 (Phobos 0.5): ForceWeapon.UnderEMP=, .InRange=, the target's kind.
+	int const later = Delta6::Forced_Weapon(techno, target);
+	if (later >= 0) {
+		return later;
 	}
 	if (!projectiles.empty()) {
 		bool const first = Air_Allowed(primary, target);

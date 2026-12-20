@@ -47,6 +47,10 @@ the section of that version into the release's text on GitHub.
   `AirstrikeLineColor=`. Tested by unit tests only, not in a game.
 - Phobos 0.5 (`Delta6`): `HarvesterScanAfterUnload=`. Tested by unit
   tests only, not in a game.
+- Phobos 0.5 (`Delta6`): `ForceWeapon.UnderEMP=`, `ForceWeapon.InRange=`
+  and `ForceAAWeapon.InRange=` with their keys, and the weapons forced by
+  the target's kind (`ForceWeapon.Buildings=` to `ForceAAWeapon.Aircraft=`).
+  Tested by unit tests only, not in a game.
 
 ## 2026.12.20
 

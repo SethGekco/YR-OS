@@ -347,6 +347,18 @@ void Read_Harvest_Rules(CCINIClass * ini);
 void Read_Harvest_Techno(TechnoTypeClass * type, INIClass * ini);
 void Note_Unloaded(UnitClass * unit);
 AbstractClass * Return_Target(UnitClass * unit, AbstractClass * archive);
+// The weapons forced by the target's state, range and kind
+// (delta6force.cpp): a TechnoType's ForceWeapon.UnderEMP=,
+// ForceWeapon.InRange= (.Overrides=, .TechnoOnly=, .ApplyRangeModifiers=),
+// ForceAAWeapon.InRange= (.Overrides=, .ApplyRangeModifiers=),
+// ForceWeapon.Buildings=, .Defenses=, .Infantry=, .Naval.Units=, .Units=,
+// .Aircraft=, ForceAAWeapon.Infantry=, .Units=, .Aircraft=, and
+// [General]'s ForceWeapon.InRange.TechnoOnly= and the two
+// .ApplyRangeModifiers=. Forced_Weapon (Delta 4's Select_Weapon, after
+// its own): the weapon's index, -1 not forced.
+void Read_Force_Rules(CCINIClass * ini);
+void Read_Force_Techno(TechnoTypeClass * type, INIClass * ini);
+int Forced_Weapon(TechnoClass const * techno, AbstractClass * target);
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();
 void Reset_Deploy();
@@ -361,6 +373,7 @@ void Reset_Anims();
 void Reset_Overload();
 void Reset_Looks();
 void Reset_Harvest();
+void Reset_Force();
 // Library::Clear: all of Delta 6's state.
 void Reset();
 
