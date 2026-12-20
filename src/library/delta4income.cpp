@@ -178,6 +178,14 @@ void Read_Income_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 }
 
+int Income_Place(TechnoClass const * receiver, int * offsetX, int * offsetY)
+{
+	IncomeKeys const * const keys = receiver != nullptr ? Keys_Of(receiver) : nullptr;
+	*offsetX = keys != nullptr ? keys->OffsetX : 0;
+	*offsetY = keys != nullptr ? keys->OffsetY : 0;
+	return keys != nullptr && keys->Houses != -1 ? keys->Houses : shownHouses;
+}
+
 void Income_Start(TechnoClass const * receiver)
 {
 	Start(receiver, false);

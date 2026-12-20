@@ -50,6 +50,7 @@ void Reset()
 	Reset_Anims();
 	Reset_Overload();
 	Reset_Looks();
+	Reset_Drain();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

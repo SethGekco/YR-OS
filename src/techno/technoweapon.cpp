@@ -1352,9 +1352,15 @@ void TechnoClass::StartDraining(TechnoClass * target)
 		target->CaptureManager->FreeAll(); // 0x472140
 	}
 	// operator new(0x1C8) and the constructor (0x421EA0).
+	// LIBRARY Delta6 DrainAnimationType= per drainer type (Phobos 0.5);
+	// none, no animation.
 	CoordStruct buffer;
-	DrainAnim = GameNew<AnimClass>(RulesClass::Instance->DrainAnimationType, *GetCoords(&buffer), 0, 1, 0x600u, 0,
-		false); // +0x1D4; +0x31C
+	AnimTypeClass * const drainType = Library::Points
+		? Library::Delta6::Drain_Anim(this, RulesClass::Instance->DrainAnimationType)
+		: RulesClass::Instance->DrainAnimationType; // +0x31C
+	DrainAnim = !Library::Points || drainType != nullptr
+		? GameNew<AnimClass>(drainType, *GetCoords(&buffer), 0, 1, 0x600u, 0, false)
+		: nullptr; // +0x1D4
 	if (DrainAnim != nullptr) {
 		DrainAnim->SetOwnerObject(this); // 0x424B50
 	}

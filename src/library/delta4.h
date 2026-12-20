@@ -1365,6 +1365,10 @@ bool Planning_Shown(HouseClass const * house);
 void Read_Income_Rules(CCINIClass * ini);
 void Read_Income_Keys(TechnoTypeClass const * type, INIClass * ini);
 void Income_Start(TechnoClass const * receiver);
+// Income_Place: the houses (a Delta 3 mask) that see `receiver`'s income
+// and its offset, by its DisplayIncome.Houses= and .Offset= (else
+// [AudioVisual]'s and none) (Delta 6's drained credits on the target).
+int Income_Place(TechnoClass const * receiver, int * offsetX, int * offsetY);
 void Income_Shown(TechnoClass * receiver);
 void Sale_Start(TechnoClass const * unit);
 void Sale_Shown(TechnoClass * unit);

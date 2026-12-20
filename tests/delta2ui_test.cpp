@@ -19,6 +19,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "unittype/unittypeclass.h"
@@ -230,6 +231,52 @@ void TestCommands()
 	Library::Clear();
 }
 
+// LIBRARY Delta6 Deselect Object and Deselect 5 Objects (Phobos 0.5).
+void TestDeselect()
+{
+	int const before = CommandClass::Array.Count;
+	Library::Clear();
+	Library::Select(Library::Id::Delta5);
+	Library::Delta6::Add_Commands();
+	CheckIs("delta5: no deselect commands", CommandClass::Array.Count, before);
+	Library::Select(Library::Id::Delta6);
+	Library::Delta6::Add_Commands();
+	CheckIs("delta6: two commands", CommandClass::Array.Count, before + 2);
+	CommandClass const * const one = Find("DeselectObject");
+	CommandClass const * const five = Find("DeselectObject5");
+	Check("delta6: DeselectObject and DeselectObject5", one != nullptr && five != nullptr);
+	DynamicVectorClass<ObjectClass *> & selected = ObjectClass::CurrentObjects;
+	selected.Clear();
+	FakeObject objects[7];
+	for (FakeObject & object : objects) {
+		object.IsSelected = true;
+		selected.AddItem(&object);
+	}
+	if (one != nullptr && five != nullptr) {
+		one->Execute(0);
+		Check("Deselect Object: the last selected out", selected.Count == 6 && !objects[6].IsSelected
+			&& objects[5].IsSelected && selected.Items[5] == &objects[5]);
+		five->Execute(0);
+		Check("Deselect 5 Objects: the last five out", selected.Count == 1 && selected.Items[0] == &objects[0]
+			&& objects[0].IsSelected && !objects[1].IsSelected);
+		five->Execute(0);
+		Check("fewer than five: all out", selected.Count == 0 && !objects[0].IsSelected);
+		one->Execute(0);
+		CheckIs("none selected: nothing", selected.Count, 0);
+	}
+	objects[0].IsSelected = false; // listed but not knowing it
+	selected.AddItem(&objects[0]);
+	CheckIs("a selection that does not know it: still taken out", Library::Delta6::Deselect_Last(1), 1);
+	CheckIs("... the list empty", selected.Count, 0);
+	selected.Clear();
+	while (CommandClass::Array.Count > before) {
+		CommandClass * const made = CommandClass::Array.Items[CommandClass::Array.Count - 1];
+		CommandClass::Array.RemoveItem(CommandClass::Array.Count - 1);
+		delete made;
+	}
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -238,6 +285,7 @@ int main()
 	world.Reset();
 	TestCounter();
 	TestCommands();
+	TestDeselect();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

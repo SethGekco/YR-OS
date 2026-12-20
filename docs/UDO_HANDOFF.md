@@ -4777,3 +4777,41 @@ tacticalrender.cpp byte-match VC6 as the baseline. Not in a game.
 
 **Port:** Prohibits_Placement after Udo's Revenge's proximity check; the
 percentage in its timer drawing (mind the second formatting).
+
+## 2026-12-20: Delta 6 (Phobos 0.5) disk drain per type, deselect hotkeys
+
+**Files:** src/library/delta6drain.cpp (new: Read_Drain_Rules,
+Read_Drain_Techno, Drain_Delay, Drain_Amount, Drain_Anim, Drained,
+Reset_Drain), src/library/delta6hotkeys.cpp (new: Add_Commands,
+Deselect_Last), src/library/delta6.h, src/library/delta6.cpp (reset),
+src/library/library.cpp (readers), src/library/delta4income.cpp and
+delta4.h (Income_Place), src/techno/technoupdate.cpp (the drain step),
+src/techno/technoweapon.cpp (StartDraining's animation),
+src/command/commandinit.cpp (the commands); tests/w18u_technoupdate_test.cpp,
+tests/delta2ui_test.cpp. All under Library::Points.
+
+**What:** the drainer's TechnoType DrainMoneyFrameDelay=, DrainMoneyAmount=
+and DrainAnimationType= over [CombatDamage]'s (a delay below 1 is 1; none,
+no animation). [AudioVisual] DrainMoneyDisplay= (no), .Houses= (all),
+.OnTarget= (no), .OnTarget.UseDisplayIncome= (yes) and the type's own, with
+DrainMoneyDisplay.Offset=: each drain's credits rise "+" over the drainer
+for the houses named by relation to the drainer's owner; with OnTarget "-"
+over the building, by its Delta 4 DisplayIncome.Houses=/.Offset= (relation
+to the building's owner) or, with UseDisplayIncome=no, the drainer's keys
+(modelled). Amounts within 15 frames at one place add up. Commands
+DeselectObject and DeselectObject5 (CSF TXT_DESELECT*, no key bound) take
+one or five objects out of the selection, the last selected first
+(modelled), through ObjectClass::Deselect.
+
+**Checked:** w18u_technoupdate_test runs TechnoClass::Update: Delta 5 uses
+[CombatDamage]'s 100 frames and 50; Delta 6 the disc's 7 and 20, the two
+texts (+20, -20), not off its delay, what the owner has (5, added to the
+texts within 15 frames), nothing drained no text; the lookups (delay 0 is
+1, none, not given). delta2ui_test: no commands with Delta 5, two with
+Delta 6, one and five out, fewer than five, none selected, a listed object
+that does not know it is selected. Native and win32. technoupdate.cpp,
+technoweapon.cpp and commandinit.cpp byte-match VC6 as the baseline. Not in
+a game.
+
+**Port:** the per-type lookups at Udo's Revenge's drain step and drain
+start, Drained after the transfer; the two commands in its command list.

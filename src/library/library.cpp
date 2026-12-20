@@ -1066,6 +1066,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Anims_Techno(type, ini);
 			Delta6::Read_Overload_Techno(type, ini);
 			Delta6::Read_Looks_Techno(type, ini);
+			Delta6::Read_Drain_Techno(type, ini);
 			Delta6::Read_Harvest_Techno(type, ini);
 			Delta6::Read_Fall_Techno(type, ini);
 			Delta6::Read_Threat_Techno(type, ini);
@@ -1282,6 +1283,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Anims_Rules(ini);
 			Delta6::Read_Overload_Rules(ini);
 			Delta6::Read_Looks_Rules(ini);
+			Delta6::Read_Drain_Rules(ini);
 			Delta6::Read_Harvest_Rules(ini);
 			Delta6::Read_Fall_Rules(ini);
 			Delta6::Read_Range_Rules(ini);

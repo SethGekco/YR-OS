@@ -563,6 +563,26 @@ int Timer_Percent(SuperClass const * super, int left);
 void Set_Timer_Percent(int percent);
 int Timer_Percent_Now();
 void Reset_Looks();
+
+// The disk drain (delta6drain.cpp): a TechnoType's DrainMoneyFrameDelay=,
+// DrainMoneyAmount=, DrainAnimationType= (Drain_Delay, Drain_Amount,
+// Drain_Anim: the drainer's own, else `stock`, [CombatDamage]'s) and
+// DrainMoneyDisplay.* with [AudioVisual]'s (Drained: `amount` credits
+// drained by `drainer` from `target`, shown over them).
+void Read_Drain_Rules(CCINIClass * ini);
+void Read_Drain_Techno(TechnoTypeClass * type, INIClass * ini);
+int Drain_Delay(TechnoClass const * drainer, int stock);
+int Drain_Amount(TechnoClass const * drainer, int stock);
+AnimTypeClass * Drain_Anim(TechnoClass const * drainer, AnimTypeClass * stock);
+void Drained(TechnoClass * drainer, TechnoClass * target, int amount);
+void Reset_Drain();
+
+// The Deselect Object and Deselect 5 Objects hotkeys (delta6hotkeys.cpp):
+// Add_Commands from the game's command list; Deselect_Last takes `count`
+// objects out of the selection, the last selected first, and answers how
+// many it took.
+void Add_Commands();
+int Deselect_Last(int count);
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

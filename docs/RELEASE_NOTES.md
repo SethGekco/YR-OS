@@ -54,6 +54,12 @@ the section of that version into the release's text on GitHub.
   timers in percent (`[AudioVisual] SuperWeaponTimer.Percentage=`, a
   superweapon's own `ShowTimer.Percentage=`). Tested by unit tests only,
   not in a game.
+- Phobos 0.5 (`Delta6`): the disk drain per type (`DrainMoneyFrameDelay=`,
+  `DrainMoneyAmount=`, `DrainAnimationType=` on the drainer) and the
+  drained credits shown over the drainer and the building
+  (`DrainMoneyDisplay=` and its keys), and two keyboard commands, Deselect
+  Object and Deselect 5 Objects (no key bound). Tested by unit tests only,
+  not in a game.
 - Phobos 0.5 (`Delta6`): six more keys on earlier features:
   `PowerPlantEnhancer.MaxCount=`, `FactoryPlant.MaxCount=`,
   `[CombatDamage] AllowBerzerkOnAllies=`, `ParadropDelay=` and

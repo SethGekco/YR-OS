@@ -250,14 +250,23 @@ void TechnoClass::Update()
 	// Money drained from this (a refinery: ResourceDestination) every
 	// DrainMoneyFrameDelay frames: DrainMoneyAmount or what the owner has,
 	// whichever is less, from the owner to the drainer's owner.
+	// LIBRARY Delta6 DrainMoneyFrameDelay=, DrainMoneyAmount= per drainer
+	// type and DrainMoneyDisplay= (Phobos 0.5).
 	if (DrainingMe != nullptr && GetTechnoType()->ResourceDestination // +0x1D0; +0x5ED
-		&& Unsorted::CurrentFrame % RulesClass::Instance->DrainMoneyFrameDelay == 0) { // +0x314
-		int amount = RulesClass::Instance->DrainMoneyAmount; // +0x318
+		&& Unsorted::CurrentFrame
+				% (Library::Points ? Library::Delta6::Drain_Delay(DrainingMe, RulesClass::Instance->DrainMoneyFrameDelay)
+								   : RulesClass::Instance->DrainMoneyFrameDelay)
+			== 0) { // +0x314
+		int amount = Library::Points ? Library::Delta6::Drain_Amount(DrainingMe, RulesClass::Instance->DrainMoneyAmount)
+									 : RulesClass::Instance->DrainMoneyAmount; // +0x318
 		if (Owner->Available_Money() < amount) { // IHouse slot 6 (+0x24 interface)
 			amount = Owner->Available_Money();
 		}
 		Owner->TakeMoney(amount); // 0x4F9790
 		DrainingMe->Owner->GiveMoney(amount); // 0x4F9950
+		if (Library::Points) {
+			Library::Delta6::Drained(DrainingMe, this, amount);
+		}
 	}
 	// A drain on an ally's object stops: its animation goes, the drained
 	// object forgets this and its owner rechecks power.

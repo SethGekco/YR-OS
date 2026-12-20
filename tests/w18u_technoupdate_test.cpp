@@ -5,7 +5,8 @@
 // byte counter at +0x41E, targets given up (a mission that does not fight,
 // a fire error every sixteenth frame, a target out of reach), the house's
 // self-healing, sensing in a cloaking field, damage sparks (their random
-// draws) and the end of an EMP. Each case sets the vehicle up so the other
+// draws) and the end of an EMP; Library Delta 6's drain per drainer type
+// and its credits shown. Each case sets the vehicle up so the other
 // steps of the frame do nothing: the targeting and mission timers run, the
 // health is full, the frame number avoids the periodic steps. Expected
 // values by hand from the pseudocode and the disassembly.
@@ -20,6 +21,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/gamma7.h"
 #include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
@@ -294,6 +297,74 @@ void TestDrain(Rig & r)
 	Check("drain: an ally's object is let go", r.Unit.DrainTarget == nullptr && r.Victim.DrainingMe == nullptr
 		&& r.House.RecheckPower);
 	r.Victim.Owner = &r.Enemy;
+
+	// LIBRARY Delta6 DrainMoneyFrameDelay=, DrainMoneyAmount=,
+	// DrainMoneyDisplay= and .OnTarget= on the drainer's type (Phobos 0.5).
+	UnitTypeClass & disc = *new UnitTypeClass("W18DISC"); // kept
+	disc.Strength = 100;
+	UnitTypeClass & quiet = *new UnitTypeClass("W18QUIET"); // kept
+	quiet.Strength = 100;
+	CCINIClass ini;
+	ini.WriteString("W18QUIET", "DrainMoneyFrameDelay", "0");
+	ini.WriteString("W18QUIET", "DrainAnimationType", "none");
+	ini.WriteString("W18DISC", "DrainAnimationType", "W18GLOW");
+	ini.WriteString("W18DISC", "DrainMoneyFrameDelay", "7");
+	ini.WriteString("W18DISC", "DrainMoneyAmount", "20");
+	ini.WriteString("W18DISC", "DrainMoneyDisplay", "yes");
+	ini.WriteString("W18DISC", "DrainMoneyDisplay.OnTarget", "yes");
+	auto const read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(&disc, &ini);
+		Library::Read_Techno_Type(&quiet, &ini);
+	};
+	read(Library::Id::Delta5);
+	Arm(r);
+	r.Victim.Type = &disc;
+	r.Type.ResourceDestination = true;
+	r.Unit.DrainingMe = &r.Victim;
+	r.House.Balance = 100;
+	Unsorted::CurrentFrame = 600;
+	Run(r);
+	Check("delta5: [CombatDamage]'s 100 frames and 50", r.House.Balance == 50 && r.Enemy.Balance == 50);
+	read(Library::Id::Delta6);
+	HouseClass::CurrentPlayer = &r.Enemy;
+	int const texts = Library::Gamma7::Cash_Texts();
+	Unsorted::CurrentFrame = 707;
+	Run(r);
+	Check("delta6: the disc's own 7 frames and 20", r.House.Balance == 30 && r.Enemy.Balance == 70);
+	int amount = 0;
+	unsigned color = 0;
+	CheckIs("delta6: shown over the disc and the refinery", Library::Gamma7::Cash_Texts(), texts + 2);
+	Check("delta6: the refinery's last, less 20", Library::Gamma7::Last_Shown_Text(&amount, &color) && amount == -20);
+	Unsorted::CurrentFrame = 712;
+	Run(r);
+	Check("delta6: not on a frame off its delay", r.House.Balance == 30 && r.Enemy.Balance == 70);
+	r.House.Balance = 5;
+	Unsorted::CurrentFrame = 714;
+	Run(r);
+	Check("delta6: what the owner has", r.House.Balance == 0 && r.Enemy.Balance == 75);
+	Check("delta6: within 15 frames: added to the texts", Library::Gamma7::Cash_Texts() == texts + 2
+		&& Library::Gamma7::Last_Shown_Text(&amount, &color) && amount == -25);
+	Unsorted::CurrentFrame = 763; // past the 15 frames: a new text if any
+	Run(r);
+	CheckIs("delta6: nothing left to drain: no text", Library::Gamma7::Cash_Texts(), texts + 2);
+	AnimTypeClass stock;
+	Check("delta6: DrainAnimationType= named", Library::Delta6::Drain_Anim(&r.Victim, &stock) != nullptr
+		&& Library::Delta6::Drain_Anim(&r.Victim, &stock) != &stock);
+	r.Victim.Type = &quiet;
+	CheckIs("delta6: a delay below 1 is 1", Library::Delta6::Drain_Delay(&r.Victim, 100), 1);
+	Check("delta6: DrainAnimationType=none: none", Library::Delta6::Drain_Anim(&r.Victim, &stock) == nullptr);
+	CheckIs("delta6: no amount given: [CombatDamage]'s", Library::Delta6::Drain_Amount(&r.Victim, 50), 50);
+	r.Victim.Type = &r.OtherType;
+	Check("delta6: a type with none: [CombatDamage]'s", Library::Delta6::Drain_Anim(&r.Victim, &stock) == &stock
+		&& Library::Delta6::Drain_Delay(&r.Victim, 100) == 100);
+	HouseClass::CurrentPlayer = nullptr;
+	Library::Clear();
+	r.Unit.DrainingMe = nullptr;
+	r.Victim.Type = &r.OtherType;
+	r.Type.ResourceDestination = false;
 }
 
 void TestTimers(Rig & r)

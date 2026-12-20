@@ -14,6 +14,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -135,6 +136,8 @@ void Game::Init_Commands()
 		Library::Delta3::Add_Debug_Commands();
 		// LIBRARY Delta4 Toggle Designator Range (Phobos 0.4).
 		Library::Delta4::Add_Commands();
+		// LIBRARY Delta6 Deselect Object, Deselect 5 Objects (Phobos 0.5).
+		Library::Delta6::Add_Commands();
 	}
 
 	Load_Keyboard_Settings(); // 0x533D20; the answer dropped
