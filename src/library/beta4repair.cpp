@@ -8,6 +8,7 @@
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "ini/cciniclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
@@ -46,6 +47,20 @@ bool Tech_Anim_Down(BuildingClass const * building, int slot)
 	}
 	BuildingTypeClass const * const type = building->Type;
 	return type->NeedsEngineer && !building->HasEngineer && !type->Powered && type->BuildingAnim[slot].Powered;
+}
+
+bool Erased_Quiet(BuildingClass const * building)
+{
+	return (Fix(39) || NPSE2()) && building != nullptr && building->IsBeingWarpedOut();
+}
+
+bool Pip_Kept(CCINIClass * ini, char const * section, char const * key)
+{
+	if (!Fix(88) || ini == nullptr) {
+		return false;
+	}
+	char value[0x20];
+	return ini->ReadString(section, key, "", value, sizeof(value)) < 1;
 }
 
 } // namespace Beta4

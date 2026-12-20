@@ -5,6 +5,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/beta4.h"
 #include "library/gamma11.h"
 #include "library/library.h"
 #include "techno/technoclass.h"
@@ -95,9 +96,14 @@ bool Sensor_Stop(BuildingClass const * building, unsigned * house, int * range)
 	return true;
 }
 
+bool Sensors_Tracked()
+{
+	return In_Series() || Beta4::Fix(12);
+}
+
 void Update_Sensor(BuildingClass * building)
 {
-	if (!In_Series() || building == nullptr || building->Type == nullptr || !building->Type->SensorArray) {
+	if (!Sensors_Tracked() || building == nullptr || building->Type == nullptr || !building->Type->SensorArray) {
 		return;
 	}
 	bool const wanted = Wanted(building);

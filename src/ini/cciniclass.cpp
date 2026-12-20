@@ -1,6 +1,7 @@
 #include "ini/cciniclass.h"
 
 #include "library/alpha2.h"
+#include "library/beta4.h"
 #include "library/gamma4.h"
 #include "library/library.h"
 #include "platform/stricmp.h"
@@ -178,6 +179,11 @@ int CCINIClass::ReadPip(char const * section, char const * key, int defaultIndex
 		int pip = 0;
 		if (Library::Gamma4::Read_Pip(this, section, key, defaultIndex, pip)) {
 			return pip;
+		}
+		// LIBRARY Beta4 fix 88 (NPatch Extended): a key left out keeps the
+		// pip.
+		if (Library::Beta4::Pip_Kept(this, section, key)) {
+			return defaultIndex;
 		}
 	}
 	// The default indexes the name table unchecked.

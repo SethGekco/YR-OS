@@ -1030,8 +1030,9 @@ void BuildingClass::SensorArrayActivate(CellStruct cell)
 {
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma5 sensor arrays (Ares 0.5): on once, the owner and
-		// the range kept for switching off.
-		if (Library::Gamma5::In_Series()) {
+		// the range kept for switching off. LIBRARY Beta4 fix 12 (NPatch
+		// Extended): the same, so a powered array senses while powered.
+		if (Library::Gamma5::Sensors_Tracked()) {
 			unsigned house = 0;
 			int range = 0;
 			if (Library::Gamma5::Sensor_Start(this, &house, &range)) {
@@ -1059,8 +1060,8 @@ void BuildingClass::SensorArrayDeactivate(CellStruct cell)
 {
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma5 sensor arrays (Ares 0.5): off with the owner and
-		// range it went on with.
-		if (Library::Gamma5::In_Series()) {
+		// range it went on with (Beta 4's fix 12 too).
+		if (Library::Gamma5::Sensors_Tracked()) {
 			unsigned house = 0;
 			int range = 0;
 			if (Library::Gamma5::Sensor_Stop(this, &house, &range)) {

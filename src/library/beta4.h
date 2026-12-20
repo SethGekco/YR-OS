@@ -428,6 +428,15 @@ bool Aircraft_Self_Heals(TechnoClass const * techno);
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Tech_Anim_Down(BuildingClass const * building, int slot);
 
+// Batch 20 (beta4repair.cpp; fix 12 is Ares's tracking, gamma5sensors.cpp's
+// Sensors_Tracked). Fix 39: a building being erased by a Chrono Legionnaire
+// does not put up its SuperLowPower animation as its power goes (EMP
+// still does; NPSE 2.0's "frozen ones no longer" too). Fix 88: a Pip= or
+// OccupyPip= left out keeps the type's pip (gamemd looks the pip's value
+// up as an index into its names: green turned yellow).
+bool Erased_Quiet(BuildingClass const * building);
+bool Pip_Kept(CCINIClass * ini, char const * section, char const * key);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 

@@ -147,6 +147,9 @@ void Read_Sensor_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Sensor_Start(BuildingClass const * building, unsigned * house, int * range);
 bool Sensor_Stop(BuildingClass const * building, unsigned * house, int * range);
 void Update_Sensor(BuildingClass * building);
+// Whether the arrays are tracked as above: the series, or Beta 4's fix 12
+// (NPatch Extended: a powered array senses while powered, RA2's).
+bool Sensors_Tracked();
 int Sensor_Radius(BuildingTypeClass const * type);
 bool Sensor_Warns(TechnoClass const * techno);
 void Sensor_Eva(int detection);

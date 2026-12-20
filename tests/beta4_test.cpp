@@ -11,8 +11,8 @@
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
 // batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12),
 // batch 13 (TestBatch13), batch 14 (TestBatch14), batch 15 (TestBatch15),
-// batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18) and
-// batch 19 (TestBatch19).
+// batch 16 (TestBatch16), batch 17 (TestBatch17), batch 18 (TestBatch18),
+// batch 19 (TestBatch19) and batch 20 (TestBatch20).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -39,6 +39,7 @@
 #include "library/beta3.h"
 #include "library/beta4.h"
 #include "library/gamma1.h"
+#include "library/gamma5.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
@@ -1694,6 +1695,46 @@ void TestBatch19()
 	Library::Clear();
 }
 
+// Batch 20: sensor, erase and pip fixes (12, 39, 88).
+void TestBatch20()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BuildingTypeClass & tankType = *new BuildingTypeClass("B4ERASED"); // kept
+	FakeBuilding tank;
+	tank.Type = &tankType;
+	tank.Owner = &side;
+	CCINIClass rules;
+	rules.WriteString("B4PIPGI", "Strength", "125");
+	rules.WriteString("B4PIPSET", "Pip", "red");
+
+	Library::Clear();
+	tank.BeingWarpedOut = true;
+	Check("unchosen: gamemd's", !Library::Gamma5::Sensors_Tracked() && !Library::Beta4::Erased_Quiet(&tank)
+		&& !Library::Beta4::Pip_Kept(&rules, "B4PIPGI", "Pip"));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 12: Ares's sensor tracking", Library::Gamma5::Sensors_Tracked() == npext);
+		tank.BeingWarpedOut = true;
+		Check("fix 39: no power-off art while erased", Library::Beta4::Erased_Quiet(&tank));
+		tank.BeingWarpedOut = false;
+		Check("fix 39: an EMP or power loss as before", !Library::Beta4::Erased_Quiet(&tank));
+		Check("fix 88: no Pip= keeps the pip", Library::Beta4::Pip_Kept(&rules, "B4PIPGI", "Pip") == npext);
+		Check("fix 88: a Pip= is read", !Library::Beta4::Pip_Kept(&rules, "B4PIPSET", "Pip"));
+		if (npext) {
+			// The reader itself: green (1) kept, not the name at index 1.
+			CheckIs("fix 88: the reader keeps green", rules.ReadPip("B4PIPGI", "Pip", 1), 1);
+			CheckIs("fix 88: a named pip", rules.ReadPip("B4PIPSET", "Pip", 1), 4);
+		}
+	}
+	Library::Clear();
+	CheckIs("unchosen: gamemd's index quirk (green read as yellow)", rules.ReadPip("B4PIPGI", "Pip", 1), 2);
+}
+
 } // namespace
 
 int main()
@@ -1917,6 +1958,7 @@ int main()
 	TestBatch17();
 	TestBatch18();
 	TestBatch19();
+	TestBatch20();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

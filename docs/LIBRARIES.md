@@ -585,7 +585,7 @@ followed and the row says so.
 | Fix 9. The AI's nukes and storms ignore cloaked units | fix | built 12-20 (Gamma 1's, HouseClass::PickIonCannonTarget): Beta 4, 5. Not checked in a game |
 | Fix 10. No guard order on enemy harvesters | fix | built 12-20 (Gamma 1's, Game::GuardSelected: only the player's own units take it): Beta 4, 5. Not checked in a game |
 | Fix 11. A Chronosphere put on hold (low power, infiltrated) after its source is picked cannot pick a target; low power cancels the warp | fix | built 12-20 (beta4shared.cpp; SuperClass::SetOnHold): a Chronosphere put on hold while its owner (the player) aims the ChronoWarp drops the aim and the source's animation, so no target can be picked. Beta 4 to 6. Not checked in a game |
-| Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | planned |
+| Fix 12. SensorArray=yes Powered=yes buildings detect cloaked units while powered (RA2's, lost in YR) | fix | built 12-20 (Ares's sensor tracking, gamma5sensors.cpp's Sensors_Tracked; BuildingClass::SensorArrayActivate/Deactivate and Update): a Powered=yes SensorArray senses while powered, off when it loses power and on again when power returns, over its SensorsSight both ways. Beta 4 and 5. Not checked in a game |
 | Fix 13. Every air unit fires its DeathWeapon when it hits the ground (helicopters too, not only BalloonHover) | fix | built 12-20 (beta4fire.cpp; UnitClass::Receive_Notice's crash landing): a crashable vehicle that is no BalloonHover (a helicopter) fires its DeathWeapon after its explosion. Vehicles only: an AircraftType's crash is unchanged (modelled). Beta 4 and 5. Not checked in a game |
 | Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
 | Fix 15. Spawned aircraft cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): an aircraft with a spawner. Beta 4 to 6. Not checked in a game |
@@ -612,7 +612,7 @@ followed and the row says so.
 | Fix 36. The Repair IFV repairs fighters in an airforce command | fix | planned |
 | Fix 37. The Repair IFV cannot repair Organic=yes vehicles (dolphins, squids) | fix | planned |
 | Fix 38. Irradiated infantry killed by InfDeath 1 or 2 not killed twice | fix | planned |
-| Fix 39. The chrono erase shows no power-off animation (EMP does) | fix | planned |
+| Fix 39. The chrono erase shows no power-off animation (EMP does) | fix | built 12-20 (beta4repair.cpp; BuildingClass::PowerDownAnims): a building being erased by a Chrono Legionnaire puts up no SuperLowPower animation as its power goes; EMP still does. Beta 4 to 6 (NPSE 2.0's "frozen ones no longer"). Not checked in a game |
 | Fix 40. `VoiceSecondaryEliteWeaponAttack=` defaults to VoiceSecondaryWeaponAttack= | fix | built 12-20 (beta4.cpp; TechnoClass::VoiceAttack): with the obsolete VoicePrimaryWeaponAttack= and VoicePrimaryEliteWeaponAttack= no longer used (the primary answers VoiceAttack=); Beta 4 and 5. Sound untested |
 | Fix 41. Human players' units cannot target iron-curtained units | fix | built 12-20 (beta4.cpp; TechnoClass::GetFireError): Beta 4 and 5. Not checked in a game |
 | Fix 42. The AI's prism and tesla towers do not stick charging under fire; AI units do not dither between attackers | fix | built 12-20 (beta4score.cpp; TechnoClass::ReceiveDamage's retaliation): a computer player's object under fire keeps a living target still in reach instead of turning on each attacker, so a charging prism or tesla tower is not reset and units do not switch back and forth. Beta 4 to 6. Not checked in a game |
@@ -659,7 +659,7 @@ followed and the row says so.
 | Fix 85. The AI's Magnetron cannot lift from out of range | fix | planned |
 | Fix 86. Secret Lab boons: even odds, no empty lab while boons remain, no duplicates | fix | built 12-20 (Gamma 1's ScenarioClass::Assign_Secret_Labs): Beta 4, 5. Not checked in a game |
 | Fix 87. The AI's repair vehicles repair friendly units | fix | planned |
-| Fix 88. An infantry type redefined by a map or mode without Pip=/OccupyPip= shows the right pip | fix | planned |
+| Fix 88. An infantry type redefined by a map or mode without Pip=/OccupyPip= shows the right pip | fix | built 12-20 (beta4repair.cpp; CCINIClass::ReadPip): a Pip= or OccupyPip= left out keeps the type's pip (gamemd looks the value up as an index into its names, so green turned yellow); Ares's Gamma 4 reader does the same. Beta 4 and 5. Not checked in a game |
 | Fix 89. Repair, sell or a group key deselects a picked superweapon | fix | built 12-20 (beta4shared.cpp; DisplayClass::SetRepairMode, SetSellMode, the group keys' Modes_Off): turning repair or sell on, or a group key, drops the superweapon being aimed. Beta 4 to 6. Not checked in a game |
 | Fix 90. Held scroll keys stop while battlefield control is offline | fix | planned |
 | Fix 91. An elite Boomer's cruise missile stays elite | fix | built 12-20 (beta4fire.cpp; SpawnManagerClass::Update's launch): a MissileSpawn missile takes its carrier's rank when that is higher. Beta 4 and 5. Not checked in a game |

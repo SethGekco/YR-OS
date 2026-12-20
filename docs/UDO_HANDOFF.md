@@ -3029,3 +3029,24 @@ and 95 take Ares's rules (the same mechanism).
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 20 (sensor, erase and pip fixes)
+
+**Files:** `src/library/beta4repair.cpp`, `beta4.h`; `gamma5.h` and
+`gamma5sensors.cpp` (new `Sensors_Tracked()`: Ares's sensor tracking for
+the series or Beta 4's fix 12). Hooks: `building/buildingclass.cpp`
+(SensorArrayActivate/Deactivate ask Sensors_Tracked),
+`building/buildinganims.cpp` (PowerDownAnims' SuperLowPower),
+`ini/cciniclass.cpp` (ReadPip). Test: `beta4_test` (TestBatch20).
+
+**What it changes:** fix 12 (Beta 4, 5), fix 39 (Beta 4 to 6), fix 88
+(Beta 4, 5), as the LIBRARIES rows say.
+
+**Judgement calls:** fix 12 reuses Ares's on/off tracking (range
+SensorsSight both ways); fix 39's "power-off animation" is the
+SuperLowPower one PowerDownAnims puts up.
+
+**Checked:** 14 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

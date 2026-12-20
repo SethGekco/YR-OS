@@ -272,7 +272,9 @@ void BuildingClass::PowerDownAnims()
 			// behind.
 			AnimStates[i] = true; // +0x5B0
 			DestroyNthAnim(static_cast<BuildingAnimSlot>(i));
-			if (i == static_cast<int>(BuildingAnimSlot::SuperThree)) {
+			// LIBRARY Beta4 fix 39 (NPatch Extended): none while erased.
+			if (i == static_cast<int>(BuildingAnimSlot::SuperThree)
+				&& !(Library::Points && Library::Beta4::Erased_Quiet(this))) {
 				bool const damaged = Damaged(this);
 				BuildingTypeClass::BuildingAnimData const & low = Type->BuildingAnim[static_cast<int>(BuildingAnimSlot::SuperLowPower)];
 				char const * const name = damaged ? low.Damaged : low.Anim; // +0x14AC, +0x149C
