@@ -590,7 +590,7 @@ followed and the row says so.
 | Fix 14. Magnetic, radiation, sonic and NPatch beams take their FLH, AmbientDamage and Warhead from the weapon fired, not the Primary | fix | planned |
 | Fix 15. Spawned aircraft cannot be selected | fix | built 12-20 (beta4select.cpp; TechnoClass::CanBeSelectedNow): an aircraft with a spawner. Beta 4 to 6. Not checked in a game |
 | Fix 16. Alternative factory exits from every building with the same Factory= and Naval=, not only the same type | fix | built 12-20 (Gamma 1's, BuildingClass::KickOutUnit): Beta 4, 5. Not checked in a game |
-| Fix 17. Shipyards take no land rally point | fix | planned |
+| Fix 17. Shipyards take no land rally point | fix | built 12-20 (beta4small.cpp; BuildingClass::SetRallypoint): a Naval factory looks for its rally point as a ship (Float, Water zone). Beta 4 and 5. Not checked in a game |
 | Fix 18. Prism towers being built or sold do not support | fix | built 12-20 (beta4.cpp; BuildingClass::Mission_Attack's support search skips a tower on Construction or Selling): Beta 4 to 6. Not checked in a game |
 | Fix 19. Units a Magnetron lifts play no MoveSound; lifted jumpjets keep their speed and do not crash when killed; lifted helicopters make no crash sound and break up in the air | fix | built 12-20 in part (Gamma 1's, FootClass::Update: no MoveSound while lifted; Beta 4, 5). The lifted jumpjet's speed and crash and the helicopter's break-up: planned. Not checked in a game |
 | Fix 20. No stray sounds while a map loads | fix | planned |
@@ -637,22 +637,22 @@ followed and the row says so.
 | Fix 61. A Yuri Clone controlling a unit can enter vehicles again | fix | built 12-20 (beta4mind.cpp; UnitClass::ReceiveCommand's can-enter answer): a mind controller is let into a transport. Beta 4 and 5. Not checked in a game |
 | Fix 62/63. The mind-control link of a Battle Fortress in a landing craft drawn from the craft, and shown when selected | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::DrawLinks, NeedsToDrawLinks): a controller in a transport in a transport draws its links from the outermost carrier, and they show while any carrier is selected. Beta 4 and 5. Not checked in a game |
 | Fix 64. A cloaked mind-controlled unit has no ring | fix | built 12-20 (beta4mind.cpp; TechnoClass::Update): the ring hidden while it cloaks or is cloaked, shown again uncloaked. Beta 4 and 5. Not checked in a game |
-| Fix 65. A building at exactly half health plays BuildingDamageSound | fix | planned |
+| Fix 65. A building at exactly half health plays BuildingDamageSound | fix | built 12-20 (beta4small.cpp; BuildingClass::ReceiveDamage): damage that leaves a building at exactly half its strength turns it yellow (BuildingDamageSound, thicker smoke). Beta 4 and 5. Not checked in a game |
 | Fix 66. Garrison experience to the soldier who fired | fix | planned |
 | Fix 67. The 1% and 2% condition-yellow rounding (1%: no retaliation, no passive acquiring; 2%: no passive acquiring) | fix | built 12-20 (beta4.cpp; TechnoClass::CanAutoTargetObject and CanRetaliateToAttacker compare Verses with the doubles 0.01 and 0.02, not the floats; RockPatch's EVerses kept): Beta 4, 5. Not checked in a game |
 | Fix 68. An engineer capturing a mind-controlled building breaks the link | fix | built 12-20 (beta4mind.cpp; the engineer's capture, beside Phobos's): freed from its controller first. Beta 4 and 5. Not checked in a game |
 | Fix 69. Tanya and SEALs on water do not go prone | fix | planned |
 | Fix 70. MindClearedSound only for the controller's or the unit's owner | fix | built 12-20 (beta4mind.cpp; CaptureManagerClass::FreeUnit): played only when the player is the controller's, the unit's or its first house. Beta 4 and 5. Not checked in a game |
-| Fix 71. The Industrial Plant does not discount Organic=yes vehicles | fix | planned |
+| Fix 71. The Industrial Plant does not discount Organic=yes vehicles | fix | built 12-20 (beta4small.cpp; HouseClass::GetFactoryPlantCostMultiplier): no discount for an Organic=yes vehicle. Beta 4 and 5. Not checked in a game |
 | Fix 72. NavalTargeting=6 units cannot attack open water | fix | planned |
 | Fix 73. A sold firing Gatling cannon stops its sound | fix | planned |
 | Fix 74/75. A Magnetron stopped (S) drops the lifted unit; no lifting without a drawn beam | fix | planned |
-| Fix 76. Skirmish "no superweapons" does not carry into a campaign | fix | planned |
+| Fix 76. Skirmish "no superweapons" does not carry into a campaign | fix | built 12-20 (beta4small.cpp; the two superweapon-allowed tests): a campaign has its superweapons whatever the last skirmish chose. Beta 4 and 5. Not checked in a game |
 | Fix 77. LandTargeting=1 submarines and dolphins cannot attack trees | fix | planned |
 | Fix 78. Type select on buildings; every war factory of any side together; Cloning Vats count as barracks | fix | planned |
 | Fix 79. Screen shake does not carry into the next game | fix | built 12-20 (beta4.cpp; ScenarioClass::Clear_Scenario zeroes MapClass's ScreenShakeX/Y): Beta 4, 5. Not checked in a game |
 | Fix 80. Psychic Dominator kills by buildings counted | fix | planned |
-| Fix 81. "Base under attack" when a building gets C4 | fix | planned |
+| Fix 81. "Base under attack" when a building gets C4 | fix | built 12-20 (beta4small.cpp; BuildingClass::ReceiveDamage's delayed kill): a planted C4 announces the attack (HouseClass::BuildingUnderAttack). Beta 4 and 5. Not checked in a game |
 | Fix 82. Units that start veteran show AltCameo | fix | built 12-20 (Gamma 1's TechnoTypeClass::GetCameo: the country's veteran lists and an infiltrated factory): Beta 4, 5. Not checked in a game |
 | Fix 83. An infiltrated war factory does not switch naval cameos | fix | built 12-20 (with fix 82, Gamma 1's: naval units excepted): Beta 4, 5. Not checked in a game |
 | Fix 84. Arcing SubjectToCliffs=no projectiles can hit units on high bridges | fix | planned |

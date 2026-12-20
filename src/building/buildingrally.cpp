@@ -8,6 +8,7 @@
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/beta4.h"
 #include "library/delta4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -28,6 +29,13 @@ void BuildingClass::SetRallypoint(CellStruct const * cell, bool playEffect)
 	if (Type->Naval) { // +0xCCE
 		speedType = 6; // Amphibious
 		movementZone = MovementZone::AmphibiousCrusher;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Beta4 fix 17 (NPatch Extended): on water only.
+		if (Library::Beta4::Water_Rally(this)) {
+			speedType = 5; // Float
+			movementZone = MovementZone::Water;
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Delta4 (Phobos 0.4): a WaterBound one's vehicle's.

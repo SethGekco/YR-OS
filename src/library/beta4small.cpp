@@ -1,0 +1,48 @@
+// Library Beta 4 to Beta 6: NPatch Extended's small base fixes (17 a
+// shipyard's rally point on water, 65 the damage sound at exactly half
+// health, 71 no Industrial Plant discount for Organic vehicles, 76
+// superweapons in a campaign after a skirmish without them, 81 a planted
+// C4 announced); beta4.h.
+
+#include "library/beta4.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "session/sessionclass.h"
+#include "types/technotypeclass.h"
+
+namespace Library {
+namespace Beta4 {
+
+bool Water_Rally(BuildingClass const * building)
+{
+	return Fix(17) && building != nullptr && building->Type->Naval;
+}
+
+bool Reaches_Half(BuildingClass const * building, int applied)
+{
+	if (!Fix(65) || building == nullptr || applied <= 0) {
+		return false;
+	}
+	int const half = building->Type->Strength >> 1;
+	return building->Health == half && building->Health + applied > half;
+}
+
+bool Plant_Skips(TechnoTypeClass const * type)
+{
+	return Fix(71) && type != nullptr && type->WhatAmI() == AbstractType::UnitType && type->Organic;
+}
+
+bool Campaign_Super_Weapons()
+{
+	return Fix(76) && SessionClass::Instance.GameMode == 0; // 0xA8B238
+}
+
+bool C4_Alarm(BuildingClass const * building, ObjectClass const * attacker)
+{
+	return Fix(81) && building != nullptr && attacker != nullptr && !building->Type->Insignificant
+		&& !building->IsStrange();
+}
+
+} // namespace Beta4
+} // namespace Library

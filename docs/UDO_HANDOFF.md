@@ -2892,3 +2892,23 @@ carrier's rank at launch.
 checked in a game.
 
 **Port:** yes.
+
+## 2026-12-20: NPatch Extended batch 13 (small base fixes)
+
+**Files:** new `src/library/beta4small.cpp`; `beta4.h`. Hooks:
+`building/buildingrally.cpp` (SetRallypoint's speed and zone),
+`building/buildingdamage.cpp` (exactly half; the PostMortem case),
+`house/houseclass.cpp` (GetFactoryPlantCostMultiplier),
+`house/housediplomacy.cpp` and `house/houseproduction.cpp` (the
+superweapon-allowed tests). Test: `beta4_test` (TestBatch13).
+
+**What it changes:** fixes 17, 65, 71, 76, 81 (Beta 4, 5), as the
+LIBRARIES rows say.
+
+**Judgement calls:** fix 65 reports NowYellow (so the smoke thickens
+too); fix 81 announces when the delayed kill is set.
+
+**Checked:** 10 touched tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes.

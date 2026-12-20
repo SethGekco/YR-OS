@@ -156,6 +156,10 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 			if (result != DamageState::Unaffected) {
 				Library::Beta4::Penetrate(this, warhead, attacker);
 			}
+			// LIBRARY Beta4 fix 65 (NPatch Extended): exactly half is yellow.
+			if (result == DamageState::Unchanged && Library::Beta4::Reaches_Half(this, *damage)) {
+				result = DamageState::NowYellow;
+			}
 		}
 		switch (result) {
 		case DamageState::NowYellow:
@@ -238,6 +242,12 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 			break;
 		}
 		case DamageState::PostMortem:
+			if constexpr (Library::Points) {
+				// LIBRARY Beta4 fix 81 (NPatch Extended): a planted C4.
+				if (Library::Beta4::C4_Alarm(this, attacker)) {
+					Owner->BuildingUnderAttack(this); // 0x4F93E0
+				}
+			}
 			return result;
 		default:
 			break;

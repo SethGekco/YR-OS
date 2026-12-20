@@ -9,7 +9,8 @@
 // batch 4 (TestBatch4), batch 5 (TestBatch5*),
 // batch 6 (TestBatch6), batch 7 (TestBatch7),
 // batch 8 (TestBatch8), batch 9 (TestBatch9),
-// batch 10 (TestBatch10), batch 11 (TestBatch11) and batch 12 (TestBatch12).
+// batch 10 (TestBatch10), batch 11 (TestBatch11), batch 12 (TestBatch12) and
+// batch 13 (TestBatch13).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -39,6 +40,7 @@
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "session/sessionclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/warheadtypeclass.h"
@@ -1225,6 +1227,68 @@ void TestBatch12()
 	RulesClass::Instance->VeteranROF = savedRof;
 }
 
+// Batch 13: small base fixes (17, 65, 71, 76, 81).
+void TestBatch13()
+{
+	static HouseTypeClass sideType;
+	HouseClass & side = *new HouseClass; // kept
+	side.Type = &sideType;
+	BuildingTypeClass & yardType = *new BuildingTypeClass("B4YARD"); // kept
+	yardType.Naval = true;
+	yardType.Strength = 1000;
+	BuildingTypeClass & plantType = *new BuildingTypeClass("B4PLANT"); // kept
+	plantType.Strength = 1000;
+	BuildingTypeClass & postType = *new BuildingTypeClass("B4POST"); // kept
+	postType.Insignificant = true;
+	UnitTypeClass & squidType = *new UnitTypeClass("B4SQUID"); // kept
+	squidType.Organic = true;
+	UnitTypeClass & tankType = *new UnitTypeClass("B4TANKP"); // kept
+	FakeBuilding yard;
+	yard.Type = &yardType;
+	yard.Owner = &side;
+	FakeBuilding plant;
+	plant.Type = &plantType;
+	plant.Owner = &side;
+	FakeBuilding post;
+	post.Type = &postType;
+	post.Owner = &side;
+	FakeUnit tanya;
+	tanya.Type = &tankType;
+	tanya.Owner = &side;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	plant.Health = 500;
+
+	Library::Clear();
+	Check("unchosen: gamemd's", !Library::Beta4::Water_Rally(&yard) && !Library::Beta4::Reaches_Half(&plant, 10)
+		&& !Library::Beta4::Plant_Skips(&squidType) && !Library::Beta4::Campaign_Super_Weapons()
+		&& !Library::Beta4::C4_Alarm(&plant, &tanya));
+
+	for (Library::Id id : {Library::Id::Beta4, Library::Id::Beta6}) {
+		Library::Clear();
+		Library::Select(id);
+		bool const npext = id == Library::Id::Beta4;
+		Check("fix 17: a shipyard's rally on water", Library::Beta4::Water_Rally(&yard) == npext);
+		Check("fix 17: another factory's as before", !Library::Beta4::Water_Rally(&plant));
+		plant.Health = 500;
+		Check("fix 65: down to exactly half", Library::Beta4::Reaches_Half(&plant, 10) == npext);
+		Check("fix 65: already half before", !Library::Beta4::Reaches_Half(&plant, 0));
+		plant.Health = 501;
+		Check("fix 65: above half", !Library::Beta4::Reaches_Half(&plant, 10));
+		Check("fix 71: no discount for a squid", Library::Beta4::Plant_Skips(&squidType) == npext);
+		Check("fix 71: a tank's discount", !Library::Beta4::Plant_Skips(&tankType));
+		SessionClass::Instance.GameMode = 0;
+		Check("fix 76: a campaign has them", Library::Beta4::Campaign_Super_Weapons() == npext);
+		SessionClass::Instance.GameMode = 1;
+		Check("fix 76: a skirmish's choice stands", !Library::Beta4::Campaign_Super_Weapons());
+		Check("fix 81: the C4 announced", Library::Beta4::C4_Alarm(&plant, &tanya) == npext);
+		Check("fix 81: not without a planter", !Library::Beta4::C4_Alarm(&plant, nullptr));
+		Check("fix 81: not for an insignificant one", !Library::Beta4::C4_Alarm(&post, &tanya));
+	}
+	Library::Clear();
+	SessionClass::Instance.GameMode = savedMode;
+}
+
 } // namespace
 
 int main()
@@ -1441,6 +1505,7 @@ int main()
 	TestBatch10();
 	TestBatch11();
 	TestBatch12();
+	TestBatch13();
 	Library::Clear();
 	Check("unchosen: gamemd's sharing", !Library::Beta4::Share_Experience(&prey, &puppet, 600));
 	CCINIClass::INI_Rules = savedRules;

@@ -11,6 +11,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/gamma12.h"
 #include "library/gamma6.h"
@@ -446,7 +447,7 @@ void HouseClass::AISupers()
 
 		SuperClass * const granted = Supers.Items[index];
 		// LIBRARY Gamma6 (Ares 0.8): campaigns keep their super weapons.
-		if (granted->Type->DisableableFromShell && !(Library::Points ? Library::Gamma6::Super_Weapons_Allowed() : Unsorted::SWAllowed)) { // type +0xE7; 0xA8B263
+		if (granted->Type->DisableableFromShell && !(Library::Points ? Library::Gamma6::Super_Weapons_Allowed() || Library::Beta4::Campaign_Super_Weapons() : Unsorted::SWAllowed)) { // type +0xE7; 0xA8B263
 			continue;
 		}
 		if (!given) {

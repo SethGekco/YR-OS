@@ -9,6 +9,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "library/alpha8.h"
+#include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
 #include "library/gamma1.h"
@@ -554,7 +555,8 @@ double HouseClass::GetFactoryPlantCostMultiplier(TechnoTypeClass const * type) c
 	case AbstractType::InfantryType:
 		return static_cast<double>(CostInfantryMult);
 	case AbstractType::UnitType:
-		return static_cast<double>(CostUnitsMult);
+		// LIBRARY Beta4 fix 71 (NPatch Extended): none for an Organic one.
+		return Library::Points && Library::Beta4::Plant_Skips(type) ? 1.0 : static_cast<double>(CostUnitsMult);
 	case AbstractType::BuildingType:
 		if (static_cast<BuildingTypeClass const *>(type)->BuildCat == 5) {
 			return static_cast<double>(CostDefensesMult);

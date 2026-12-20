@@ -344,6 +344,18 @@ int Particle_Rof(TechnoClass const * techno, WeaponTypeClass const * weapon);
 void Missile_Rank(TechnoClass const * carrier, AircraftClass * missile);
 void Reset_Fire();
 
+// Batch 13 (beta4small.cpp). Fix 17: a Naval factory's rally point found
+// as a ship's (Float, Water). Fix 65: a building whose damage leaves it
+// at exactly half its strength turns yellow (BuildingDamageSound).
+// Fix 71: no Industrial Plant discount for an Organic=yes vehicle.
+// Fix 76: superweapons in a campaign whatever the last skirmish chose.
+// Fix 81: a planted C4 (a delayed kill) announces the attack.
+bool Water_Rally(BuildingClass const * building);
+bool Reaches_Half(BuildingClass const * building, int applied);
+bool Plant_Skips(TechnoTypeClass const * type);
+bool Campaign_Super_Weapons();
+bool C4_Alarm(BuildingClass const * building, ObjectClass const * attacker);
+
 // Forgets every key read (Library::Clear).
 void Reset();
 
