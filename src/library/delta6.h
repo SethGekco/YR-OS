@@ -11,6 +11,8 @@ class AbstractClass;
 class BulletTypeClass;
 class CCINIClass;
 class FootClass;
+class AirstrikeClass;
+class ObjectClass;
 class CellClass;
 class HouseClass;
 class INIClass;
@@ -109,6 +111,11 @@ void Keep_Selected(TechnoClass * techno, bool wasSelected);
 // objects (trees) hold, which are no soldier's (delta6fixes.cpp); 0 before
 // Delta 6.
 unsigned Tree_Bits(CellClass const * cell);
+
+// A building's air strike that is its own (an AirstrikeTeam= type's,
+// made at its birth) and not aimed at it: no laser tint (delta6fixes.cpp);
+// gamemd tints the building for any; false before Delta 6.
+bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike);
 
 // Each file's state, emptied by Reset.
 void Reset_Airstrike();

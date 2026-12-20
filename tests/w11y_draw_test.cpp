@@ -306,6 +306,18 @@ void Test_DrawIt()
 	building.BuildingClass::DrawIt(&location, &bounds);
 	drawn();
 	Check("draw: the air strike's target, the light doubled", draws.size() == 1 && draws[0].Brightness == 1240);
+	// LIBRARY Delta6 (Phobos 0.5's fix): the tint only for the strike's
+	// target, not for its owner (an AirstrikeTeam= building's own).
+	Library::Select(Library::Id::Delta6);
+	building.AirstrikeTintStage = 0;
+	Drawing::ColorMode = 0;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	strike.Target = nullptr;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	drawn();
+	Check("delta6: tinted as the target, not as the owner", draws.size() == 2 && draws[0].Tint == 0x4205
+		&& draws[1].Tint == 0);
+	Library::Clear();
 	strike.Target = nullptr;
 	building.AirstrikeTintStage = 0;
 	Drawing::ColorMode = oldMode;

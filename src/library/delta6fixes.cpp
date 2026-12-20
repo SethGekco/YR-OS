@@ -21,6 +21,7 @@
 
 #include "library/delta6.h"
 
+#include "airstrike/airstrikeclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
@@ -56,6 +57,11 @@ bool Quiet_Hit(HouseClass const * owner, AbstractClass const * attacker, int dam
 		return false;
 	}
 	return damage <= 0 || owner->IsAlliedWith(attacker->GetOwningHouse());
+}
+
+bool Strike_Owner(ObjectClass const * building, AirstrikeClass const * strike)
+{
+	return In_Series() && strike != nullptr && strike->Target != building; // +0x50
 }
 
 unsigned Tree_Bits(CellClass const * cell)

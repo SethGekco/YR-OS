@@ -16,6 +16,7 @@
 #include "housetype/housetypeclass.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -111,7 +112,8 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	}
 
 	unsigned tint = 0;
-	if (Airstrike != nullptr) { // +0x294
+	// LIBRARY Delta6 (Phobos 0.5's fix): not for a strike of its own.
+	if (Airstrike != nullptr && !(Library::Points && Library::Delta6::Strike_Owner(this, Airstrike))) { // +0x294
 		tint |= TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
 	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.
@@ -340,7 +342,8 @@ void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
 	// The tint: the airstrike's laser colour, the force shield's (both
 	// [ColorAdd] entries), none on a shrouded cell.
 	unsigned tint = 0;
-	if (Airstrike != nullptr) { // +0x294
+	// LIBRARY Delta6 (Phobos 0.5's fix): not for a strike of its own.
+	if (Airstrike != nullptr && !(Library::Points && Library::Delta6::Strike_Owner(this, Airstrike))) { // +0x294
 		tint = TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
 	// LIBRARY Delta4 (Phobos 0.4): the Iron Curtain's own colour too.

@@ -1988,3 +1988,31 @@ checked in a game.
 
 **Port:** yes, with Delta 6. `Tree_Bits` walks the cell's ground object
 list.
+
+### Delta 6: an airstrike-calling building is no longer always tinted (2026-12-19)
+
+**Files:**
+- `src/building/buildingdraw.cpp` (`BuildingClass::DrawIt` 0x43D290 and
+  `BuildingClass::Draw` 0x43DA80).
+- `src/library/delta6fixes.cpp` and `src/library/delta6.h` (new
+  `Strike_Owner`).
+- `tests/w11y_draw_test.cpp` and `tests/w11l_draw_test.cpp`.
+- `docs/LIBRARIES.md` and `docs/HUMAN_TESTS.md`.
+
+**Cause.** This is a vanilla fix from Phobos 0.5's changelog.
+- `TechnoClass`'s init gives a techno of an `AirstrikeTeam=` type an
+  `AirstrikeClass` of its own, in `Airstrike` (+0x294).
+- The building that a strike is aimed at gets the same pointer.
+- Both building draws tint `LaserTargetColor` whenever the pointer is
+  set, so a building that calls airstrikes is tinted all the time.
+- The light stage and every other reader already check
+  `Airstrike->Target == this`.
+
+**What it changes in the game (Delta 6 only):** both draws tint only
+while the building's strike is aimed at the building itself.
+
+**Checked:** both draw tests pass on native and win32. Nothing was
+checked in a game.
+
+**Port:** yes, with Delta 6. The separate-pointer row ("Separated the
+AirstrikeClass pointer...") is still planned.

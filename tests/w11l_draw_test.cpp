@@ -579,6 +579,23 @@ void Test_VoxelTurret()
 	Check("tint: the air strike's colour on both", voxels.size() == 2 && voxels[0].Tint == 0x4205
 		&& voxels[1].Tint == 0x4205);
 	Clear();
+	// LIBRARY Delta6 (Phobos 0.5's fix): only the strike's target; a
+	// strike of its own aimed elsewhere leaves it untinted.
+	{
+		AirstrikeClass strike(&building);
+		building.Airstrike = &strike;
+		Library::Select(Library::Id::Delta6);
+		building.BuildingClass::Draw(At, Bounds);
+		Check("delta6 tint: its own strike, none", voxels.size() == 2 && voxels[0].Tint == 0 && voxels[1].Tint == 0);
+		Clear();
+		strike.Target = &building;
+		building.BuildingClass::Draw(At, Bounds);
+		Check("delta6 tint: the target, the colour", voxels.size() == 2 && voxels[0].Tint == 0x4205);
+		Clear();
+		Library::Clear();
+		strike.Target = nullptr;
+		building.Airstrike = nullptr;
+	}
 	// The Iron Curtain: gamemd no colour of its own (ForceShieldColor only
 	// under a force shield); Library Delta 4 (Phobos 0.4) IronCurtainColor.
 	building.Airstrike = nullptr;
