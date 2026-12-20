@@ -12,6 +12,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma2.h"
@@ -195,6 +196,11 @@ bool BuildingClass::SetOwningHouse(HouseClass * house, bool announce)
 					handOver = false;
 				}
 			}
+		}
+		// LIBRARY Delta6 BuildingRadioLink.SyncOwner=no (Phobos 0.5): the
+		// link keeps its owner and is told to leave.
+		if (handOver && Library::Points && !Library::Delta6::Syncs_Links(this)) {
+			handOver = false;
 		}
 		if (handOver) {
 			bool const tethered = link->IsTether; // +0x418

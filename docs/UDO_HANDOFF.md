@@ -4095,3 +4095,22 @@ win32. Nothing was checked in a game.
 
 **Port:** Udo's Revenge can take this as it is if it carries the Delta 3,
 Delta 4 and Delta 6 plugin files.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) BuildingRadioLink.SyncOwner
+
+**Files:** src/library/delta6keys.cpp, delta6.h;
+src/building/buildingcapture.cpp (SetOwningHouse's radio link loop);
+tests/w12a_buildingowner_test.cpp.
+
+**What:** `[General]` and a BuildingType's
+`BuildingRadioLink.SyncOwner=` (yes), read only when Delta 6 is chosen.
+No: a link gamemd would hand over (moving, at the dock or any distance
+for a weapons factory) is not; it gets NotifyLeave and NotifyUnlink like
+the others and keeps its owner.
+
+**Checked:** w12a_buildingowner_test, delta6small_test and
+gamma6_factory_test pass on native and win32. Nothing was checked in a
+game.
+
+**Port:** Udo's Revenge can take this as it is if it carries the Delta 6
+plugin files.

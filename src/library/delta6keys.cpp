@@ -36,6 +36,10 @@
 //   too, when it is not on its way (UnitClass::UpdateFiring; gamemd only
 //   once the weapon may fire again). A jumpjet's OmniFire weapon is not
 //   counted (no OmniFire.TurnToTarget= here).
+// - [General] and a BuildingType's BuildingRadioLink.SyncOwner= (yes): no,
+//   a building changing hands keeps its radio-linked units' owners; they
+//   are told to leave and unlinked as gamemd tells those that do not stand
+//   at the dock (BuildingClass::SetOwningHouse).
 // The output and the damage are whole numbers, the plant's cut (modelled).
 
 #include "library/delta6.h"
@@ -65,6 +69,8 @@ std::unordered_set<TechnoTypeClass const *> guardGiven; // DefaultToGuardArea= g
 std::unordered_set<TechnoTypeClass const *> quiet;
 std::unordered_set<TechnoTypeClass const *> bunkerAnyway; // BunkerableAnyway=yes
 bool trackGeneral = false; // [General] NoTurret.TrackTarget=
+bool syncGeneral = true;   // [General] BuildingRadioLink.SyncOwner=
+std::unordered_map<TechnoTypeClass const *, bool> syncs;
 std::unordered_map<TechnoTypeClass const *, bool> tracks;
 std::unordered_map<TechnoTypeClass const *, double> plantFactor;
 std::unordered_map<AnimTypeClass const *, bool> craters;
@@ -90,11 +96,21 @@ void Read_Keys_Rules(CCINIClass * ini)
 	BerzerkAllies = ini->ReadBool("CombatDamage", "AllowBerzerkOnAllies", BerzerkAllies);
 	GuardArea = ini->ReadBool("General", "DefaultToGuardArea", GuardArea);
 	trackGeneral = ini->ReadBool("General", "NoTurret.TrackTarget", trackGeneral);
+	syncGeneral = ini->ReadBool("General", "BuildingRadioLink.SyncOwner", syncGeneral);
 }
 
 bool Berzerk_Allies()
 {
 	return In_Series() && BerzerkAllies;
+}
+
+bool Syncs_Links(TechnoClass const * building)
+{
+	if (!In_Series() || building == nullptr) {
+		return true;
+	}
+	auto const found = syncs.find(building->GetTechnoType());
+	return found != syncs.end() ? found->second : syncGeneral;
 }
 
 bool Tracks_Target(TechnoClass const * techno)
@@ -115,6 +131,11 @@ void Read_Keys_Techno(TechnoTypeClass * type, INIClass * ini)
 {
 	if (!In_Series() || type == nullptr || ini == nullptr) {
 		return;
+	}
+	if (type->WhatAmI() == AbstractType::BuildingType && ini->Exists(type->ID, "BuildingRadioLink.SyncOwner")) {
+		auto const found = syncs.find(type);
+		syncs[type] = ini->ReadBool(type->ID, "BuildingRadioLink.SyncOwner",
+			found != syncs.end() ? found->second : syncGeneral);
 	}
 	if (type->WhatAmI() == AbstractType::UnitType && ini->Exists(type->ID, "NoTurret.TrackTarget")) {
 		auto const found = tracks.find(type);
@@ -252,6 +273,8 @@ void Reset_Keys()
 	bunkerAnyway.clear();
 	trackGeneral = false;
 	tracks.clear();
+	syncGeneral = true;
+	syncs.clear();
 	plantFactor.clear();
 	craters.clear();
 	spare.clear();

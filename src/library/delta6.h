@@ -211,6 +211,9 @@ bool Bunkerable_Anyway(TechnoClass const * techno);
 // UnitClass::UpdateFiring turns a turretless vehicle to its target while
 // it rearms.
 bool Tracks_Target(TechnoClass const * techno);
+// BuildingRadioLink.SyncOwner= ([General] and a BuildingType's, yes):
+// whether BuildingClass::SetOwningHouse hands its radio links over.
+bool Syncs_Links(TechnoClass const * building);
 int Spared_Damage(WarheadTypeClass const * warhead, int health, int damage);
 
 // A techno the current player sees as its disguise, and that disguise an

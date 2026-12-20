@@ -19,6 +19,7 @@
 #include "display/displayclass.h"
 #include "factory/factoryclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "power/powerclass.h"
 #include "radar/radareventclass.h"
@@ -828,6 +829,19 @@ void TestLinks()
 	Check("weapons factory: handed over at 64, still linked (not asked again)", far.Heard == std::vector<int>{19}
 		&& far.LastOwningHouseSet == &fx.From && building.RadioLinks.Items[0] == &far);
 	Check("weapons factory: not tethered", !building.IsTether && !far.IsTether);
+	// LIBRARY Delta6 BuildingRadioLink.SyncOwner=no (Phobos 0.5): the
+	// link keeps its owner and is told to leave.
+	CCINIClass ini;
+	ini.WriteString("General", "BuildingRadioLink.SyncOwner", "no");
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&ini);
+	far.Heard.clear();
+	int const sets = far.OwningHousesSet;
+	building.BuildingClass::SetOwningHouse(&fx.To, false);
+	Check("SyncOwner=no: told to leave, its owner kept", far.Heard == std::vector<int>{19, 23, 3}
+		&& far.OwningHousesSet == sets && building.RadioLinks.Items[0] == nullptr);
+	Library::Clear();
 	building.RadioLinks.Items[0] = nullptr;
 	fx.From.Buildings.Clear();
 	fx.To.Buildings.Clear();

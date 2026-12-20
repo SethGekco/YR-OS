@@ -2466,7 +2466,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | AutoDeath upon ownership change (0.5) | tags | planned |
 | Script Action 14004 for forcing all new actions to target only the main owner’s enemy (0.5) | tags | planned |
 | Allow merging AOE damage to buildings into one (0.5) | tags | planned |
-| Allow customizing whether to synchronously change the owner of the RadioLink-linked units when the owner of a building changes (0.5) | tags | planned |
+| Allow customizing whether to synchronously change the owner of the RadioLink-linked units when the owner of a building changes (0.5) | tags | built 12-20 (delta6keys.cpp Syncs_Links; BuildingClass::SetOwningHouse: from Delta 6, `[General]` and a BuildingType's `BuildingRadioLink.SyncOwner=` (yes): no, a building changing hands keeps its radio-linked units' owners; they are told to leave and unlinked, as gamemd does for links away from the dock; tests/w12a_buildingowner_test.cpp). Not checked in a game |
 | Toggle per-target warhead effects apply timing (0.5) | tags | planned |
 | Extra range for chasing and pre-firing (0.5) | tags | planned |
 | Allow techno type considered as other type when recruiting techno for teams (0.5) | tags | planned |
