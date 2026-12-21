@@ -54,6 +54,8 @@
 #include "graphics/surface.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "ionblast/ionblastclass.h"
 #include "messagelist/messagelistclass.h"
 #include "overlay/overlayclass.h"
@@ -63,6 +65,7 @@
 #include "radar/radareventclass.h"
 #include "runtime/fixes.h"
 #include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "types/tiberiumclass.h"
 #include "smudge/smudgetypeclass.h"
@@ -1472,6 +1475,53 @@ void TestTable()
 		setUp(Row{0x1E, nullptr, 0x100, none});
 		Check("kind 0x1E: off by Value's low byte", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty()
 			&& a->Base.Center.X == 9);
+		// LIBRARY Delta6 [AI] AIBiasSpawnCell=yes (Phobos 0.5): a computer
+		// house in a network game with two yards centres on the one nearest
+		// its start position (start 0, waypoint 0 at (1, 1)): ownA at
+		// (2, 2), not gamemd's first yard at (8, 8).
+		{
+			setUp(Row{0x1E, nullptr, 1, none});
+			CoordStruct const attachedAt = stage.attachedOn.Location;
+			stage.attachedOn.Location = CoordStruct{8 * 256 + 128, 8 * 256 + 128, 0};
+			stage.ownA.Location = CoordStruct{2 * 256 + 128, 2 * 256 + 128, 0};
+			BuildingClass * yards[2] = {&stage.attachedOn, &stage.ownA};
+			LentArray<BuildingClass *> lentYards(a->ConYards, yards, 2);
+			if (a->Base.BaseNodes.Items == nullptr) {
+				a->Base.BaseNodes.AddItem(BaseNodeClass{21, CellStruct{3, 4}, false, 0});
+			}
+			a->Base.BaseNodes.Count = 1;
+			ScenarioClass & scenario = *ScenarioClass::Instance;
+			int indices[16];
+			for (int k = 0; k < 16; ++k) {
+				indices[k] = scenario.HouseIndices[k];
+				scenario.HouseIndices[k] = -1;
+			}
+			scenario.HouseIndices[0] = a->ArrayIndex;
+			CellStruct const waypoint = scenario.Waypoints[0];
+			scenario.Waypoints[0] = CellStruct{1, 1};
+			int const mode = SessionClass::Instance.GameMode;
+			SessionClass::Instance.GameMode = 3;
+			bool const human = a->IsHumanPlayer;
+			a->IsHumanPlayer = false;
+			Check("kind 0x1E with two yards: gamemd's first", action.Execute(a, nullptr, nullptr, NoCell)
+				&& a->Base.Center.X == 8 && a->Base.Center.Y == 8 && a->BaseSpawnCell.X == 8);
+			CCINIClass ini;
+			ini.WriteString("AI", "AIBiasSpawnCell", "yes");
+			Library::Clear();
+			Library::Select(Library::Id::Delta6);
+			Library::Read_General(&ini);
+			Check("kind 0x1E, delta6 AIBiasSpawnCell=yes: the yard nearest the start", action.Execute(a, nullptr, nullptr, NoCell)
+				&& a->Base.Center.X == 2 && a->Base.Center.Y == 2 && a->BaseSpawnCell.X == 2);
+			Library::Clear();
+			a->IsHumanPlayer = human;
+			SessionClass::Instance.GameMode = mode;
+			scenario.Waypoints[0] = waypoint;
+			for (int k = 0; k < 16; ++k) {
+				scenario.HouseIndices[k] = indices[k];
+			}
+			a->Base.BaseNodes.Count = 0;
+			stage.attachedOn.Location = attachedAt;
+		}
 		stage.ownA.Location = savedLocation;
 	}
 	if (!HasAutoBase(a)) {

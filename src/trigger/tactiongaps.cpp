@@ -11,6 +11,8 @@
 #include "building/buildingclass.h"
 #include "display/displayclass.h"
 #include "house/houseclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
@@ -66,7 +68,10 @@ bool TActionClass::SetAutoBaseBuilding(HouseClass * house, ObjectClass *, Trigge
 	}
 	house->AutoBaseBuilding = true;
 	if (house->ConYards.Count > 0) { // +0x60, +0x54
-		BuildingClass * const yard = house->ConYards.Items[0];
+		// LIBRARY Delta6 [AI] AIBiasSpawnCell= (Phobos 0.5): the yard
+		// nearest the house's start position.
+		BuildingClass * const yard = Library::Points ? Library::Delta6::Base_Yard(house, house->ConYards.Items[0])
+													 : house->ConYards.Items[0];
 		CellStruct const center = ActionCoords::CellOf(yard->Location); // +0x9C
 		house->SetBaseSpawnCell(center); // 0x50E000
 		house->Base.Center = center; // +0x5750

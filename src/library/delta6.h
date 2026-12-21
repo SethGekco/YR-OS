@@ -704,6 +704,26 @@ void Read_Single_Player_Rules(CCINIClass * ini);
 bool Single_Player_Beacon_Hotkey();
 bool Single_Player_Chat();
 void Reset_Single_Player();
+// [AI] AIAutoDeployMCV=, AISetBaseCenter=, AIBiasSpawnCell=,
+// AIForbidConYard=, AINodeWallsOnly=, AICleanWallNode= (delta6aibase.cpp):
+// MCV_Deploys (UnitClass::Mission_Hunt) false when a computer's vehicle
+// that deploys into a construction yard is not to deploy by itself;
+// Deployed_Base_Yard (UnitClass::TryToDeploy, a computer's new yard) the
+// yard whose cell becomes the base's centre, null to leave the centre;
+// Base_Yard the yard a computer's base is centred on where gamemd picks
+// `chosen` (RestartBaseAtConYard, Become_Computer, SetAutoBaseBuilding);
+// Yard_Refused and Wall_Refused (BuildingClass's kick-out of a base plan
+// building, the cell it goes to) true when it is not put down (its node
+// goes); Wall_Piece_Allowed (MapClass::BuildingToWall's pieces) false for
+// a computer's wall piece outside its plan's wall nodes.
+void Read_AI_Base_Rules(CCINIClass * ini);
+bool MCV_Deploys(UnitClass const * unit);
+BuildingClass * Deployed_Base_Yard(BuildingClass * yard);
+BuildingClass * Base_Yard(HouseClass const * house, BuildingClass * chosen);
+bool Yard_Refused(HouseClass const * house, BuildingTypeClass const * type);
+bool Wall_Refused(HouseClass const * house, BuildingTypeClass const * type, Vector2D<short> const & cell);
+bool Wall_Piece_Allowed(HouseClass const * house, BuildingTypeClass const * type, Vector2D<short> const & cell);
+void Reset_AI_Base();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

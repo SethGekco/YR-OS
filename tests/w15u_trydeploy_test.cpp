@@ -15,7 +15,10 @@
 #include "w12n_common.h"
 
 #include "buildingtype/buildingtypeclass.h"
+#include "building/buildingclass.h"
 #include "house/houseclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -287,6 +290,48 @@ int main()
 	unit.IsDeploying = false;
 	delay = unit.Mission_Hunt();
 	Check("hunt, computer, a construction yard: deploys", inRange(delay) && unit.MissionStatus == 1 && wheels.Turns.size() == 1);
+	unit.MissionStatus = 0;
+	// LIBRARY Delta6 [AI] AIAutoDeployMCV=no (Phobos 0.5): while its house
+	// has a construction yard, the foot's hunt; with none, it deploys.
+	{
+		CCINIClass ini;
+		ini.WriteString("AI", "AIAutoDeployMCV", "no");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		static FakeBuilding yardOwned;
+		BuildingClass * const owned = &yardOwned;
+		house.ConYards.AddItem(owned);
+		reset();
+		unit.IsDeploying = false;
+		delay = unit.Mission_Hunt();
+		Check("delta6 AIAutoDeployMCV=no, a yard owned: the foot's hunt", inRange(delay) && unit.MissionStatus == 0
+			&& wheels.Turns.empty() && unit.Log.empty() && yard.Asked.empty());
+		house.IsHumanPlayer = true;
+		reset();
+		unit.IsDeploying = false;
+		delay = unit.Mission_Hunt();
+		Check("delta6 AIAutoDeployMCV=no, a human's: deploys", inRange(delay) && unit.MissionStatus == 1 && wheels.Turns.size() == 1);
+		unit.MissionStatus = 0;
+		house.IsHumanPlayer = false;
+		house.ConYards.Clear();
+		reset();
+		unit.IsDeploying = false;
+		delay = unit.Mission_Hunt();
+		Check("delta6 AIAutoDeployMCV=no, no yard: deploys", inRange(delay) && unit.MissionStatus == 1 && wheels.Turns.size() == 1);
+		unit.MissionStatus = 0;
+		house.ConYards.AddItem(owned);
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&ini);
+		reset();
+		unit.IsDeploying = false;
+		delay = unit.Mission_Hunt();
+		Check("delta5 AIAutoDeployMCV=no: not read, deploys", inRange(delay) && unit.MissionStatus == 1 && wheels.Turns.size() == 1);
+		unit.MissionStatus = 0;
+		house.ConYards.Clear();
+		Library::Clear();
+	}
 	world->Rules.BuildConst.Clear();
 	house.IsHumanPlayer = true;
 

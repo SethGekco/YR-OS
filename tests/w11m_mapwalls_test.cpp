@@ -12,9 +12,13 @@
 #include "w10a_world.h"
 #include "w12a_typerules.h"
 
+#include "base/baseclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/initialvalues.h"
+#include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 
 #include <vector>
 
@@ -233,6 +237,49 @@ void TestWall()
 		type.ToOverlay = &overlays[1];
 		MapClass::BuildingToWall(Origin, house, &type);
 		Check("wall: range 2, the north piece only", Laid(type, house, {{8, 7}}));
+	}
+	{
+		// LIBRARY Delta6 [AI] AINodeWallsOnly=yes (Phobos 0.5): a computer
+		// house lays a piece only where its plan has a wall node, here
+		// (7, 8): the north piece and the far west one are left out.
+		WallType type;
+		type.GuardRange = 3 * 256;
+		type.SpeedType = 2;
+		type.ToOverlay = &overlays[1];
+		type.Wall = true;
+		type.ArrayIndex = 0;
+		BuildingTypeClass * types[1] = {&type};
+		LentArray<BuildingTypeClass *> lentTypes(BuildingTypeClass::Array, types, 1);
+		house->Base.BaseNodes.AddItem(BaseNodeClass{0, CellStruct{7, 8}, false, 0});
+		house->Base.BaseNodes.AddItem(BaseNodeClass{-1, CellStruct{6, 8}, false, 0}); // not a wall's node
+		CCINIClass ini;
+		ini.WriteString("AI", "AINodeWallsOnly", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		MapClass::BuildingToWall(Origin, house, &type);
+		Check("delta6 AINodeWallsOnly=yes, a computer: the node's piece only", Laid(type, house, {{7, 8}}));
+		WallType human;
+		human.GuardRange = 3 * 256;
+		human.SpeedType = 2;
+		human.ToOverlay = &overlays[1];
+		human.Wall = true;
+		house->IsHumanPlayer = true;
+		MapClass::BuildingToWall(Origin, house, &human);
+		Check("delta6 AINodeWallsOnly=yes, a human: every piece", Laid(human, house, {{8, 7}, {7, 8}, {6, 8}}));
+		house->IsHumanPlayer = false;
+		WallType earlier;
+		earlier.GuardRange = 3 * 256;
+		earlier.SpeedType = 2;
+		earlier.ToOverlay = &overlays[1];
+		earlier.Wall = true;
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&ini);
+		MapClass::BuildingToWall(Origin, house, &earlier);
+		Check("delta5 AINodeWallsOnly=yes: not read, every piece", Laid(earlier, house, {{8, 7}, {7, 8}, {6, 8}}));
+		Library::Clear();
+		house->Base.BaseNodes.Clear();
 	}
 	world.Reset();
 }

@@ -554,6 +554,16 @@ int KickOutBuilding(BuildingClass & self, BuildingClass * building)
 	self.Owner->ProducingBuildingTypeIndex = -1; // +0x564C
 	BaseNodeClass * const node = self.Owner->Base.NextBuildable(building->Type->ArrayIndex); // +0x5700; 0x42EB20; +0xDF8
 	BuildingTypeClass * const type = building->Type;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 [AI] AIForbidConYard= (Phobos 0.5): a yard is
+		// not put down; its node goes (the factory gives it up).
+		if (Library::Delta6::Yard_Refused(self.Owner, type)) {
+			if (node != nullptr) {
+				DropNode(*self.Owner, self.Owner->Base.BaseNodes.GetItemIndex(node));
+			}
+			return 0;
+		}
+	}
 	bool const upgrade = type->PowersUpBuilding[0] != '\0'; // +0xE88
 	CoordStruct at{0, 0, 0};
 	if (node != nullptr && (node->MapCoords.X != 0 || node->MapCoords.Y != 0)) {
@@ -592,6 +602,17 @@ int KickOutBuilding(BuildingClass & self, BuildingClass * building)
 	}
 
 	CellStruct const place = CellOf(at);
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 [AI] AICleanWallNode= (Phobos 0.5): a wall with
+		// no ProtectWithWall building of the house around is not put down;
+		// its node goes.
+		if (Library::Delta6::Wall_Refused(self.Owner, type, place)) {
+			if (node != nullptr) {
+				DropNode(*self.Owner, self.Owner->Base.BaseNodes.GetItemIndex(node));
+			}
+			return 0;
+		}
+	}
 	int const flush = static_cast<BuildingTypeClass *>(building->GetType())->FlushForPlacement(&place, self.Owner); // slot 34; 0x45EE70
 	if (flush == 1) {
 		// Something stood in the way and was told to leave: busy. A node

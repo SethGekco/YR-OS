@@ -6539,3 +6539,59 @@ development pages, and the GitHub release notes against these rows;
 
 **Port:** nothing to port yet; Udo's Revenge can use the same row list
 to see what Phobos's development line adds.
+
+## 2026-12-21: Delta 6 (Phobos 0.5) AI base construction keys
+
+**Files:** src/library/delta6aibase.cpp (new), delta6.h, delta6.cpp,
+library.cpp; src/unit/unittrydeploy.cpp (Mission_Hunt, TryToDeploy),
+src/house/housediplomacy.cpp (RestartBaseAtConYard),
+src/house/housecomputer.cpp (Become_Computer),
+src/trigger/tactiongaps.cpp (SetAutoBaseBuilding),
+src/building/buildingkickout.cpp (KickOutBuilding),
+src/map/mapplaces.cpp (LayPieces); tests w15u_trydeploy, w18l_kickout,
+w11m_mapwalls, w11m_house, w11x_execute, w19m_houseplace.
+
+**What:** the six `[AI]` keys of "AI base construction modification" and
+its 0.5-alpha2 fix.
+- `AIAutoDeployMCV=no`: in Mission_Hunt, a computer's vehicle that deploys
+  into a BuildConst yard hunts as any vehicle (FootClass::Mission_Hunt)
+  while its house owns a yard. Ordered deploys are untouched.
+- `AISetBaseCenter=no`: in TryToDeploy's computer block, a yard deployed
+  while the house already had one does not move the spawn cell, the
+  plan's first node or the plan's centre. PlanBaseOnDeploy, the flags and
+  SendUnitsToBase still run.
+- `AIBiasSpawnCell=yes`: outside a campaign, for a computer house with
+  more than one yard (the fix), the base centre goes to the yard nearest
+  the house's start position wherever gamemd picks a yard for it: the
+  deploy, RestartBaseAtConYard, Become_Computer and trigger action 74. The
+  start position is read from ScenarioClass::HouseIndices and the start
+  waypoint list, so it survives a saved game.
+- `AIForbidConYard=yes`: KickOutBuilding refuses a computer's
+  ConstructionYard=yes building (return 0, so UpdateFactory abandons and
+  refunds it) and drops its node.
+- `AINodeWallsOnly=yes`: LayPieces skips a computer's wall piece in a
+  cell with no wall-type node of its plan. The check comes before
+  CreateObject, so no object is made and deleted.
+- `AICleanWallNode=yes`: KickOutBuilding refuses a computer's wall with no
+  ProtectWithWall building of its own within two cells, and drops the
+  node.
+
+**Judgement calls:**
+- The docs do not say what the AI does after a refused yard; dropping the
+  node is what lets it "continue to build other buildings" (otherwise the
+  first unbuilt node, the yard, would be rebuilt for ever).
+- "Around" for walls is two cells, since gamemd's PlanWallAroundBuilding
+  rings sit up to two cells off the foundation.
+- A wall piece needs a node exactly at its cell.
+- Firestorm walls are left alone.
+- The bias applies only to computer houses.
+- A start cell drawn at random (a map short of start waypoints) gives no
+  bias.
+
+**Checked:** tests in the six files above, native and win32. VC6
+byte-match of the six gamemd files: unittrydeploy, housecomputer,
+tactiongaps and mapplaces the same; housediplomacy and buildingkickout
+differ only in renumbered local labels (the bytes are the same).
+
+**Port:** the hook sites are listed above. Each is one condition at
+gamemd's own decision point, so Udo's Revenge can take them as they are.

@@ -25,6 +25,7 @@
 #include "radar/radareventclass.h"
 #include "runtime/fixes.h"
 #include "runtime/randomizer.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/wwmouseclass.h"
@@ -794,6 +795,53 @@ void TestBecomeComputer()
 	}
 	Unsorted::ScenarioInit = 0;
 	rules.AlliesAllowed = false;
+
+	// LIBRARY Delta6 [AI] AIBiasSpawnCell=yes (Phobos 0.5): handed to the
+	// computer in a network game with two yards, the base centres on the
+	// one nearest its start position (start 0, waypoint 0 at (1, 1)): a
+	// second yard at (2, 3), not gamemd's at (5, 6).
+	{
+		BuildingClass * const second = Standing(&yard, &house, 2, 3);
+		BuildingClass * yards[2] = {yardB, second};
+		LentArray<BuildingClass *> lentYards(house.ConYards, yards, 2);
+		ScenarioClass & scenario = *ScenarioClass::Instance;
+		int indices[16];
+		for (int k = 0; k < 16; ++k) {
+			indices[k] = scenario.HouseIndices[k];
+			scenario.HouseIndices[k] = -1;
+		}
+		scenario.HouseIndices[0] = house.ArrayIndex;
+		CellStruct const waypoint = scenario.Waypoints[0];
+		scenario.Waypoints[0] = CellStruct{1, 1};
+		CCINIClass ini;
+		ini.WriteString("AI", "AIBiasSpawnCell", "yes");
+		auto handOver = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			SessionClass::Instance.GameMode = 3;
+			house.IsHumanPlayer = true;
+			house.Base.BaseNodes.Clear();
+			house.Base.BaseNodes.AddItem(BaseNodeClass{0, CellStruct{0, 0}, false, 0});
+			house.Become_Computer();
+			Library::Clear();
+			return house.Base.Center;
+		};
+		CellStruct at = handOver(Library::Id::Delta6);
+		// (The yard's node then goes to the house's building of its type,
+		// gamemd's later step: yardB's cell.)
+		Check("delta6 AIBiasSpawnCell=yes, network: the yard nearest the start", at.X == 2 && at.Y == 3
+			&& house.BaseSpawnCell.X == 2 && house.BaseSpawnCell.Y == 3);
+		at = handOver(Library::Id::Delta5);
+		Check("delta5 AIBiasSpawnCell=yes: not read, gamemd's yard", at.X == 5 && at.Y == 6);
+		SessionClass::Instance.GameMode = 0;
+		scenario.Waypoints[0] = waypoint;
+		for (int k = 0; k < 16; ++k) {
+			scenario.HouseIndices[k] = indices[k];
+		}
+		house.Base.BaseNodes.Clear();
+		Retire(*second);
+	}
 
 	// A campaign, in control only, the yard in limbo: handed over, the base
 	// left alone.

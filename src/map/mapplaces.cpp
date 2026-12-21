@@ -9,6 +9,8 @@
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
@@ -24,6 +26,14 @@ void LayPieces(CellStruct const & cell, CellStruct const & step, int count, Hous
 {
 	CellStruct at = cell + step;
 	for (; count > 0; --count) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 [AI] AINodeWallsOnly= (Phobos 0.5): a
+			// computer's piece only on its plan's wall nodes.
+			if (!Library::Delta6::Wall_Piece_Allowed(house, type, at)) {
+				at = at + step;
+				continue;
+			}
+		}
 		ObjectClass * const piece = type->CreateObject(house);
 		if constexpr (Fixes::Enabled) {
 			// FIX MapWallNoPiece (see BuildingToFirestormWall).

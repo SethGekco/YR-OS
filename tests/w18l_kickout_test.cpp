@@ -32,11 +32,14 @@
 #include "convert/colorscheme.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "map/mapclass.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -779,6 +782,80 @@ void TestBasePlan()
 	Check("node, delta6: the factory told", b.RadioCommandsReceived == 1
 		&& b.LastRadioCommandReceived == RadioCommand::RequestEndProduction);
 	b.RadioCommandsReceived = 0;
+
+	// LIBRARY Delta6 [AI] AIForbidConYard= (Phobos 0.5): a construction
+	// yard is not put down and its node goes; without the key it is.
+	{
+		CCINIClass ini;
+		ini.WriteString("AI", "AIForbidConYard", "yes");
+		planned.ConstructionYard = true;
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		n.Unlimbos = 0;
+		Library::Select(Library::Id::Delta6);
+		CheckIs("delta6, yard without the key: placed", b.BuildingClass::KickOutUnit(&n, Zero), 2);
+		Library::Read_General(&ini);
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		n.Unlimbos = 0;
+		things->House.ProducingBuildingTypeIndex = 0;
+		CheckIs("delta6 AIForbidConYard=yes: refused", b.BuildingClass::KickOutUnit(&n, Zero), 0);
+		Check("delta6 AIForbidConYard=yes: not made, its node gone, the choice reset", n.Unlimbos == 0
+			&& nodes.Count == 1 && nodes.Items[0].BuildingTypeIndex == 1
+			&& things->House.ProducingBuildingTypeIndex == -1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&ini);
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		CheckIs("delta5 AIForbidConYard=yes: not read, placed", b.BuildingClass::KickOutUnit(&n, Zero), 2);
+		Library::Clear();
+		planned.ConstructionYard = false;
+		b.RadioCommandsReceived = 0;
+	}
+
+	// LIBRARY Delta6 [AI] AICleanWallNode= (Phobos 0.5): a wall with no
+	// ProtectWithWall building of the house within two cells is not put
+	// down and its node goes; the factory building, made ProtectWithWall
+	// and standing in (6, 6), lets the wall at (7, 7) go down.
+	{
+		CCINIClass ini;
+		ini.WriteString("AI", "AICleanWallNode", "yes");
+		planned.Wall = true;
+		// Its overlay (a wall node is built when its cell holds it; not a
+		// Wall= overlay, so the placed wall is not made one here).
+		static OverlayTypeClass overlay;
+		overlay.ArrayIndex = 7;
+		overlay.Wall = false;
+		planned.ToOverlay = &overlay;
+		bool const active = Game::IsActive;
+		Game::IsActive = true;
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		n.Unlimbos = 0;
+		CheckIs("delta6 AICleanWallNode=yes, nothing around: refused", b.BuildingClass::KickOutUnit(&n, Zero), 0);
+		Check("delta6 AICleanWallNode=yes, nothing around: not made, its node gone", n.Unlimbos == 0
+			&& nodes.Count == 1 && nodes.Items[0].BuildingTypeIndex == 1);
+		CellClass * const near = MapClass::Instance.GetCellAt(CellStruct{6, 6});
+		near->FirstObject = &b;
+		b.NextObject = nullptr;
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		CheckIs("delta6, a building around that is not ProtectWithWall: refused", b.BuildingClass::KickOutUnit(&n, Zero), 0);
+		things->Type.ProtectWithWall = true;
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		CheckIs("delta6, a ProtectWithWall building two cells off: placed", b.BuildingClass::KickOutUnit(&n, Zero), 2);
+		Check("delta6, ProtectWithWall around: made, nodes kept", n.Unlimbos == 1 && nodes.Count == 2);
+		near->FirstObject = nullptr;
+		CellClass * const far = MapClass::Instance.GetCellAt(CellStruct{4, 4});
+		far->FirstObject = &b;
+		plan({BaseNodeClass{0, CellStruct{7, 7}, false, 0}, BaseNodeClass{1, CellStruct{9, 9}, false, 0}});
+		CheckIs("delta6, the building three cells off: refused", b.BuildingClass::KickOutUnit(&n, Zero), 0);
+		far->FirstObject = nullptr;
+		things->Type.ProtectWithWall = false;
+		Library::Clear();
+		Game::IsActive = active;
+		planned.Wall = false;
+		planned.ToOverlay = nullptr;
+		b.RadioCommandsReceived = 0;
+	}
 
 	// A wall tower takes the next defence node's place (the tower's
 	// cell, from its Location).

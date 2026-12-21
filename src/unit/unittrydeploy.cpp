@@ -167,16 +167,31 @@ bool UnitClass::TryToDeploy()
 
 	// A computer's construction yard in a skirmish starts its base here.
 	if (!Owner->IsControlledByHuman() && building->Type->ConstructionYard && SessionClass::Instance.GameMode != 0) { // 0xA8B238
-		CoordStruct const & at = building->Location; // +0x9C
+		// LIBRARY Delta6 [AI] AISetBaseCenter=, AIBiasSpawnCell= (Phobos
+		// 0.5): the yard the base is centred on, or none (the centre kept).
+		BuildingClass * yard = building;
+		bool centred = true;
+		if constexpr (Library::Points) {
+			yard = Library::Delta6::Deployed_Base_Yard(building);
+			centred = yard != nullptr;
+			if (!centred) {
+				yard = building;
+			}
+		}
+		CoordStruct const & at = yard->Location; // +0x9C
 		CellStruct const centre{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
-		Owner->SetBaseSpawnCell(centre); // 0x50E000
+		if (centred) {
+			Owner->SetBaseSpawnCell(centre); // 0x50E000
+		}
 		Owner->PlanBaseOnDeploy(); // 0x505180
 		// The first base node's cell, written as the original does whatever
 		// the node count (only with a node array to write into here).
-		if (Owner->Base.BaseNodes.Items != nullptr) { // +0x5708
+		if (centred && Owner->Base.BaseNodes.Items != nullptr) { // +0x5708
 			Owner->Base.BaseNodes.Items[0].MapCoords = centre;
 		}
-		Owner->Base.Center = centre; // +0x5750
+		if (centred) {
+			Owner->Base.Center = centre; // +0x5750
+		}
 		Owner->Production = true; // +0x1EE
 		Owner->AITriggersActive = true; // +0x1F2
 		Owner->AutoBaseBuilding = true; // +0x1F3
@@ -266,6 +281,13 @@ int UnitClass::Mission_Hunt()
 	}
 	if (!builds && Target == nullptr && !Owner->IsControlledByHuman()) { // +0x2B4; 0x50B730
 		return FootClass::Mission_Hunt();
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 [AI] AIAutoDeployMCV= (Phobos 0.5): a computer's
+		// yard vehicle whose house has a yard hunts as any vehicle.
+		if (builds && !Library::Delta6::MCV_Deploys(this)) {
+			return FootClass::Mission_Hunt();
+		}
 	}
 	switch (MissionStatus) { // +0xBC
 	case 0:

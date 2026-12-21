@@ -9,6 +9,7 @@
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -103,6 +104,11 @@ void HouseClass::Become_Computer()
 	}
 	if (yard == nullptr) {
 		return;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 [AI] AIBiasSpawnCell= (Phobos 0.5): the yard
+		// nearest the house's start position.
+		yard = Library::Delta6::Base_Yard(this, yard);
 	}
 	CellStruct const cell = Cell_Of(yard->Location); // +0x9C
 	BaseSpawnCell = cell; // +0x5490

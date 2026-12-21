@@ -30,10 +30,14 @@
 #include "capture/capturemanagerclass.h"
 #include "foot/footclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "layer/logicclass.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "runtime/fixes.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "side/sideclass.h"
 #include "target/targetindex.h"
@@ -722,6 +726,84 @@ void TestRestartBase()
 		&& a.Base.BaseNodes.Items[0].BuildingTypeIndex == 3
 		&& a.Base.BaseNodes.Items[0].MapCoords.X == 6 && a.Base.BaseNodes.Items[0].MapCoords.Y == 7
 		&& a.Base.BaseNodes.Items[1].MapCoords.X == 2 && a.Base.Center.X == 6);
+	// LIBRARY Delta6 [AI] AIBiasSpawnCell=yes (Phobos 0.5): a computer
+	// house in a network game with two yards restarts at the one nearest
+	// its start position (start 0, waypoint 0 at (1, 1)): the yard at
+	// (2, 2); in a campaign, or with one yard (Phobos 0.5's fix), at
+	// gamemd's.
+	{
+		FakeBuilding * const nearer = types.Make(&types.Yard, &a, 2, 2);
+		BuildingClass * yards[2] = {yard, nearer};
+		LentArray<BuildingClass *> lentYards(a.ConYards, yards, 2);
+		ScenarioClass & scenario = *ScenarioClass::Instance;
+		int indices[16];
+		for (int k = 0; k < 16; ++k) {
+			indices[k] = scenario.HouseIndices[k];
+			scenario.HouseIndices[k] = -1;
+		}
+		scenario.HouseIndices[0] = a.ArrayIndex;
+		CellStruct const waypoint = scenario.Waypoints[0];
+		scenario.Waypoints[0] = CellStruct{1, 1};
+		int const mode = SessionClass::Instance.GameMode;
+		bool const human = a.IsHumanPlayer;
+		a.IsHumanPlayer = false;
+		CCINIClass ini;
+		ini.WriteString("AI", "AIBiasSpawnCell", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		auto restart = [&](int game) {
+			SessionClass::Instance.GameMode = game;
+			a.BaseSpawnCell = CellStruct{0, 0};
+			a.Base.Center = CellStruct{0, 0};
+			a.RestartBaseAtConYard();
+			return a.BaseSpawnCell;
+		};
+		CellStruct at = restart(3);
+		Check("delta6 AIBiasSpawnCell=yes: the yard nearest the start", at.X == 2 && at.Y == 2 && a.Base.Center.X == 2
+			&& a.Base.Center.Y == 2 && a.Base.BaseNodes.Items[0].MapCoords.X == 2);
+		at = restart(0);
+		Check("delta6 AIBiasSpawnCell=yes, a campaign: gamemd's yard", at.X == 6 && at.Y == 7);
+		a.ConYards.Count = 1;
+		at = restart(3);
+		Check("delta6 AIBiasSpawnCell=yes, one yard: gamemd's", at.X == 6 && at.Y == 7);
+		a.ConYards.Count = 2;
+		scenario.HouseIndices[0] = -1;
+		at = restart(3);
+		Check("delta6 AIBiasSpawnCell=yes, no start position: gamemd's", at.X == 6 && at.Y == 7);
+		scenario.HouseIndices[0] = a.ArrayIndex;
+		// The yard a computer's deployed yard centres the base on
+		// (UnitClass::TryToDeploy; the deploy itself is not run here): with
+		// the bias, the nearest; AISetBaseCenter=no and a yard owned
+		// before, none (the centre kept); its first yard, itself.
+		SessionClass::Instance.GameMode = 3;
+		Check("delta6 deployed, AIBiasSpawnCell=yes: the nearest yard", Library::Delta6::Deployed_Base_Yard(yard) == nearer);
+		CCINIClass keep;
+		keep.WriteString("AI", "AISetBaseCenter", "no");
+		keep.WriteString("AI", "AIBiasSpawnCell", "no");
+		Library::Read_General(&keep);
+		Check("delta6 deployed, AISetBaseCenter=no, a yard owned before: none",
+			Library::Delta6::Deployed_Base_Yard(nearer) == nullptr);
+		a.ConYards.Count = 1;
+		Check("delta6 deployed, AISetBaseCenter=no, the first yard: itself", Library::Delta6::Deployed_Base_Yard(yard) == yard);
+		a.ConYards.Count = 2;
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Check("delta6 deployed, no keys: itself", Library::Delta6::Deployed_Base_Yard(nearer) == nearer);
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&ini);
+		at = restart(3);
+		Check("delta5 AIBiasSpawnCell=yes: not read, gamemd's", at.X == 6 && at.Y == 7);
+		Library::Clear();
+		SessionClass::Instance.GameMode = mode;
+		a.IsHumanPlayer = human;
+		scenario.Waypoints[0] = waypoint;
+		for (int k = 0; k < 16; ++k) {
+			scenario.HouseIndices[k] = indices[k];
+		}
+		delete nearer;
+	}
 	// No yard on the map: nothing.
 	items[0] = plain;
 	a.BaseSpawnCell = CellStruct{1, 1};

@@ -14,6 +14,7 @@
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
 #include "library/beta4.h"
+#include "library/delta6.h"
 #include "library/alpha3.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -777,7 +778,10 @@ void HouseClass::RestartBaseAtConYard()
 		if (!listed || building->InLimbo) { // +0x81
 			continue;
 		}
-		CellStruct const cell = CellOf(building->Location); // +0x9C
+		// LIBRARY Delta6 [AI] AIBiasSpawnCell= (Phobos 0.5): the yard
+		// nearest the house's start position.
+		BuildingClass * const yard = Library::Points ? Library::Delta6::Base_Yard(this, building) : building;
+		CellStruct const cell = CellOf(yard->Location); // +0x9C
 		BaseSpawnCell = cell; // +0x5490
 		if (!IsControlledByHuman() && SessionClass::Instance.GameMode != 0) {
 			AllyAIHouses();
