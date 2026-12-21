@@ -6369,3 +6369,41 @@ function the same as HEAD's. Not in a game (nor in a network game).
 before PlaceBeacon's full-row return, Earliest_Beacon + DeleteBeacon;
 Beacon_Placed after the new beacon is filed.
 
+## 2026-12-21: Delta 6 (Phobos 0.5) Reveal= and CreateGap= warheads by range
+
+**Files:** src/library/delta6gap.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp, delta1.cpp (Detonated calls Gap_Detonated first);
+tests/w11x_map_test.cpp.
+
+**What:** [Warhead] Reveal= (cells): above 0 uncovers that radius around
+the impact for the firer's house; below 0 the whole map (MapClass::Reveal).
+CreateGap= (cells): above 0 covers that radius again for the player at
+this computer when the player is an enemy of the firer (ReshroudArea then
+ApplyReshroud, as the ReshroudMapAroundWaypoint action does; skipped when
+the player has a spy satellite, as HouseClass::ReshroudMap skips); below 0
+every enemy house's whole map (HouseClass::ReshroudMap). Runs wherever
+Delta 1's detonation runs (BulletClass::Detonate and the library's own
+detonations).
+
+**Judgement calls:** the reveal is RevealArea2 called twice (last argument
+off, then on), as gamemd's one-time reveals do (a building's unlimbo, the
+trigger reveals, the drop zone); RevealArea2 stops at ten cells, so past
+ten the same cells of a circle get RadarClass::RevealFogShroud twice
+(RevealArea2's own per-cell call) and RevealArea3 redraws. The shroud is
+local, so a reveal shows only for the player at this computer or a house
+revealing for it (RadarVisibleTo, AllyReveal), as RevealArea2 decides.
+Delta 1's SpySat= and BigGap= keep working (the 0.5 docs no longer name
+them and give no migration). The 0.5 fix "positive value of Reveal" is
+covered by this range.
+
+**Checked:** w11x_map_test TestWarheadGap: Reveal=3 equals RevealArea2
+twice by hand (Delta 5: nothing; another house's: nothing); Reveal=12 from
+the tip of the test map uncovers more than 10, including a cell 11.7 away;
+Reveal=-1 clears the map for the firer; CreateGap=4 by an enemy equals
+ReshroudArea + ApplyReshroud by hand (Delta 5, the player's own, a spy
+satellite: nothing); CreateGap=-1 covers the whole map again. Native and
+win32. No gamemd file changed. Not in a game.
+
+**Port:** the reader; Gap_Detonated(warhead, coords, firer) at the top of
+Delta 1's Detonated.
+

@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -205,7 +206,8 @@ void Read_Super_Weapon_Type(SuperWeaponTypeClass const * type, INIClass * ini)
 
 void Detonated(WarheadTypeClass const * warhead, CoordStruct const & coords, TechnoClass * firer)
 {
-	(void)coords;
+	// Delta 6 (Phobos 0.5): Reveal= and CreateGap= by range.
+	Delta6::Gap_Detonated(warhead, coords, firer);
 	if (!In_Series() || warhead == nullptr || Warheads.empty() || firer == nullptr || firer->Owner == nullptr) {
 		return;
 	}

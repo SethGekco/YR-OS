@@ -43,6 +43,8 @@
 // multiplied in the executable's order), with bounds worked out by hand.
 // The callees that are not converted are pending seams whose calls the
 // tests record (w11x_world.h).
+#include "ini/cciniclass.h"
+#include "library/delta1.h"
 #include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "scenario/scenarioclass.h"
@@ -830,6 +832,140 @@ void TestRevealZone()
 	SessionClass::Instance.GameMode = savedMode;
 }
 
+// LIBRARY Delta6 Reveal= and CreateGap= (Phobos 0.5): a warhead's reveal
+// and gap by range, through Delta 1's detonation; the same as gamemd's
+// own calls made by hand.
+void TestWarheadGap()
+{
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	int const savedRedraw = MapClass::Instance.RedrawBitfield;
+	MapClass::Instance.RedrawBitfield = 0;
+	HouseClass * const player = &houses.HouseA;
+	player->Visionary = 0;
+	static WarheadTypeClass warhead;
+	std::strcpy(warhead.ID, "W11XGAP");
+	FakeBuilding ours;
+	ours.Owner = player;
+	FakeBuilding theirs;
+	theirs.Owner = &houses.HouseB;
+	CoordStruct const middle{8 * 256 + 128, 8 * 256 + 128, 0};
+	auto detonate = [&](Library::Id id, char const * key, char const * value, TechnoClass * firer,
+		CoordStruct const & where) {
+		CCINIClass ini;
+		ini.WriteString("W11XGAP", key, value);
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Warhead_Type(&warhead, &ini);
+		Library::Delta1::Detonated(&warhead, where, firer);
+		Library::Clear();
+	};
+
+	// Reveal=3: as RevealArea2 twice with radius 3.
+	Shroud();
+	std::vector<unsigned> const covered = Flags();
+	MapClass::Instance.RevealArea2(&middle, 3, player, false, false, false, true, false);
+	MapClass::Instance.RevealArea2(&middle, 3, player, false, false, false, true, true);
+	std::vector<unsigned> const byHand = Flags();
+	Shroud();
+	detonate(Library::Id::Delta5, "Reveal", "3", &ours, middle);
+	Check("delta5 Reveal=3: nothing", Flags() == covered);
+	Shroud();
+	detonate(Library::Id::Delta6, "Reveal", "3", &ours, middle);
+	Check("delta6 Reveal=3: RevealArea2's cells", Flags() == byHand && byHand != covered);
+	// Another house's reveal: not for the player.
+	Shroud();
+	detonate(Library::Id::Delta6, "Reveal", "3", &theirs, middle);
+	Check("delta6 Reveal=3 by another house: nothing for the player", Flags() == covered);
+	// Past RevealArea2's ten cells: from the tip of the world's diamond
+	// (cell 4, 2) 12 uncovers more of the map than 10 (cell 10, 12 is 11.7
+	// cells away).
+	unsigned const plot = static_cast<unsigned>(CellFlag::IsPlot);
+	auto uncovered = [plot] {
+		int count = 0;
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				count += (world.At(x, y).Flags & plot) == 0 ? 1 : 0;
+			}
+		}
+		return count;
+	};
+	CoordStruct const tip{4 * 256 + 128, 2 * 256 + 128, 0};
+	Shroud();
+	detonate(Library::Id::Delta6, "Reveal", "10", &ours, tip);
+	int const ten = uncovered();
+	bool const tenFar = (world.At(10, 12).Flags & plot) == 0;
+	Shroud();
+	detonate(Library::Id::Delta6, "Reveal", "12", &ours, tip);
+	int const twelve = uncovered();
+	Check("delta6 Reveal=12 uncovers more than Reveal=10, cell (10, 12) among them", ten > 0 && twelve > ten
+		&& !tenFar && (world.At(10, 12).Flags & plot) == 0);
+	// Below 0: the whole map (MapClass::Reveal).
+	player->MapIsClear = false;
+	Shroud();
+	detonate(Library::Id::Delta6, "Reveal", "-1", &ours, middle);
+	Check("delta6 Reveal=-1: the whole map for the firer", player->MapIsClear && player->Visionary != 0);
+	player->Visionary = 0;
+	player->MapIsClear = false;
+
+	// CreateGap=4 by an enemy: as ReshroudArea and ApplyReshroud by hand.
+	auto open = [] {
+		world.Reset();
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				CellClass & cell = world.At(x, y);
+				cell.ShroudCounter = 0;
+				cell.AltFlags = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+				cell.Visibility = 0;
+			}
+		}
+	};
+	auto shroudOf = [] {
+		std::vector<long long> state;
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				CellClass const & cell = world.At(x, y);
+				state.push_back(cell.ShroudCounter);
+				state.push_back(cell.AltFlags);
+				state.push_back(cell.Flags);
+				state.push_back(cell.Visibility);
+			}
+		}
+		return state;
+	};
+	open();
+	std::vector<long long> const clear = shroudOf();
+	MapClass::Instance.ReshroudArea(&middle, 4);
+	MapClass::Instance.ApplyReshroud();
+	std::vector<long long> const gapByHand = shroudOf();
+	open();
+	detonate(Library::Id::Delta5, "CreateGap", "4", &theirs, middle);
+	Check("delta5 CreateGap=4: nothing", shroudOf() == clear);
+	open();
+	detonate(Library::Id::Delta6, "CreateGap", "4", &theirs, middle);
+	Check("delta6 CreateGap=4 by an enemy: ReshroudArea's cells", shroudOf() == gapByHand && gapByHand != clear);
+	open();
+	detonate(Library::Id::Delta6, "CreateGap", "4", &ours, middle);
+	Check("delta6 CreateGap=4 by the player's own: nothing", shroudOf() == clear);
+	player->SpySatActive = true;
+	open();
+	detonate(Library::Id::Delta6, "CreateGap", "4", &theirs, middle);
+	Check("delta6 CreateGap=4: a player with a spy satellite keeps the view", shroudOf() == clear);
+	player->SpySatActive = false;
+	// Below 0: the whole map again for the enemies (HouseClass::ReshroudMap).
+	open();
+	player->MapIsClear = true;
+	detonate(Library::Id::Delta6, "CreateGap", "-1", &theirs, middle);
+	Check("delta6 CreateGap=-1: the whole map covered for the player", !player->MapIsClear
+		&& world.At(8, 8).ShroudCounter == 1 && world.At(14, 14).ShroudCounter == 1);
+	player->MapIsClear = false;
+
+	warhead.ID[0] = '\0';
+	world.Reset();
+	MapClass::Instance.RedrawBitfield = savedRedraw;
+	SessionClass::Instance.GameMode = savedMode;
+}
+
 void TestResize()
 {
 	static TActionClass action;
@@ -1488,6 +1624,7 @@ int main()
 	TestDamage();
 	TestMapCalls();
 	TestRevealZone();
+	TestWarheadGap();
 	TestResize();
 	TestMovies();
 	TestZoom();

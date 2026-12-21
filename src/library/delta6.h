@@ -679,6 +679,13 @@ bool Auto_Remove_Beacon();
 void Beacon_Placed(BeaconClass const * beacon);
 int Earliest_Beacon(BeaconClass * const * row, int slots);
 void Reset_Beacons();
+
+// [Warhead] Reveal= and CreateGap= by range (delta6gap.cpp):
+// Gap_Detonated, from Delta 1's detonation, uncovers the area (or the map)
+// for the firer's house and covers it again for its enemies.
+void Read_Gap_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+void Gap_Detonated(WarheadTypeClass const * warhead, Vector3D<int> const & coords, TechnoClass * firer);
+void Reset_Gap();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

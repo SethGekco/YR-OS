@@ -99,6 +99,7 @@ void Reset()
 	Reset_Start_Facing();
 	Reset_Loaner();
 	Reset_Beacons();
+	Reset_Gap();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();
