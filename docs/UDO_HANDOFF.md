@@ -5897,3 +5897,39 @@ HEAD's; six functions' relocations name VC6's local jump-table labels
 AutoDeath condition, the revert flag around the synced passenger's owner
 coming back.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) open-topped passengers: locomotor hold, own bonus and multiplier
+
+**Files:** src/library/delta6opentopped.cpp (new), src/library/delta3transports.cpp
+(Open_Range_Bonus adds, Open_Damage_Multiplier multiplies the passenger's),
+src/library/delta6.h, delta6.cpp, library.cpp; src/techno/technofire.cpp
+(TechnoClass::GetFireError); tests/delta3transports_test.cpp,
+tests/delta3weapons_test.cpp.
+
+**What:** [General] OpenTopped.AllowFiringIfAttackedByLocomotor= (yes) and
+the transport's own: with no, a passenger cannot fire out of a vehicle a
+locomotor warhead holds (FootClass::IsAttackedByLocomotor; ILLEGAL, beside
+Phobos 0.3's AllowFiringIfDeactivated= check). [CombatDamage]
+OpenTransport.RangeBonus= (0, cells), OpenTransport.DamageMultiplier= (1.0)
+and the passenger type's own: the passenger's bonus and multiplier while in
+an open-topped transport, on top of the transport's OpenTopped.RangeBonus=
+and .DamageMultiplier= (or the rules' OpenToppedRangeBonus and
+OpenToppedDamageMultiplier).
+
+**Judgement calls:** the two multipliers are multiplied together and the
+damage is multiplied once by the product (gamemd's one multiply and Ftol in
+TechnoClass::Fire; a passenger multiplier of 1.0 leaves gamemd's exact
+value). The bonus is where gamemd adds the transport's (TechnoClass::InRange);
+the passive target scan takes neither, as the docs' note says. Ares' Temporal
+ApplyMultiplier (Delta 6 above) takes the combined multiplier too.
+
+**Checked:** delta3weapons_test through gamemd's GetFireError: held by a
+magnetron, Delta 5 fires (0), Delta 6 with the transport's no is illegal
+(5), not held fires; delta3transports_test: the transport's no, [General]'s
+yes and no, not open-topped; range bonus +2 (the passenger's) and +1
+([CombatDamage]'s); multipliers x1.5 and x2 with the rules'; Delta 5 the
+rules'. Native and win32. The VC6 objects of technofire.cpp are function for
+function the same as HEAD's. Not in a game.
+
+**Port:** the readers; the Delta 6 terms in Delta 3's two helpers; the check
+in GetFireError's open-topped block.
+

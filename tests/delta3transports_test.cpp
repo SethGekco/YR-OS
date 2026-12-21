@@ -616,6 +616,72 @@ void TestOwnerDeath(HouseClass & house, HouseClass & enemy)
 	Check("cleared", !Library::Delta6::Owner_Change_Due(&rider));
 }
 
+// Library Delta 6 (Phobos 0.5): OpenTopped.AllowFiringIfAttackedByLocomotor=,
+// OpenTransport.RangeBonus=, OpenTransport.DamageMultiplier=.
+void TestOpenTopped6()
+{
+	UnitTypeClass & open = *new UnitTypeClass("D6XOPEN");   // kept
+	UnitTypeClass & roof = *new UnitTypeClass("D6XROOF");   // kept
+	InfantryTypeClass & man = *new InfantryTypeClass("D6XOTMAN"); // kept
+	InfantryTypeClass & gi = *new InfantryTypeClass("D6XOTGI");   // kept
+	open.OpenTopped = true;
+	roof.OpenTopped = true;
+	CCINIClass ini;
+	ini.WriteString("D6XOPEN", "OpenTopped.AllowFiringIfAttackedByLocomotor", "no");
+	ini.WriteString("D6XOTMAN", "OpenTransport.RangeBonus", "2");
+	ini.WriteString("D6XOTMAN", "OpenTransport.DamageMultiplier", "1.5");
+	ini.WriteString("CombatDamage", "OpenTransport.RangeBonus", "1");
+	ini.WriteString("CombatDamage", "OpenTransport.DamageMultiplier", "2");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&ini);
+		Read(ini, {&open, &roof, &man, &gi});
+	};
+	RulesClass const & rules = *RulesClass::Instance;
+	FakeUnit & transport = *new FakeUnit; // kept
+	FakeUnit & other = *new FakeUnit;     // kept
+	FakeInfantry & rider = *new FakeInfantry; // kept
+	FakeInfantry & plain = *new FakeInfantry; // kept
+	transport.Type = &open;
+	other.Type = &roof;
+	rider.Type = &man;
+	plain.Type = &gi;
+	for (FakeInfantry * aboard : {&rider, &plain}) {
+		aboard->InOpenToppedTransport = true;
+		aboard->Transporter = &transport;
+	}
+	transport.IsAttackedByLocomotor = true;
+	other.IsAttackedByLocomotor = true;
+	using namespace Library::Delta3;
+	using Library::Delta6::Locomotor_Holds_Fire;
+	double const base = static_cast<double>(rules.OpenToppedDamageMultiplier);
+
+	read(Library::Id::Delta5);
+	Check("delta5: held by a locomotor, firing", !Locomotor_Holds_Fire(&rider));
+	Check("delta5: the rules' bonus and multiplier", Open_Range_Bonus(&rider) == rules.OpenToppedRangeBonus
+		&& Open_Damage_Multiplier(&rider) == base);
+	read(Library::Id::Delta6);
+	Check("delta6 the transport's no: held", Locomotor_Holds_Fire(&rider) && Locomotor_Holds_Fire(&plain));
+	transport.IsAttackedByLocomotor = false;
+	Check("delta6: not held by one, firing", !Locomotor_Holds_Fire(&rider));
+	rider.Transporter = &other;
+	Check("delta6 [General]'s yes: firing", !Locomotor_Holds_Fire(&rider));
+	CheckIs("delta6 the passenger's OpenTransport.RangeBonus=2", Open_Range_Bonus(&rider), rules.OpenToppedRangeBonus + 2);
+	CheckIs("delta6 [CombatDamage]'s 1", Open_Range_Bonus(&plain), rules.OpenToppedRangeBonus + 1);
+	Check("delta6 the passenger's multiplier with the transport's", Open_Damage_Multiplier(&rider) == base * 1.5);
+	Check("delta6 [CombatDamage]'s 2", Open_Damage_Multiplier(&plain) == base * 2.0);
+	ini.WriteString("General", "OpenTopped.AllowFiringIfAttackedByLocomotor", "no");
+	read(Library::Id::Delta6);
+	Check("delta6 [General] no: held in the other too", Locomotor_Holds_Fire(&rider));
+	rider.InOpenToppedTransport = false;
+	Check("delta6: not open-topped, firing", !Locomotor_Holds_Fire(&rider));
+	Library::Clear();
+	for (FakeInfantry * aboard : {&rider, &plain}) {
+		aboard->InOpenToppedTransport = false;
+		aboard->Transporter = nullptr;
+	}
+}
+
 void TestOpenTopped()
 {
 	UnitTypeClass & open = *new UnitTypeClass("D3XOPEN");   // kept
@@ -730,6 +796,7 @@ int main()
 	TestAutoDeath(house);
 	TestOwnerDeath(house, enemy);
 	TestOpenTopped();
+	TestOpenTopped6();
 	Library::Clear();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

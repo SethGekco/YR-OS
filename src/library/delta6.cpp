@@ -88,6 +88,7 @@ void Reset()
 	Reset_Anim_ZAdjust();
 	Reset_Temporal();
 	Reset_Owner_Death();
+	Reset_Open();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

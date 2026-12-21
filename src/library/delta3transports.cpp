@@ -611,14 +611,20 @@ void Abducted(FootClass const * victim)
 int Open_Range_Bonus(TechnoClass const * passenger)
 {
 	Keys const * const keys = Transport_Keys(passenger);
-	return keys != nullptr && keys->RangeBonus != INT_MIN ? keys->RangeBonus : RulesClass::Instance->OpenToppedRangeBonus;
+	int const bonus = keys != nullptr && keys->RangeBonus != INT_MIN ? keys->RangeBonus
+		: RulesClass::Instance->OpenToppedRangeBonus;
+	// Delta 6 (Phobos 0.5): the passenger's OpenTransport.RangeBonus= too.
+	return bonus + Delta6::Passenger_Range_Bonus(passenger);
 }
 
 double Open_Damage_Multiplier(TechnoClass const * passenger)
 {
 	Keys const * const keys = Transport_Keys(passenger);
-	return keys != nullptr && keys->HasDamageMultiplier ? keys->DamageMultiplier
+	double const multiplier = keys != nullptr && keys->HasDamageMultiplier ? keys->DamageMultiplier
 		: static_cast<double>(RulesClass::Instance->OpenToppedDamageMultiplier);
+	// Delta 6 (Phobos 0.5): the passenger's OpenTransport.DamageMultiplier= too.
+	double const own = Delta6::Passenger_Damage_Multiplier(passenger);
+	return own == 1.0 ? multiplier : multiplier * own;
 }
 
 int Open_Warp_Distance(TechnoClass const * passenger)

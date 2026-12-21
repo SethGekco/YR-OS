@@ -20,6 +20,7 @@
 #include "laserdraw/laserdrawclass.h"
 #include "library/delta1.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -138,6 +139,41 @@ void Arm(Things & t)
 	t.Unit.GetTargetDirection(&toward, &t.Target);
 	t.Unit.PrimaryFacing.SetCurrent(toward);
 	t.Unit.SecondaryFacing.SetCurrent(toward);
+}
+
+// Library Delta 6 (Phobos 0.5) OpenTopped.AllowFiringIfAttackedByLocomotor=:
+// a passenger of a vehicle a locomotor warhead holds, through GetFireError.
+void TestLocomotorHold(Things & t)
+{
+	Arm(t);
+	WeaponTypeClass & rifle = Weapon(t, "D6XRIFLE");
+	rifle.FireInTransport = true;
+	t.Type.Weapon[0].WeaponType = &rifle;
+	t.Type.Weapon[1].WeaponType = nullptr;
+	UnitTypeClass & carry = *new UnitTypeClass("D6XCARRY"); // kept
+	carry.OpenTopped = true;
+	FakeUnit & carrier = *new FakeUnit; // kept
+	carrier.Type = &carry;
+	carrier.Owner = &t.House;
+	CCINIClass ini;
+	ini.WriteString("D6XCARRY", "OpenTopped.AllowFiringIfAttackedByLocomotor", "no");
+	t.Unit.InOpenToppedTransport = true;
+	t.Unit.Transporter = &carrier;
+	carrier.IsAttackedByLocomotor = true;
+	Series(Library::Id::Delta5);
+	Library::Read_General(&ini);
+	Library::Read_Techno_Type(&carry, &ini);
+	CheckIs("delta5: held by a magnetron, the passenger fires", t.Unit.TechnoClass::GetFireError(&t.Target, 0, false), 0);
+	Series(Library::Id::Delta6);
+	Library::Read_General(&ini);
+	Library::Read_Techno_Type(&carry, &ini);
+	CheckIs("delta6 AllowFiringIfAttackedByLocomotor=no: illegal", t.Unit.TechnoClass::GetFireError(&t.Target, 0, false), 5);
+	carrier.IsAttackedByLocomotor = false;
+	CheckIs("delta6: not held, fires", t.Unit.TechnoClass::GetFireError(&t.Target, 0, false), 0);
+	t.Unit.InOpenToppedTransport = false;
+	t.Unit.Transporter = nullptr;
+	t.Type.Weapon[0].WeaponType = nullptr;
+	Library::Clear();
 }
 
 void TestFilter(World & world, Things & t)
@@ -408,6 +444,7 @@ int main()
 	World world;
 	Things * const things = new Things;
 	TestFilter(world, *things);
+	TestLocomotorHold(*things);
 	TestBurst(*things);
 	TestArea(world, *things);
 	TestFeedback(*things);
