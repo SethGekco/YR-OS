@@ -12,7 +12,8 @@
 #   and stripped;
 # - yros-setup, which adds the resources from the player's own gamemd.exe
 #   (tools/setup/yros_setup.cpp; yros-setup.exe in the Windows one);
-# - README.txt (tools/setup/README-PLAY.txt), LICENSE, and THIRD-PARTY.txt
+# - README.txt (tools/setup/README-PLAY.txt), PLUGINS.txt (the players'
+#   plugin guide, docs/USING_PLUGINS.md), LICENSE, and THIRD-PARTY.txt
 #   (the licenses of the compiler's runtime linked into the programs);
 # - Shaders/: the example picture effects for the Performance plugin
 #   (docs/shaders/*.glsl; Effects= in docs/PLUGINS.md);
@@ -96,6 +97,7 @@ for kind in windows linux; do
 	box=$out/$kind/YR-OS
 	cp "$out/build/openyr-stripped.exe" "$box/openyr.exe"
 	cp "$here/tools/setup/README-PLAY.txt" "$box/README.txt"
+	cp "$here/docs/USING_PLUGINS.md" "$box/PLUGINS.txt"
 	cp "$here/LICENSE" "$box/LICENSE.txt"
 	cp "$out/build/THIRD-PARTY.txt" "$box/THIRD-PARTY.txt"
 	mkdir -p "$box/Shaders"
@@ -140,10 +142,12 @@ docs/STATUS.md has the details.
 
 **Plugins** reproducing RockPatch, NPatch, NPatch Extended, NPSE 2.0, Ares
 and Phobos tags are built in, plus LiveRules for changing a mod while
-playing. They are off until a game folder turns them on with a small
-openyr-libraries.ini. docs/PLUGINS.md explains how they work, what each
-covers and how to write your own; none has yet been compared side by side
-with the real extension in a game.
+playing and Performance for speed and looks. They are off until a game
+folder turns them on with a small openyr-libraries.ini. **PLUGINS.txt in
+each download** explains what plugins are, where they come from, how to
+turn them on and which ones a mod needs (also docs/USING_PLUGINS.md);
+docs/PLUGINS.md is for writing your own. None has yet been compared side
+by side with the real extension in a game.
 
 $changes
 

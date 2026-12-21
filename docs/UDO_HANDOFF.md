@@ -6874,3 +6874,17 @@ of going on to deploy, unpack (DeploysInto=) or unload as a harvester.
 **Checked:** see the commit (tests native and win32, byte-match of
 unitunload.cpp). Not checked in a game. **Port:** the same return after
 EmptyBunker.
+
+## 2026-12-21: A plugin guide for players and testers
+
+**Files:** docs/USING_PLUGINS.md (new), README.md, docs/RELEASE_NOTES.md,
+tools/release.sh (ships it as PLUGINS.txt in both downloads),
+tools/setup/README-PLAY.txt. **What:** a non-programmer's guide to
+plugins: they are built into openyr.exe (nothing to download or copy;
+Ares.dll, Phobos.dll and Syringe do not load), turning them on with
+openyr-libraries.ini next to openyr.exe or -LIBRARY= (Windows hidden
+.txt extension, misspelled names skipped silently, read once at start),
+every name with the releases it covers, how to tell which a mod needs,
+combining families, LiveRules and Performance, and what to report.
+**Port:** if Udo's Revenge chooses plugins the same way, the same guide
+applies with its own names.

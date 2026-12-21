@@ -90,9 +90,13 @@ screen. YROS_DESKTOP=1280x1024 ./play-yros.sh picks another size.
 Plugins
 -------
 
+PLUGINS.txt, next to this file, is the full guide: what plugins are,
+where they come from (they are all inside openyr.exe already), how to
+turn them on and which ones a mod needs.
+
 YR OS has plugins that reproduce the INI tags of RockPatch, NPatch, Ares
-and Phobos. They are off unless a game folder turns them on, with a file
-named openyr-libraries.ini:
+and Phobos. They are off unless a game folder turns them on, with a text
+file named openyr-libraries.ini next to openyr.exe:
 
     [Libraries]
     1=Gamma12
@@ -110,8 +114,9 @@ named openyr-libraries.ini:
                        an OpenGL renderer, archives kept in memory, a glow
                        on laser beams and picture effects (below)
 
-The plugin guide (docs/PLUGINS.md in the source) explains how plugins
-work, what each covers and how to make your own.
+Ares.dll, Phobos.dll and Syringe do not work with YR OS: these plugins
+take their place. Making a plugin of your own is docs/PLUGINS.md in the
+source.
 
 
 Performance settings

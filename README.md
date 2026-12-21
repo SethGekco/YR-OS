@@ -101,14 +101,17 @@ off until a game folder turns them on with a file named
 | `Beta6` | NPSE 2.0 | 28 of 31 changes built, 3 not built |
 | `Gamma1` to `Gamma12`, `Gamma12A` | Ares 0.1 to 3.0p1, Antares | all but 5 changes built |
 | `Delta1` to `Delta5` | Phobos 0.1 to 0.4.0.2 | all but 34 changes built |
-| `Delta6` | Phobos 0.5 | in progress: 115 of about 510 changes built |
+| `Delta6` | Phobos 0.5, and the fixes of its newer development builds | in progress: 303 of 642 changes built |
 | `LiveRules` | YR OS's own: change the mod while a game runs | built |
 | `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, paced drawing; an OpenGL renderer and helper threads; archives kept in memory; a glow on laser beams; picture effects on the graphics card, built in or your own shaders | built (speeds: skirmish and campaign; the renderer and its effects: full screen, run under Wine only; the beam glow not yet seen on a real beam) |
 
 Kratos is planned after Phobos 0.5.
 
-[docs/PLUGINS.md](docs/PLUGINS.md) explains how plugins work, how to turn
-them on and how to write your own, with a worked example.
+**Players and testers:** [docs/USING_PLUGINS.md](docs/USING_PLUGINS.md)
+(`PLUGINS.txt` in each download) explains what plugins are, where they
+come from, how to turn them on and which ones a mod needs.
+[docs/PLUGINS.md](docs/PLUGINS.md) explains how they work inside and how
+to write your own, with a worked example.
 [docs/LIBRARIES.md](docs/LIBRARIES.md) lists every change of every plugin
 and its state.
 

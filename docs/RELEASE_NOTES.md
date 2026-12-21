@@ -5,6 +5,11 @@ the section of that version into the release's text on GitHub.
 
 ## Unreleased
 
+- A plugin guide for players and testers: `PLUGINS.txt` in each download
+  (`docs/USING_PLUGINS.md` in the source) explains what plugins are,
+  that they are all inside `openyr.exe` already, how to turn them on
+  with `openyr-libraries.ini` or the command line, which ones a mod
+  needs, and what to report.
 - Large games run about three times as fast. The downloads are now
   built optimized (until now they were built unoptimized), and the
   original's exact arithmetic and the plugin checks cost a fraction of
