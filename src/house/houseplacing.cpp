@@ -14,6 +14,7 @@
 #include "graphics/surface.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma8.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -86,7 +87,9 @@ bool HouseClass::Place_Object(AbstractType kind, int index, bool naval, CellStru
 		building->SendCommand(RadioCommand::RequestLink, techno); // slot 158
 		CoordStruct const centre{where.X * 256 + 0x80, where.Y * 256 + 0x80, 0};
 		bool placed = false;
-		if (techno->Unlimbo(centre, DirType::North)) { // slot 54
+		// LIBRARY Delta6 BuildingStartFacing=, StartFacing= (Phobos 0.5).
+		if (techno->Unlimbo(centre, Library::Points ? Library::Delta6::Building_Facing(techno, DirType::North)
+													: DirType::North)) { // slot 54
 			if (techno->WhatAmI() == AbstractType::Building) { // slot 11
 				if (techno->SlaveManager != nullptr) { // +0x2D8
 					techno->SlaveManager->Deploy2(); // 0x6B0D60

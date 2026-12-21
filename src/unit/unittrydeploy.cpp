@@ -119,7 +119,9 @@ bool UnitClass::TryToDeploy()
 	}
 	building->QueueMission(Mission::Construction, false); // slot 122
 	CoordStruct const place{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
-	if (!building->Unlimbo(place, static_cast<DirType>(0))) { // slot 54
+	// LIBRARY Delta6 BuildingStartFacing=, StartFacing= (Phobos 0.5).
+	if (!building->Unlimbo(place, Library::Points ? Library::Delta6::Building_Facing(building, static_cast<DirType>(0))
+												  : static_cast<DirType>(0))) { // slot 54
 		delete building; // slot 8 (deleting)
 		Locomotor->Mark_All_Occupation_Bits(MarkType::Down);
 		Mark(MarkType::Down);

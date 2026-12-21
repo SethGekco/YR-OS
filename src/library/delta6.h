@@ -47,6 +47,7 @@ class VoxelAnimTypeClass;
 class WarheadTypeClass;
 template <typename T> struct Vector3D;
 enum class DamageState : int;
+enum class DirType : unsigned char;
 
 namespace Library {
 namespace Delta6 {
@@ -651,6 +652,15 @@ bool Terrain_Passable_Default(bool tree);
 bool Terrain_Buildable_Default(bool tree);
 bool Terrain_Defaults_Given();
 void Reset_Terrain_Defaults();
+
+// BuildingStartFacing=, .Random= ([General]) and a BuildingType's
+// StartFacing=, .Random= (delta6startfacing.cpp): Building_Facing, the
+// facing a newly placed building takes in place of gamemd's north
+// (`facing`, kept for others).
+void Read_Start_Facing_Rules(CCINIClass * ini);
+void Read_Start_Facing_Techno(TechnoTypeClass * type, INIClass * ini);
+DirType Building_Facing(TechnoClass const * techno, DirType facing);
+void Reset_Start_Facing();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

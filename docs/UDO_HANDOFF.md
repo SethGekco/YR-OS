@@ -6277,3 +6277,39 @@ gamemd file changed. Not in a game.
 **Port:** the four [General] reads; a type's own key when given, else the
 default by SpawnsTiberium=, at each IsPassable=/CanBeBuiltOn= lookup.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) the initial facing of buildings
+
+**Files:** src/library/delta6startfacing.cpp (new), src/library/delta6.h
+(also forward-declares DirType), delta6.cpp, library.cpp;
+src/house/houseplacing.cpp (HouseClass::Place_Object),
+src/building/buildingkickout.cpp (BuildingClass::KickOutUnit's building
+placement), src/unit/unittrydeploy.cpp (UnitClass::TryToDeploy);
+tests/w19m_houseplace_test.cpp.
+
+**What:** [General] BuildingStartFacing= (0), BuildingStartFacing.Random=
+(no), and a BuildingType's StartFacing= and StartFacing.Random= over them:
+the facing a building takes in the three places gamemd unlimbos a new one
+facing north (a human's placement, a computer's factory placement, a
+vehicle deploying into a building). With .Random=yes the direction is drawn
+from the global generator (the same on every machine, as placements run in
+the event queue).
+
+**Judgement calls:** the value is a direction 0-255 (taken modulo 256), the
+convention the same docs give LandingDir= and CreateUnit.Facing=; the docs
+only say "integer". A vehicle deploying into a building counts as placing a
+new one. Buildings read from a map keep the map's facing; other
+north-facing unlimbos (walls, overlays) are not buildings placed by a
+player and are left alone.
+
+**Checked:** w19m_houseplace_test through Place_Object: Delta 5 north with
+BuildingStartFacing=64; Delta 6 64; the type's StartFacing=416 over it 160;
+StartFacing.Random=yes the global generator's draw. The factory and deploy
+paths (the same call) are not reached by a test. Native and win32. The VC6
+objects: unittrydeploy.cpp the same as HEAD's; buildingkickout.cpp (5) and
+houseplacing.cpp (1) differ only in local jump-table label numbers and an
+anonymous-namespace symbol's per-file number (the bytes are the same). Not
+in a game.
+
+**Port:** the readers; Building_Facing(building, north) as the facing of
+the three Unlimbo calls.
+

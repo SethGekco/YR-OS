@@ -19,9 +19,12 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "radar/radareventclass.h"
 #include "runtime/fixes.h"
+#include "runtime/randomizer.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/wwmouseclass.h"
@@ -493,6 +496,49 @@ void TestPlace()
 		&& display.CurrentBuildingCopy == stuck && display.CurrentBuildingTypeCopy == &shaped);
 	Unsorted::ArmageddonMode = false;
 	ResetDisplay();
+
+	// LIBRARY Delta6 BuildingStartFacing=, StartFacing= (Phobos 0.5): the
+	// facing the placed building takes.
+	{
+		std::strcpy(hq.ID, "W19MHQ");
+		CCINIClass ini;
+		ini.WriteString("General", "BuildingStartFacing", "64");
+		auto facing = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Techno_Type(&hq, &ini);
+			auto * const placedOne = new BuildingProduct;
+			placedOne->Type = &hq;
+			placedOne->Free = &maker;
+			placedOne->IsAlive = true;
+			Line * const placedLine = Done_Line(placedOne, &house);
+			house.Primary_ForBuildings = placedLine;
+			display.CurrentBuilding = placedOne;
+			display.CurrentBuildingType = &hq;
+			display.CurrentBuildingOwnerArrayIndex = 2;
+			maker.Sent.clear();
+			house.Place_Object(AbstractType::BuildingType, 0, false, &at);
+			int const result = placedOne->Unlimbos == 1 ? static_cast<int>(placedOne->LastUnlimboFacing) : -1;
+			house.Primary_ForBuildings = nullptr;
+			placedLine->Object = nullptr;
+			delete placedLine;
+			ResetDisplay();
+			return result;
+		};
+		Check("delta5 BuildingStartFacing=64: north", facing(Library::Id::Delta5) == 0);
+		Check("delta6 BuildingStartFacing=64", facing(Library::Id::Delta6) == 64);
+		ini.WriteString("W19MHQ", "StartFacing", "416"); // 160 modulo 256
+		Check("delta6 the type's StartFacing=416 over it: 160", facing(Library::Id::Delta6) == 160);
+		ini.WriteString("W19MHQ", "StartFacing.Random", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Randomizer expected = Randomizer::Global;
+		int const drawn = expected.RandomRanged(0, 255);
+		Check("delta6 StartFacing.Random=yes: drawn from the global generator", facing(Library::Id::Delta6) == drawn);
+		Library::Clear();
+		hq.ID[0] = '\0';
+	}
 
 	WWMouseClass::Instance = savedMouse;
 	house.Primary_ForBuildings = nullptr;

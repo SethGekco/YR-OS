@@ -2566,7 +2566,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow Laser drawing position update (0.5) | tags | planned |
 | Customize the distance for NoQueueUpToEnter transport units to board passengers (0.5) | tags | planned |
 | Reworked the extension system internals to form a class hierarchy mirroring the game’s own, with centralized savegame serialization (0.5) | tags | planned |
-| Customize the initial facing of buildings (0.5) | tags | planned |
+| Customize the initial facing of buildings (0.5) | tags | built 12-20 (delta6startfacing.cpp Building_Facing where gamemd places a new building facing north: HouseClass::Place_Object (a human's), BuildingClass::KickOutUnit (a computer's), UnitClass::TryToDeploy (a vehicle deploying into one): `[General] BuildingStartFacing=` (0), `BuildingStartFacing.Random=` (no), a BuildingType's `StartFacing=`, `StartFacing.Random=` over them; random draws from the global generator. Modelled: a direction 0-255 modulo 256 (the docs' LandingDir=/CreateUnit.Facing= convention); map buildings keep the map's facing; tests/w19m_houseplace_test.cpp) |
 | New exception handler with a crash dialog, crash report and minidumps (0.5) | tags | planned |
 | Common Controls v6 visual styles for the game process (0.5) | tags | planned |
 | Global default value for LeptonMindControlOffset and MindControlRingOffset (0.5) | tags | built 12-20 (delta6control.cpp Lepton_Offset, Ring_Offset: `[AudioVisual] LeptonMindControlOffset=`, `MindControlRingOffset=` stand for every TechnoType that gives none of its own in any INI; asked in CaptureManagerClass's link drawing, its capture ring and the Psychic Dominator's ring (SuperClass effects); tests/delta6combat_test.cpp) |

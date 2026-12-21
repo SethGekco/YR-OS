@@ -606,7 +606,9 @@ int KickOutBuilding(BuildingClass & self, BuildingClass * building)
 	if (flush != 0 && flush != 2) {
 		return 0;
 	}
-	if (flush == 0 && building->Unlimbo(at, DirType::North)) {
+	// LIBRARY Delta6 BuildingStartFacing=, StartFacing= (Phobos 0.5).
+	if (flush == 0
+		&& building->Unlimbo(at, Library::Points ? Library::Delta6::Building_Facing(building, DirType::North) : DirType::North)) {
 		if constexpr (Library::Points) {
 			// LIBRARY Delta6 (Phobos 0.5's fix): the factory hears the
 			// production is over, as a human's placement tells it
