@@ -9,6 +9,8 @@
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
 #include "house/houseclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "ipx/ipxmanagerclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -102,6 +104,13 @@ void BeaconManagerClass::Reset()
 // gamemd 0x430F30 BeaconManagerClass::CanPlaceBeacon(int)
 bool BeaconManagerClass::CanPlaceBeacon(int houseIndex) const
 {
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AutoRemoveEarliestBeacon= (Phobos 0.5): room is
+		// made.
+		if (Library::Delta6::Auto_Remove_Beacon()) {
+			return true;
+		}
+	}
 	for (int slot = 0; slot < 3; ++slot) {
 		if (Beacons[houseIndex][slot] == nullptr) {
 			return true;
@@ -203,6 +212,17 @@ void BeaconManagerClass::PlaceBeacon(int houseIndex, CoordStruct coords, int hou
 			break;
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AutoRemoveEarliestBeacon= (Phobos 0.5): the
+		// earliest goes to make room.
+		if (!freeSlot && houseBeaconId == -1 && Library::Delta6::Auto_Remove_Beacon()) {
+			int const earliest = Library::Delta6::Earliest_Beacon(row, 3);
+			if (earliest >= 0) {
+				DeleteBeacon(houseIndex, earliest);
+				freeSlot = row[earliest] == nullptr;
+			}
+		}
+	}
 	if (!freeSlot && houseBeaconId == -1) {
 		return;
 	}
@@ -231,6 +251,10 @@ void BeaconManagerClass::PlaceBeacon(int houseIndex, CoordStruct coords, int hou
 	}
 	beacon->SetCoordAndHouse(coords, houseIndex); // 0x430590's body in line
 	++AllocatedCount;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AutoRemoveEarliestBeacon= (Phobos 0.5).
+		Library::Delta6::Beacon_Placed(beacon);
+	}
 
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
 	if (mode == 0 || mode == 5) {

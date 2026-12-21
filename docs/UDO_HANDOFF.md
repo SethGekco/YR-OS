@@ -6337,3 +6337,35 @@ Not in a game.
 
 **Port:** the reader; Loaner(Type, the flag) after Unlimbo's own test.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) AutoRemoveEarliestBeacon
+
+**Files:** src/library/delta6beacons.cpp (new), src/library/delta6.h
+(also forward-declares BeaconClass), delta6.cpp, library.cpp;
+src/beacon/beaconmanagerclass.cpp (CanPlaceBeacon, PlaceBeacon);
+tests/w16a_clicks_test.cpp.
+
+**What:** [General] AutoRemoveEarliestBeacon= (no). Yes: a house whose
+three beacon slots are full that places another (PlaceBeacon with no slot,
+this computer's own placement) loses its earliest-placed beacon first
+(DeleteBeacon by house and slot), and the new one takes that slot;
+CanPlaceBeacon says yes so the beacon cursor is offered.
+
+**Judgement calls:** the order is the order PlaceBeacon placed them in,
+counted from when the key was read (beacons placed before count as
+earliest; a beacon another computer put by slot counts at the time it
+arrived). DeleteBeacon by slot sends nothing, so the other computers learn
+of the replacement from the new beacon's packet, which carries the slot:
+their PlaceBeacon with a slot frees their copy of the old one there
+(gamemd's own behaviour), so all copies agree.
+
+**Checked:** w16a_clicks_test TestPlaceBeacon: Delta 5 with the key full
+stays full and places nothing; Delta 6 CanPlaceBeacon yes when full, the
+fourth replaces slot 0, the fifth slot 1, a beacon put by slot 2 counts as
+later so the next replaces slot 0; another house untouched. Native and
+win32. The VC6 objects of beaconmanagerclass.cpp are function for
+function the same as HEAD's. Not in a game (nor in a network game).
+
+**Port:** the reader; Auto_Remove_Beacon at the top of CanPlaceBeacon;
+before PlaceBeacon's full-row return, Earliest_Beacon + DeleteBeacon;
+Beacon_Placed after the new beacon is filed.
+

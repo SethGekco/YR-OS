@@ -10,6 +10,7 @@
 class AbstractClass;
 class AircraftClass;
 struct ClassID;
+class BeaconClass;
 class BuildingClass;
 class BuildingTypeClass;
 class AnimClass;
@@ -668,6 +669,16 @@ void Reset_Start_Facing();
 void Read_Loaner_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Loaner(TechnoTypeClass const * type, bool gamemd);
 void Reset_Loaner();
+
+// [General] AutoRemoveEarliestBeacon= (delta6beacons.cpp): for
+// BeaconManagerClass::PlaceBeacon and CanPlaceBeacon; Beacon_Placed numbers
+// each placement, Earliest_Beacon is the slot of a row's earliest (-1:
+// none).
+void Read_Beacon_Rules(CCINIClass * ini);
+bool Auto_Remove_Beacon();
+void Beacon_Placed(BeaconClass const * beacon);
+int Earliest_Beacon(BeaconClass * const * row, int slots);
+void Reset_Beacons();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

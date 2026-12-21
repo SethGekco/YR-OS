@@ -36,8 +36,10 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/typeselecting.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "planning/planningtokenclass.h"
 #include "radar/radareventclass.h"
@@ -732,6 +734,55 @@ void TestPlaceBeacon()
 	manager.PlaceBeacon(2, where, 0);
 	Check("skirmish: nobody told", Lines::Count() == 0 && manager.AllocatedCount == 4);
 	manager.Reset();
+
+	// LIBRARY Delta6 AutoRemoveEarliestBeacon= (Phobos 0.5): with the
+	// slots full the earliest goes and the new one takes its slot.
+	{
+		// DeleteBeacon asks whether the player sees the beacon: house 2 is
+		// the player's.
+		HouseClass ** const savedItems = HouseClass::ArrayItems;
+		int const savedHouses = HouseClass::ArrayCount;
+		HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+		HouseClass * houses[3] = {nullptr, nullptr, s.player};
+		HouseClass::ArrayItems = houses;
+		HouseClass::ArrayCount = 3;
+		HouseClass::CurrentPlayer = s.player;
+		CCINIClass ini;
+		ini.WriteString("General", "AutoRemoveEarliestBeacon", "yes");
+		auto fill = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			manager.Reset();
+			manager.PlaceBeacon(2, CoordStruct{1, 0, 0}, -1);
+			manager.PlaceBeacon(2, CoordStruct{2, 0, 0}, -1);
+			manager.PlaceBeacon(2, CoordStruct{3, 0, 0}, -1);
+		};
+		fill(Library::Id::Delta5);
+		Check("delta5 AutoRemoveEarliestBeacon=yes: full, may not", !manager.CanPlaceBeacon(2));
+		manager.PlaceBeacon(2, CoordStruct{4, 0, 0}, -1);
+		Check("delta5: full, nothing placed", manager.AllocatedCount == 3 && manager.Beacons[2][0]->Coord.X == 1);
+		fill(Library::Id::Delta6);
+		Check("delta6: full, may place", manager.CanPlaceBeacon(2));
+		manager.PlaceBeacon(2, CoordStruct{4, 0, 0}, -1);
+		Check("delta6: the earliest (slot 0) replaced", manager.AllocatedCount == 3
+			&& manager.Beacons[2][0]->Coord.X == 4 && manager.Beacons[2][1]->Coord.X == 2
+			&& manager.Beacons[2][2]->Coord.X == 3);
+		manager.PlaceBeacon(2, CoordStruct{5, 0, 0}, -1);
+		Check("delta6: then slot 1's", manager.AllocatedCount == 3 && manager.Beacons[2][1]->Coord.X == 5
+			&& manager.Beacons[2][0]->Coord.X == 4);
+		// A beacon put by slot (another computer's) counts in the order.
+		manager.PlaceBeacon(2, CoordStruct{6, 0, 0}, 2);
+		manager.PlaceBeacon(2, CoordStruct{7, 0, 0}, -1);
+		Check("delta6: one put by slot is later; slot 0 is now earliest", manager.Beacons[2][0]->Coord.X == 7
+			&& manager.Beacons[2][1]->Coord.X == 5 && manager.Beacons[2][2]->Coord.X == 6);
+		Check("delta6: another house untouched", manager.Beacons[3][0] == nullptr);
+		manager.Reset();
+		Library::Clear();
+		HouseClass::ArrayItems = savedItems;
+		HouseClass::ArrayCount = savedHouses;
+		HouseClass::CurrentPlayer = savedPlayer;
+	}
 
 	// A LAN game with three players: this computer's is the first node.
 	SessionClass::Instance.GameMode = 3;

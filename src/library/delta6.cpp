@@ -98,6 +98,7 @@ void Reset()
 	Reset_Terrain_Defaults();
 	Reset_Start_Facing();
 	Reset_Loaner();
+	Reset_Beacons();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();
