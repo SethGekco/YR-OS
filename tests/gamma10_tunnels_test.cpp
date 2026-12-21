@@ -6,7 +6,9 @@
 // (Tunnel_Gather), handed to another entrance when one goes
 // (Entrance_Lost) and the pips (Cargo_Places, Tunnel_Pips). The hooks
 // (the building's radio, the vehicles' and soldiers' entry, Mission_Unload,
-// the sale, Destory, the pip row) are checked by the code review.
+// the sale, Destory, the pip row) are checked by the code review. With
+// Delta 6 also chosen (Phobos 0.6) an entrance whose network holds anyone
+// takes the Deploy key's order (Delta6::Building_Unloads).
 
 #include "w10a_world.h"
 #include "fakes.h"
@@ -17,6 +19,7 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/library.h"
 #include "unittype/unittypeclass.h"
@@ -148,6 +151,15 @@ int main()
 	b.IsAlive = true;
 	a.IsAlive = false;
 	Check("gamma10: the last keeps them", !Library::Gamma10::Entrance_Lost(&b) && b.Passengers.NumPassengers == 3);
+
+	// LIBRARY Delta6 (Phobos 0.6): with Delta 6 too, an entrance whose
+	// network holds anyone takes the Deploy key's order.
+	Check("gamma10: the Deploy key, without Delta 6: no", !b.TechnoClass::CanDeploySlashUnload());
+	Library::Select(Library::Id::Delta6);
+	Check("gamma10 delta6: an entrance with occupants unloads", b.TechnoClass::CanDeploySlashUnload()
+		&& Library::Delta6::Building_Unloads(&b));
+	Check("gamma10 delta6: not an empty network's or a plain building's",
+		!Library::Delta6::Building_Unloads(&theirsEntrance) && !Library::Delta6::Building_Unloads(&plain));
 
 	Library::Clear();
 	Check("cleared", !Library::Gamma10::Is_Tunnel(&b) && Library::Gamma10::Cargo_Places(&b, 0) == 0);

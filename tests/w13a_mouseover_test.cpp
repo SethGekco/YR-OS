@@ -576,6 +576,22 @@ void TestCanDeploy()
 	unit->Type->Passengers = 0;
 
 	Check("building: its type's answer", !building->TechnoClass::CanDeploySlashUnload());
+	// LIBRARY Delta6 (Phobos 0.6): an absorber with passengers unloads.
+	building->Type->InfantryAbsorb = true;
+	building->Passengers.NumPassengers = 1;
+	Check("building: an absorber with passengers, before Delta 6: no", !building->TechnoClass::CanDeploySlashUnload());
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 building: an absorber with passengers unloads", building->TechnoClass::CanDeploySlashUnload());
+	building->Passengers.NumPassengers = 0;
+	Check("delta6 building: an empty absorber: no", !building->TechnoClass::CanDeploySlashUnload());
+	building->Type->InfantryAbsorb = false;
+	building->Passengers.NumPassengers = 1;
+	Check("delta6 building: passengers but no absorber: no", !building->TechnoClass::CanDeploySlashUnload());
+	building->Type->UnitAbsorb = true;
+	Check("delta6 building: a vehicle absorber with passengers unloads", building->TechnoClass::CanDeploySlashUnload());
+	building->Type->UnitAbsorb = false;
+	building->Passengers.NumPassengers = 0;
+	Library::Clear();
 
 	Soldier * const soldier = Infantry(me, 5, 5);
 	soldier->Type->UndeployDelay = -1;

@@ -2840,7 +2840,7 @@ missed were added to Delta 4's table.
 | AI script action to `10105 Reapir Building at Waypoint` (0.6) | tags | planned |
 | Refine the drawing of the health bar with pip transparency fade (0.6) | tags | planned |
 | Strafing weapon range check customization (0.6) | tags | planned |
-| Fixed the bug that buildings with passengers cannot unload via the Deploy hotkey or command bar button (0.6) | vanilla fix | planned |
+| Fixed the bug that buildings with passengers cannot unload via the Deploy hotkey or command bar button (0.6) | vanilla fix | built 12-21 (delta6buildingunload.cpp Building_Unloads, in TechnoClass::CanDeploySlashUnload: an absorber (UnitAbsorb=, InfantryAbsorb=) with passengers takes the Deploy key's and the command bar button's order (Game::DeploySelected), which puts it on Mission_Unload; gamemd says no for every building. Modelled: an empty absorber stays a no; tests/w13a_mouseover_test.cpp) |
 | Fixed the issue where vehicles always finish turret resetting first before turn to a new attack target, now it should turn to new target immediately (0.6) | vanilla fix | planned |
 | Fixed the bug that computer player record cannot be log normally in non English mode (0.6) | vanilla fix | planned |
 | Observer can see IvanBomb that's attached by any house (0.6) | vanilla fix | planned |
@@ -2874,7 +2874,7 @@ missed were added to Delta 4's table.
 | Fixed the bug that techno cannot use correct palette when disguise as terrain or overlay (0.6) | Phobos fix | planned |
 | Allowed `SW.ShowCameo` and `SW.ManualFire` to work independently of `SW.AutoFire` (0.6) | Ares interaction | planned |
 | Added a global default value for `KeepAlive` (0.6) | Ares interaction | planned |
-| Fixed the bug that Ares tunnel-type buildings cannot unload via the Deploy hotkey or command bar button (0.6) | Ares interaction | planned |
+| Fixed the bug that Ares tunnel-type buildings cannot unload via the Deploy hotkey or command bar button (0.6) | Ares interaction | built 12-21 (delta6buildingunload.cpp Building_Unloads: with Gamma 10 chosen too, a tunnel entrance whose network holds anyone takes the order; Gamma 10's Mission_Unload gathers the network there; tests/gamma10_tunnels_test.cpp) |
 | Fixed an issue in Ares where vehicles would occasionally continue to fire and move even after the driver had been killed (0.6) | Ares interaction | planned |
 | Ares' Chrono Prisons / Abductors Expansion (0.6) | Ares interaction | planned |
 | Allow Ares Academy add country-level filters (0.6) | Ares interaction | planned |

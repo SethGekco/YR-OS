@@ -1233,6 +1233,11 @@ bool Skips_Passengers(UnitClass const * unit);
 bool Harvester_Deploys(UnitClass const * unit);
 bool Vehicle_Deploy_Refused(UnitClass const * unit);
 void Reset_Vehicle_Deploy();
+// Building_Unloads (Phobos 0.6, delta6buildingunload.cpp;
+// TechnoClass::CanDeploySlashUnload): an absorber with passengers, or a
+// Gamma 10 tunnel entrance whose network holds anyone, takes the Deploy
+// key's and the command bar button's order.
+bool Building_Unloads(BuildingClass const * building);
 
 // ProductionAnim for more factories (delta6productionanim.cpp):
 // Builds_Production_Anim (BuildingClass::ReceiveCommand's

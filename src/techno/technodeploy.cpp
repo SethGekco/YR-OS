@@ -114,6 +114,13 @@ bool TechnoClass::CanDeploySlashUnload() const
 		return true;
 	}
 	case AbstractType::Building:
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): an absorber or tunnel with
+			// passengers unloads.
+			if (Library::Delta6::Building_Unloads(static_cast<BuildingClass const *>(this))) {
+				return true;
+			}
+		}
 		return static_cast<BuildingClass const *>(this)->Type->CanDeploySlashUnload(); // +0x520; 0x465D30
 	case AbstractType::Infantry: {
 		InfantryClass const * const soldier = static_cast<InfantryClass const *>(this);

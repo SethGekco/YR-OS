@@ -6832,3 +6832,16 @@ TechnoClass::BecomeUntargetable for its cell, so units aiming at it stop;
 gamemd does that only for the cell a DamageArea blast struck. **Checked:**
 see the commit (tests native and win32, byte-match of cellclass.cpp). Not
 checked in a game. **Port:** the same call at the end of DamageWall.
+
+## 2026-12-21: Phobos 0.6 Deploy key unloads absorbers and tunnels
+
+**Files:** src/library/delta6buildingunload.cpp (new), delta6.h,
+src/techno/technodeploy.cpp (TechnoClass::CanDeploySlashUnload),
+tests/w13a_mouseover_test.cpp, tests/gamma10_tunnels_test.cpp. **What:**
+with Delta 6, CanDeploySlashUnload says yes for a building that is an
+absorber (UnitAbsorb=, InfantryAbsorb=) holding passengers, or, with
+Gamma 10 too, a tunnel entrance whose network holds anyone; the Deploy key
+and the command bar's Deploy button then order it to unload (gamemd: no
+for every building). **Checked:** see the commit (tests native and win32,
+byte-match of technodeploy.cpp). Not checked in a game. **Port:** the same
+test in the building case of CanDeploySlashUnload.
