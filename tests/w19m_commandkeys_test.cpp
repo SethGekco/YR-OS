@@ -219,6 +219,8 @@
 #include "game/synclog.h"
 #include "game/typeselecting.h"
 #include "game/uicommands.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/time.h"
@@ -648,6 +650,28 @@ void TestModes()
 		display.RepairMode = true;
 		beacon.Execute(0);
 		Check("beacon: campaign or skirmish, nothing", display.PlaceBeaconMode && display.RepairMode);
+	}
+	{
+		// LIBRARY Delta6 AllowBeaconHotKeyInSinglePlayer= (Phobos 0.5).
+		CCINIClass ini;
+		ini.WriteString("General", "AllowBeaconHotKeyInSinglePlayer", "yes");
+		for (Library::Id id : {Library::Id::Delta5, Library::Id::Delta6}) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			for (int mode : {0, 5}) {
+				SessionClass::Instance.GameMode = mode;
+				display.PlaceBeaconMode = true;
+				display.RepairMode = true; // the toggle reads it (gamemd's quirk)
+				beacon.Execute(0);
+				Check(id == Library::Id::Delta5 ? "delta5 AllowBeaconHotKeyInSinglePlayer=yes: nothing"
+												: "delta6 AllowBeaconHotKeyInSinglePlayer=yes: the mode toggled off",
+					display.PlaceBeaconMode == (id == Library::Id::Delta5));
+			}
+		}
+		Library::Clear();
+		display.PlaceBeaconMode = true;
+		display.RepairMode = true;
 	}
 	SessionClass::Instance.GameMode = 3;
 	beacon.Execute(0);

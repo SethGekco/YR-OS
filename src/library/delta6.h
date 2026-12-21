@@ -696,6 +696,14 @@ void Read_Liberate_Rules(CCINIClass * ini);
 void Read_Liberate_Team(TeamTypeClass const * type, INIClass * ini);
 void Liberated(TeamClass const * team, FootClass * member);
 void Reset_Liberate();
+
+// [General] AllowBeaconHotKeyInSinglePlayer= and
+// AllowChatBoxInSinglePlayer= (delta6single.cpp): the PlaceBeacon hotkey
+// and the chat box (Game::Message_Input) in a campaign or a skirmish.
+void Read_Single_Player_Rules(CCINIClass * ini);
+bool Single_Player_Beacon_Hotkey();
+bool Single_Player_Chat();
+void Reset_Single_Player();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

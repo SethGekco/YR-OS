@@ -6449,3 +6449,39 @@ HEAD's. Not in a game.
 **Port:** the readers (the TeamType one at the end of LoadFromINI's key
 reads); Liberated(team, member) after LiberateMember unlinks the member.
 
+## 2026-12-21: Delta 6 (Phobos 0.5) beacon hotkey and chat box in single player
+
+**Files:** src/library/delta6single.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp; src/command/commandkeys.cpp
+(BeaconPlacementCommandClass::Execute), src/game/mainloop.cpp
+(Game::Message_Input); tests/w19m_commandkeys_test.cpp,
+tests/w18a_chat_test.cpp.
+
+**What:** [General] AllowBeaconHotKeyInSinglePlayer= (no): yes, the
+PlaceBeacon hotkey toggles the beacon mode in a campaign and a skirmish
+(gamemd allows it only in other games). [General]
+AllowChatBoxInSinglePlayer= (no): yes, Enter, '\' and Backspace open the
+chat line there too; a line sent is shown as the player's own message (the
+way a network game shows the sender's line), or with a beacon selected it
+becomes the beacon's text.
+
+**Judgement calls:** gamemd sends nothing in a campaign or a skirmish, and
+also shows nothing there, so the shown line is this library's: under the
+player's house name (what the "From" prompt names), in the player's colour,
+for the rules' MessageDelay; LastMessage is kept as in a network game. An
+overflowing line shows its front and keeps the rest typed, as in a network
+game.
+
+**Checked:** w19m_commandkeys_test: Delta 5 with the key: nothing in modes
+0 and 5; Delta 6: the beacon mode toggled off in both. w18a_chat_test:
+Delta 5 with the key: Enter opens nothing; Delta 6 in modes 0 and 5: Enter
+opens "from me:", the sent "hey" is shown as "me:hey", no packet sent,
+LastMessage kept. Native and win32. The VC6 objects: commandkeys.cpp (17)
+and mainloop.cpp (2) differ from HEAD's only in an anonymous-namespace
+symbol's per-file number and a local label number (the bytes are the
+same). Not in a game.
+
+**Port:** the reader; the hotkey's mode test and Message_Input's open test
+widened by the switches; before Message_Input's single-player return, the
+local message (or beacon text).
+

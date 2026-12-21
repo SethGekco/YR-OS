@@ -101,6 +101,7 @@ void Reset()
 	Reset_Beacons();
 	Reset_Gap();
 	Reset_Liberate();
+	Reset_Single_Player();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

@@ -33,6 +33,7 @@
 #include "library/liverules.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma6.h"
 #include "library/library.h"
@@ -387,7 +388,12 @@ void Game::Message_Input(unsigned & input)
 	// Outside a campaign and a skirmish, with no line up, Enter, '\' and
 	// Backspace's character open one (a key with alt, 0x8000, never does,
 	// and nothing more is done with it).
-	if (session.GameMode != 0 && session.GameMode != 5 && !list.IsEdit) { // 0xA8BC79
+	bool singleChat = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AllowChatBoxInSinglePlayer= (Phobos 0.5).
+		singleChat = Library::Delta6::Single_Player_Chat();
+	}
+	if ((singleChat || (session.GameMode != 0 && session.GameMode != 5)) && !list.IsEdit) { // 0xA8BC79
 		if ((input & 0x8000) != 0) {
 			return;
 		}
@@ -464,6 +470,29 @@ void Game::Message_Input(unsigned & input)
 
 	// A line sent (3) or overflowed (4) in a multiplayer game goes out.
 	int const mode = session.GameMode;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AllowChatBoxInSinglePlayer= (Phobos 0.5): in a
+		// campaign or a skirmish the line is the player's own message (or
+		// the selected beacon's text); nobody else is told.
+		if ((result == 3 || result == 4) && (mode == 0 || mode == 5) && singleChat) {
+			HouseClass * const player = HouseClass::CurrentPlayer;
+			if (player != nullptr && beacons.SelectedBeacon(player->ArrayIndex) != nullptr) {
+				beacons.SetBeaconText(list.GetEditBuffer(), -1, -1, true);
+			} else {
+				list.AddMessage(player != nullptr ? player->UIName : nullptr, session.PlayerColor, SentText(result),
+					PlayerScheme(), 0x4046, ChatTimeout(), false);
+				WideCopy(session.LastMessage, sizeof(session.LastMessage) / sizeof(WideChar), SentText(result));
+			}
+			if (result == 4) {
+				list.OverflowBuffer[0] = 0;
+			}
+			MapClass::Instance.RedrawSidebar(2);
+			if (result == 3) {
+				ChatAudience = 0;
+			}
+			return;
+		}
+	}
 	if ((result != 3 && result != 4) || mode == 0 || mode == 5) {
 		if (result == 3) {
 			ChatAudience = 0;

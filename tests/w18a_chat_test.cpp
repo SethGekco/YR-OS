@@ -36,6 +36,8 @@
 #include "game/mainloop.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
@@ -650,6 +652,35 @@ void TestCampaignKeys()
 	Check("Message_Input: Escape closes", Key(0x1B) == 0 && !list.IsEdit && MapClass::Instance.Redraws == 0);
 }
 
+// LIBRARY Delta6 AllowChatBoxInSinglePlayer= (Phobos 0.5): the line in a
+// campaign and a skirmish, shown as the player's own, nobody told.
+void TestSingleChat()
+{
+	MessageListClass & list = MessageListClass::Instance;
+	SessionClass & session = SessionClass::Instance;
+	CCINIClass ini;
+	ini.WriteString("General", "AllowChatBoxInSinglePlayer", "yes");
+	for (int mode : {0, 5}) {
+		Fresh_List();
+		session.GameMode = mode;
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&ini);
+		Check("delta5 AllowChatBoxInSinglePlayer=yes: no line", Key(0x0D) == 0x0D && !list.IsEdit);
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		Check("delta6: Enter opens the line", Key(0x0D) == 0 && list.IsEdit && Same(list.EditBuffer, u"from me:"));
+		std::size_t const packets = Global->Packets.size();
+		Check("delta6: sent, shown as the player's, nobody told", Key(0x0D, u"hey") == 0 && !list.IsEdit
+			&& Lines() == 1 && Starts(Line(0), u"me:hey") && Global->Packets.size() == packets
+			&& Same(session.LastMessage, u"hey "));
+	}
+	Library::Clear();
+	Fresh_List();
+	session.GameMode = 0;
+}
+
 void TestOpen()
 {
 	MessageListClass & list = MessageListClass::Instance;
@@ -918,6 +949,7 @@ int main()
 	TestEdit();
 	TestBeaconText();
 	TestCampaignKeys();
+	TestSingleChat();
 	TestOpen();
 	TestSend();
 	TestBeaconChat();

@@ -32,6 +32,7 @@
 #include "game/uicommands.h"
 #include "house/houseclass.h"
 #include "library/alpha5.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -757,7 +758,12 @@ WideChar const * BeaconPlacementCommandClass::GetUIDescription() const
 void BeaconPlacementCommandClass::Execute(unsigned) const
 {
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
-	if (mode != 0 && mode != 5) {
+	bool single = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 AllowBeaconHotKeyInSinglePlayer= (Phobos 0.5).
+		single = Library::Delta6::Single_Player_Beacon_Hotkey();
+	}
+	if (single || (mode != 0 && mode != 5)) {
 		Game::CancelBeaconMode(); // 0x731A30
 	}
 }
