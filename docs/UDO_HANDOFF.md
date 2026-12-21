@@ -6747,3 +6747,39 @@ planning code has no buffers sized by either number (vectors only).
 **Checked:** w17u_planning and w16a_clicks tests native and win32;
 planningevents.cpp (label numbers only) and planningtokenclass.cpp
 byte-match HEAD. Not checked in a game. **Port:** the two numbers.
+
+## 2026-12-21: 64-bit is Udo's Revenge's, if needed (docs only)
+
+**Files:** docs/STATUS.md (the map size plugin's entry). **What:** the
+owner: YR OS stays 32-bit; if a 64-bit game is needed, Udo's Revenge is
+the one. Nothing in YR OS changes. What YR OS found when it looked
+(12-21), for Udo's Revenge to use or ignore:
+- The Linux test build is already x86-64 and runs the game code's tests;
+  the Windows game is i386. Eight core files (tactical, events, house,
+  swizzle, foot, techno, object, map) compile for x86_64 mingw with no
+  errors.
+- Movies: binkw32.dll (platform/bink.cpp) is 32-bit only, so a 64-bit
+  game needs its own Bink decoder. Blowfish: use the built-in cipher
+  (src/library/delta6blowfish.cpp), not blowfish.dll.
+- Saves: SwizzleManagerClass uses a pointer's value as its 32-bit ID
+  (swizzlemanagerclass.cpp Fetch_Swizzle_ID and the image writers, e.g.
+  abstractclass.cpp's Put32 of `this`, techno/radiosave.cpp,
+  trigger/triggerimage.h): a table from pointers to 32-bit IDs is needed.
+  The save images themselves are written field by field in the 32-bit
+  layout, so saves could stay shared between the two builds.
+- About 44 casts cut a pointer to 32 bits and 25 make a pointer from an
+  int (149 files cast through uintptr_t); about 50 Get/SetWindowLong
+  calls want their Ptr forms; dialog code keeps message parameters in
+  32-bit ints in places. The AddPlayer event carries a 32-bit pointer at
+  +0x07 (event/netqueue.cpp notes it).
+- runtime/fpu.h's exact x87 arithmetic already runs on x86-64;
+  platform/systemcall.h's stdcall applies to i386 only; inline assembly is
+  only in platform/cpu.cpp and runtime/fpu.h (the TEB read).
+- The 188 size and offset checks (115 classes) pin save and network
+  formats; they stay, with pointers not part of those formats.
+- Online play with 32-bit players needs the same lockstep proof the
+  original gets: nothing may order game decisions by memory address.
+- Big maps: CellClass is 0x148 bytes; about 96 of them are the two
+  24-house sensor counters (18 places in the code), about 78 rarely used
+  fields, 36 the object header, 28 drawing bookkeeping; a compact cell of
+  about 40 bytes is the estimate. **Port:** nothing; reference only.

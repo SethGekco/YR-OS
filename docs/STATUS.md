@@ -78,9 +78,11 @@ Not included:
   as large as the player's memory allows, the size set by the player;
   the height limit's lighting and drawing faults fixed; a map with a list
   of theaters instead of one, each tile and terrain object drawn with its
-  own theater's palette. Maps much past about 1,800 by 1,800 need more
-  than a 32-bit program's 4 GB, so they depend on a 64-bit build, which
-  the owner is considering (not planned yet).
+  own theater's palette. YR OS stays a 32-bit program (the owner's
+  choice, 12-21), so its maps are held to what fits in 4 GB: about 1,800
+  by 1,800 with the original's cells, roughly 4,500 by 4,500 with a
+  compact cell layout (estimates, not measured). A 64-bit build, if one is
+  needed, is Udo's Revenge's.
 - **Images plugin** (planned 12-21, after the map size plugin): PNG
   images in place of SHP, and a high-quality animated format, so that
   art no longer needs palettes; each sprite may have a second image the
