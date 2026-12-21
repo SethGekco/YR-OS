@@ -6068,3 +6068,33 @@ in a game.
 **Port:** the readers; Parasite_Water_Exit(owner, its Naval=) in place of
 the Naval= read in CanExistOnVictimCell and ExitCoords.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) hiding shakes and laser trails
+
+**Files:** src/library/delta6hide.cpp (new), src/library/delta3trails.cpp
+(IsHideable=, the draw test), src/library/delta6.h, delta6.cpp,
+library.cpp; src/bullet/bulletdetonate.cpp (BulletClass::Detonate's two
+shakes); tests/w14l_detonate_test.cpp, tests/delta3trails_test.cpp.
+
+**What:** RA2MD.INI [Phobos] HideShakeEffects= (no): yes, a warhead's
+ShakeXlo=/ShakeXhi=/ShakeYlo=/ShakeYhi= leave MapClass's ScreenShakeX/Y
+alone. HideLaserTrailEffects= (no): yes, Phobos' laser trails are not
+drawn, except those of a LaserTrailType (artmd.ini) with IsHideable=no
+(default yes).
+
+**Judgement calls:** the options are read with the rules (Read_General),
+as the other [Phobos] options are, so a change shows from the next game.
+A hidden trail still moves its last point, so it does not draw one long
+segment when shown again. Only the warhead's own shake keys are hidden;
+other extensions' shakes (NPExt's WeaponShake, NPSE's FireShake, building
+deaths) are theirs. HideLightFlashEffects=, in the same docs section, has
+no changelog entry in these docs and is not built.
+
+**Checked:** w14l_detonate_test: HideShakeEffects=yes, Delta 5 shaken,
+Delta 6 the words kept, no: shaken. delta3trails_test: two trails, one
+IsHideable=no: Delta 6 not hidden four segments, hidden two; Delta 5
+hidden four. Native and win32. The VC6 objects of bulletdetonate.cpp are
+function for function the same as HEAD's. Not in a game.
+
+**Port:** the two RA2MD.INI reads; Shake_Hidden beside ShakeIsLocal= in
+Detonate; Trail_Hidden in the trail's draw test.
+

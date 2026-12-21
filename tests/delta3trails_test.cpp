@@ -310,6 +310,43 @@ void TestAfterMove(HouseClass & house)
 	Library::Clear();
 }
 
+// Delta 6 (Phobos 0.5): RA2MD.INI [Phobos] HideLaserTrailEffects= hides the
+// trails, except a type's IsHideable=no.
+void TestHidden(HouseClass & house)
+{
+	UnitTypeClass & van = *new UnitTypeClass("D6THVAN"); // kept
+	CCINIClass & art = CCINIClass::INI_Art;
+	art.WriteString("D6THIDE", "SegmentLength", "100");
+	art.WriteString("D6TKEEP", "SegmentLength", "100");
+	art.WriteString("D6TKEEP", "IsHideable", "no");
+	art.WriteString(van.ImageFile, "LaserTrail0.Type", "D6THIDE");
+	art.WriteString(van.ImageFile, "LaserTrail1.Type", "D6TKEEP");
+	CCINIClass rules;
+	FakeUnit & unit = *new FakeUnit; // kept
+	unit.Type = &van;
+	unit.Owner = &house;
+	unit.IsOnMap = true;
+	unit.InLimbo = false;
+	auto const run = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&rules);
+		Library::Read_Techno_Type(&van, &rules);
+		unit.Location = CoordStruct{40 * 256, 40 * 256, 0};
+		int const before = LaserDrawClass::Array.Count;
+		for (int frame = 0; frame < 3; ++frame) {
+			Library::Delta3::Update_Trails(&unit);
+			unit.Location.X += 150;
+		}
+		return LaserDrawClass::Array.Count - before;
+	};
+	CheckIs("delta6 not hidden: both trails, twice", run(Library::Id::Delta6), 4);
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "HideLaserTrailEffects", true);
+	CheckIs("delta5 HideLaserTrailEffects=yes: both", run(Library::Id::Delta5), 4);
+	CheckIs("delta6 HideLaserTrailEffects=yes: only IsHideable=no", run(Library::Id::Delta6), 2);
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "HideLaserTrailEffects", false);
+	Library::Clear();
+}
+
 int main()
 {
 	static World world;
@@ -321,6 +358,7 @@ int main()
 	TestDropPodOnly(house);
 	TestProjectile();
 	TestAfterMove(house);
+	TestHidden(house);
 	Library::Clear();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

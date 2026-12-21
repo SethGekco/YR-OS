@@ -22,6 +22,8 @@
 #include "capture/capturemanagerclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
@@ -91,6 +93,29 @@ void TestShakeWords()
 	MapClass::Instance.ScreenShakeY = 12;
 	bullet.Detonate(bullet.Location);
 	Check("no shake: the words kept", MapClass::Instance.ScreenShakeX == 11 && MapClass::Instance.ScreenShakeY == 12);
+
+	// LIBRARY Delta6 RA2MD.INI [Phobos] HideShakeEffects= (Phobos 0.5).
+	warhead.ShakeXlo = 2;
+	warhead.ShakeXhi = 6;
+	warhead.ShakeYlo = 1;
+	warhead.ShakeYhi = 3;
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "HideShakeEffects", true);
+	CCINIClass rules;
+	auto shaken = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		MapClass::Instance.ScreenShakeX = 11;
+		MapClass::Instance.ScreenShakeY = 12;
+		bullet.Detonate(bullet.Location);
+		return MapClass::Instance.ScreenShakeX != 11 && MapClass::Instance.ScreenShakeY != 12;
+	};
+	Check("delta5 HideShakeEffects=yes: shaken", shaken(Library::Id::Delta5));
+	Check("delta6 HideShakeEffects=yes: the words kept", !shaken(Library::Id::Delta6)
+		&& MapClass::Instance.ScreenShakeX == 11 && MapClass::Instance.ScreenShakeY == 12);
+	CCINIClass::INI_RA2MD.WriteBool("Phobos", "HideShakeEffects", false);
+	Check("delta6 HideShakeEffects=no: shaken", shaken(Library::Id::Delta6));
+	Library::Clear();
 	MapClass::Instance.ScreenShakeX = 0;
 	MapClass::Instance.ScreenShakeY = 0;
 }

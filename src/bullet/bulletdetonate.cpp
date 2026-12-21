@@ -133,11 +133,14 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	// The screen shakes (the global generator at 0x886B88).
 	// LIBRARY Delta3 ShakeIsLocal= (Phobos 0.3): only within the view.
 	// LIBRARY Beta4 IsLocalShake= (NPatch Extended): the same.
-	if (!(Library::Points && (!Library::Delta3::Shake_Here(WH, coords) || !Library::Beta4::Shake_Here(WH, coords)))
+	// LIBRARY Delta6 RA2MD.INI [Phobos] HideShakeEffects= (Phobos 0.5): none.
+	if (!(Library::Points && (!Library::Delta3::Shake_Here(WH, coords) || !Library::Beta4::Shake_Here(WH, coords)
+							  || Library::Delta6::Shake_Hidden()))
 		&& (WH->ShakeXlo != 0 || WH->ShakeXhi != 0)) { // +0x128; +0x17C, +0x180
 		MapClass::Instance.ScreenShakeX = Randomizer::Global.RandomRanged(WH->ShakeXlo, WH->ShakeXhi); // 0x65C7E0; 0x87F7EC
 	}
-	if (!(Library::Points && (!Library::Delta3::Shake_Here(WH, coords) || !Library::Beta4::Shake_Here(WH, coords)))
+	if (!(Library::Points && (!Library::Delta3::Shake_Here(WH, coords) || !Library::Beta4::Shake_Here(WH, coords)
+							  || Library::Delta6::Shake_Hidden()))
 		&& (WH->ShakeYlo != 0 || WH->ShakeYhi != 0)) { // +0x184, +0x188
 		MapClass::Instance.ScreenShakeY = Randomizer::Global.RandomRanged(WH->ShakeYlo, WH->ShakeYhi); // 0x87F7F0
 	}

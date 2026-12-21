@@ -6,7 +6,9 @@
 // techno only where the player at this computer detects it (Delta 4's
 // Text_Hidden: not hidden to that player); Delta 4 DropPodOnly= (no): a
 // trail drawn only while its techno falls in a drop pod, where a
-// soldier's other trails are not drawn (Delta 4's Pod_Falling). A
+// soldier's other trails are not drawn (Delta 4's Pod_Falling); Delta 6
+// (Phobos 0.5) IsHideable= (yes): whether RA2MD.INI [Phobos]
+// HideLaserTrailEffects= hides it (Delta 6's Trail_Hidden). A
 // TechnoType's art
 // LaserTrailN.Type=, LaserTrailN.FLH=, LaserTrailN.IsOnTurret= (N from 0
 // until a Type is missing); a projectile's art LaserTrail.Types=; a
@@ -60,6 +62,7 @@ struct TrailType
 	bool CloakVisible = false;          // CloakVisible=
 	bool DetectedOnly = false;          // CloakVisible.DetectedOnly= (Delta 4)
 	bool DropPodOnly = false;           // DropPodOnly= (Delta 4)
+	bool Hideable = true;               // IsHideable= (Delta 6)
 };
 
 struct TrailSpec
@@ -135,6 +138,7 @@ TrailType const * Trail_Type(char const * name)
 	type.CloakVisible = art.ReadBool(name, "CloakVisible", type.CloakVisible);
 	type.DetectedOnly = Delta_Series() >= 4 && art.ReadBool(name, "CloakVisible.DetectedOnly", type.DetectedOnly);
 	type.DropPodOnly = Delta_Series() >= 4 && art.ReadBool(name, "DropPodOnly", type.DropPodOnly);
+	type.Hideable = Delta_Series() < 6 || art.ReadBool(name, "IsHideable", type.Hideable);
 	return &type;
 }
 
@@ -323,7 +327,8 @@ void Update_Trails(ObjectClass * object)
 		bool const vertical = point.X == state.Last.X && point.Y == state.Last.Y;
 		bool const shown = spec.Type->CloakVisible && !(spec.Type->DetectedOnly && Delta4::Text_Hidden(techno));
 		bool const podHidden = spec.Type->DropPodOnly ? !podded : podded && soldier;
-		if (!(spec.Type->IgnoreVertical && vertical) && !(cloaked && !shown) && !podHidden) {
+		if (!(spec.Type->IgnoreVertical && vertical) && !(cloaked && !shown) && !podHidden
+			&& !Delta6::Trail_Hidden(spec.Type->Hideable)) {
 			Draw_Segment(*spec.Type, house, state.Last, point);
 		}
 		state.Last = point;

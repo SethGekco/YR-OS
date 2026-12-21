@@ -91,6 +91,7 @@ void Reset()
 	Reset_Open();
 	Reset_Spread();
 	Reset_Invoker();
+	Reset_Hide();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

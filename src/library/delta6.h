@@ -604,6 +604,14 @@ void Read_Invoker_Rules(CCINIClass * ini);
 void Read_Invoker_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 bool Invoker_Spares(WarheadTypeClass const * warhead, TechnoClass const * invoker, ObjectClass const * target);
 void Reset_Invoker();
+
+// RA2MD.INI [Phobos] HideShakeEffects=, HideLaserTrailEffects=
+// (delta6hide.cpp): Shake_Hidden for BulletClass::Detonate's shakes,
+// Trail_Hidden (a trail type's IsHideable=) for Delta 3's laser trails.
+void Read_Hide_Options();
+bool Shake_Hidden();
+bool Trail_Hidden(bool hideable);
+void Reset_Hide();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

@@ -1344,6 +1344,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Open_Rules(ini);
 			Delta6::Read_Invoker_Rules(ini);
 			Delta6::Read_Parasite_Exit_Rules(ini);
+			Delta6::Read_Hide_Options();
 			Delta6::Read_Firing_Anim_Rules(ini);
 			Delta6::Read_Extra_Range_Rules(ini);
 			Delta6::Read_No_Threat_Rules(ini);
