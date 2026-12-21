@@ -432,9 +432,11 @@ picture, stretched, covered by a menu and timed out; the world pass
 compiled by `glslangValidator`), and under Wine (software OpenGL) in an
 8-player skirmish on a snow map with `WorldEffects=` 70 to 100: rain
 over explored ground only, engine smoke, a force-fired explosion's
-flash, sparks, pieces and smoke, cloud shadows. Not tested: Windows, a
-real graphics card, what they cost a frame, snow, hail, leaves, wakes,
-aircraft and rockets in a game, a whole game.
+flash, sparks, pieces and smoke, cloud shadows; and a 600-second
+skirmish with every world effect at 100 in a storm kept the original's
+game state in every frame compared (`tools/lockstep.sh`). Not tested:
+Windows, a real graphics card, what they cost a frame, snow, hail,
+leaves, wakes, aircraft and rockets in a game, a human's game.
 
 ## 2. Making a library of your own
 

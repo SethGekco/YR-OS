@@ -5111,9 +5111,15 @@ w14a_render_test still passing, native and win32. Under Wine (software
 OpenGL), an 8-player Powder Keg skirmish with stress units and
 `WorldEffects=` 70 to 100: rain over explored ground only, engine smoke,
 a force-fired explosion's flash, sparks, pieces and smoke, cloud
-shadows; no crash. Not seen in a game: snow, hail, leaves, wakes,
-aircraft and rocket trails, wrecks burning. Not on Windows or a real
-graphics card; the frame cost not measured. Not a human's game.
+shadows; no crash. tools/lockstep.sh 600 4242 with
+`LOCKSTEP_ARGS=-LIBRARY=Performance` (new: openyr.exe's arguments) and
+`WorldEffects=100`, `Weather=Storm`: the same synced state as the
+original's run (the scenario's random numbers, houses, money, objects,
+projectiles, ore) in all 1,225 frames both sampled, to frame 13,346; only
+the unsynced Randomizer::Global parted (frame 188), as in every run. Not
+seen in a game: snow, hail, leaves, wakes, aircraft and rocket trails,
+wrecks burning. Not on Windows or a real graphics card; the frame cost
+not measured. Not a human's game.
 
 **Port:** the two new files and the performancegpu.cpp changes as they
 are (the plugin is self-contained), and the three one-line hooks in
