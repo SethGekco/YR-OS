@@ -83,17 +83,31 @@ Not included:
   by 1,800 with the original's cells, roughly 4,500 by 4,500 with a
   compact cell layout (estimates, not measured). A 64-bit build, if one is
   needed, is Udo's Revenge's.
-- **Images plugin** (planned 12-21, after the map size plugin): PNG
-  images in place of SHP, and a high-quality animated format, so that
-  art no longer needs palettes; each sprite may have a second image the
-  modder defines as its lighting, giving full colour while the lighting
-  stays under the modder's control (the original's SHPs gave up colours
-  for that: certain greys meant light at set intensities). Terrain
-  lighting goes with it (the owner's choice, 12-21): drawing in 32-bit
-  colour; more light levels than the original's 53, and than the 27 it
-  gives dim light; brightness blended across each cell instead of one
-  level per cell; each setting in a map's `[Lighting]` section, with a
-  default in the rules.
+- **Images and lighting plugin** (planned 12-21, after the map size
+  plugin): PNG images in place of SHP, and a high-quality animated
+  format, so that art no longer needs palettes. Each sprite may have a
+  second image, a file of its own, that the modder defines as its
+  lighting, giving full colour while the lighting stays under the
+  modder's control (the original's SHPs gave up colours for that: certain
+  greys meant light at set intensities; the owner, 12-21: the lighting is
+  a second image, not shared with the sprite's). Lighting the modder can
+  set (the owner's choice, 12-21), each setting in a map's `[Lighting]`
+  section with a default in the rules:
+  - terrain light levels: the original cuts brightness into 53 levels,
+    and into 27 when the light's red, green and blue add up to less than
+    2.0 (LightConvertClass::InitLightConvert), so light pools and the
+    glow of light posts (AlphaImage=) band; the levels to be the
+    modder's, up to 255 (the alpha light table already holds 256);
+  - brightness blended across each cell instead of one level per cell;
+    drawing in 32-bit colour;
+  - the voxel light: the original's sits about 21 degrees below the
+    horizon (world direction about 0.201, -0.910, -0.362), so a flat roof
+    gets no direct light, only the specular shine units and buildings
+    have; projectiles and voxel animations are lit without that shine
+    (SetupVoxelSingleLighting), so their tops get none. Its height,
+    direction and the diffuse and shine strengths to be the modder's.
+    (Phobos's `[AudioVisual] VoxelLightSource=` already moves the
+    direction when the Delta 4 library or later is chosen.)
 - **YR Dynamic Patcher** mods: they ship C# scripts that patch the
   original program while it runs. YR OS cannot run those. Its own
   `LiveRules` plugin (above) covers the common use, changing a mod's

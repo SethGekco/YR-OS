@@ -6794,3 +6794,18 @@ damage (which made units scatter); no keeps gamemd's. **Checked:**
 w14l_crate test native and win32; cellcrate.cpp byte-matches HEAD. Not
 checked in a game. **Port:** skip ReceiveDamage when the heal is 0 or
 more.
+
+## 2026-12-21: the images plugin's lighting settings (docs only)
+
+**Files:** docs/STATUS.md. **What:** the planned images plugin is now
+the "Images and lighting plugin": a sprite's lighting is a second image of
+its own (the owner: not shared with the sprite's colours); per map
+`[Lighting]` settings with rules defaults for the terrain light levels
+(gamemd: 53, and 27 for dim light, in LightConvertClass::InitLightConvert;
+AlphaLightingRemapClass's table takes up to 256), brightness blended
+across cells, 32-bit colour, and the voxel light. Found in YR OS's code
+(12-21): gamemd's voxel light in world terms is about (0.201, -0.910,
+-0.362), 21 degrees below the horizon, so flat tops get no diffuse light;
+technos are lit with diffuse plus specular (SetupVoxelDoubleLighting),
+bullets and voxel animations with diffuse only (SetupVoxelSingleLighting).
+Nothing is built. **Port:** nothing yet.
