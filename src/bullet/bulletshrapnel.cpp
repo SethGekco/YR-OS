@@ -11,6 +11,7 @@
 #include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/cellspread.h"
 #include "map/mapclass.h"
@@ -153,6 +154,10 @@ void BulletClass::Shrapnel()
 			return;
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Shrapnel.IgnoreHitBuildings= (Phobos 0.5).
+		Library::Delta6::Shrapnel_Begin();
+	}
 	WeaponTypeClass * const weapon = Type->ShrapnelWeapon; // +0x2B4
 	BulletTypeClass * const projectile = weapon->Projectile; // +0xA0
 	CellStruct mine;
@@ -175,7 +180,9 @@ void BulletClass::Shrapnel()
 			if (object == nullptr || object == Owner || Owner == nullptr
 				|| (Library::Points ? !Library::Delta4::Shrapnel_Hits(this, weapon, object)
 									: Owner->Owner->IsAlliedWith(object)) // +0x21C; 0x4F9A90
-				|| (Library::Points && Library::Beta4::Shrapnel_Skips(object))) { // LIBRARY Beta4 fix 48 (NPatch Extended)
+				|| (Library::Points && Library::Beta4::Shrapnel_Skips(object)) // LIBRARY Beta4 fix 48 (NPatch Extended)
+				// LIBRARY Delta6 Shrapnel.IgnoreHitBuildings= (Phobos 0.5).
+				|| (Library::Points && Library::Delta6::Shrapnel_Hit_Again(this, object))) {
 				continue;
 			}
 			// BulletTypeClass::CreateBullet (0x46B050), inlined.

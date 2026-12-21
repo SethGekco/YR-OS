@@ -2454,7 +2454,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Attack and damage technos underground (0.5) | tags | planned |
 | Fast access structure (0.5) | tags | planned |
 | Toggle off laser trail and shake effects (0.5) | tags | planned |
-| Dehardcode the ZAdjust of warhead anim (0.5) | tags | planned |
+| Dehardcode the ZAdjust of warhead anim (0.5) | tags | built 12-20 (delta6animzadjust.cpp Warhead_Anim_ZAdjust at BulletClass::Detonate's animation and in Delta 4's AnimList.CreateAll= maker: `[AudioVisual] WarheadAnimZAdjust=` and `[WarheadType] AnimZAdjust=` (the warhead's over it) replace gamemd's fixed -15 (Game::GetExplosionZAdjust); 0 gives the animation type's own ZAdjust=; tests/w14v_detonate_test.cpp) |
 | Interceptor target scan delay customization & cylindrical rangefinding (0.5) | tags | planned |
 | Allow deploy controlled MCV (0.5) | tags | built 12-20 (delta6fixes.cpp Controlled_MCV_Deploys in TechnoClass::CanDeploySlashUnload: `[General] AllowDeployControlledMCV=yes` lets a mind-controlled vehicle deploy into a ConstructionYard= building, which gamemd refuses (no, the default, keeps that); tests/w13a_mouseover_test.cpp) |
 | Customize if cloning need power (0.5) | tags | built 12-20 (delta6cloning.cpp Vat_Clones, asked for each vat of gamemd's loop in BuildingClass::KickOutUnit and of Gamma 2's Cloned: `[BuildingType] Cloning.Powered=` (yes) leaves out a vat that is not online (BuildingClass::IsPowerOnline); =no clones whatever the power; tests/w18l_kickout_test.cpp, tests/gamma2_factories_test.cpp) |
@@ -2520,7 +2520,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Use OpenTopped.AllowFiringIfAttackedByLocomotor to control whether the passengers of a non-building transport unit can fire when the unit is being attacked by a weapon whose warhead has IsLocomotor=true (0.5) | tags | planned |
 | Framework for dynamic sight (0.5) | tags | planned |
 | Customize HarvesterLoadRate (0.5) | tags | built 12-20 (delta6harvest.cpp Harvester_Load_Rate: a VehicleType's own `HarvesterLoadRate=`, [General]'s when not given, in UnitClass::Harvesting (a load; a weeder's three times) and Mission_Harvest's loading animation); tests/w12n_state_test.cpp |
-| Toggle to prevent ShrapnelWeapon from targeting buildings multiple times (0.5) | tags | planned |
+| Toggle to prevent ShrapnelWeapon from targeting buildings multiple times (0.5) | tags | built 12-20 (delta6projectiles.cpp Shrapnel_Begin, Shrapnel_Hit_Again in BulletClass::Shrapnel's ring scan: `[CombatDamage] Shrapnel.IgnoreHitBuildings=` and the projectile's (over it) pass over a building already shot at in its other foundation cells, so it draws one fragment; the random cells after are gamemd's; tests/w14v_detonate_test.cpp) |
 | Laser drawing Z-adjust customization (0.5) | tags | planned |
 | Customize HarvesterDumpRate (0.5) | tags | built 12-20 (delta6harvest.cpp Harvester_Dump_Rate: a VehicleType's own `HarvesterDumpRate=`, [General]'s when not given, in UnitClass::Mission_Unload's dump count at the refinery, x 900); tests/w17a_unload_test.cpp |
 | Allow users to define the time interval of DisplayIncome (0.5) | tags | built 12-20 (delta4income.cpp, Delta 6: `[AudioVisual] DisplayIncome.Delay=` (15 frames) is the window within which incomes at one place join one text; tests/delta3grinder_test.cpp) |

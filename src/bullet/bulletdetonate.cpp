@@ -479,7 +479,11 @@ void BulletClass::Detonate(CoordStruct const & coords)
 	// LIBRARY Delta4 AnimList.CreateAll=, .CreationInterval=, .ScatterMin=,
 	// .ScatterMax= and SplashList='s (Phobos 0.4): made there, or none.
 	if (anim != nullptr && !(Library::Points && Library::Delta4::Detonation_Anims(this, anim, where))) {
-		AnimClass * const made = GameNew<AnimClass>(anim, where, 0, 1, 0x2600u, Game::GetExplosionZAdjust(where), false);
+		// LIBRARY Delta6 WarheadAnimZAdjust=, AnimZAdjust= (Phobos 0.5).
+		AnimClass * const made = GameNew<AnimClass>(anim, where, 0, 1, 0x2600u,
+			Library::Points ? Library::Delta6::Warhead_Anim_ZAdjust(WH, Game::GetExplosionZAdjust(where))
+							: Game::GetExplosionZAdjust(where),
+			false);
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 (Phobos 0.3): the firer's house owns it.
 			Library::Delta3::Own_Anim(made, Library::Delta3::Bullet_House(this));

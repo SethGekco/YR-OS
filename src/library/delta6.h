@@ -14,6 +14,7 @@ class BuildingClass;
 class BuildingTypeClass;
 class AnimClass;
 class AnimTypeClass;
+class BulletClass;
 class BulletTypeClass;
 class CCINIClass;
 class CaptureManagerClass;
@@ -65,6 +66,12 @@ bool Given(INIClass * ini, char const * section, char const * newer);
 // The projectiles' keys (delta6projectiles.cpp): VerticalInitialFacing=
 // and Vertical.AircraftFix=, read by Read_Bullet_Type.
 void Read_Projectile(BulletTypeClass * type, INIClass * ini);
+// [CombatDamage] Shrapnel.IgnoreHitBuildings= (and the projectile's, read
+// above): Shrapnel_Begin at the start of BulletClass::Shrapnel's scan;
+// Shrapnel_Hit_Again true for a building it has already shot at.
+void Read_Projectile_Rules(CCINIClass * ini);
+void Shrapnel_Begin();
+bool Shrapnel_Hit_Again(BulletClass const * bullet, ObjectClass const * object);
 // TechnoClass::Fire: whether the shot takes gamemd's voxel pitch (straight
 // down at a target below, else level). Before Delta 6 the type's Voxel=;
 // from Delta 6 its VerticalInitialFacing=, Voxel= or Vertical= by default.
@@ -537,6 +544,15 @@ void Reset_Escape();
 void Read_Cloning_Techno(TechnoTypeClass const * type, INIClass * ini);
 bool Vat_Clones(BuildingClass const * vat);
 void Reset_Cloning();
+
+// [AudioVisual] WarheadAnimZAdjust=, [WarheadType] AnimZAdjust=
+// (delta6animzadjust.cpp): Warhead_Anim_ZAdjust, the ZAdjust a detonation's
+// animation is made with (`zAdjust`, gamemd's -15, when neither is given;
+// 0 the animation type's own).
+void Read_Anim_ZAdjust_Rules(CCINIClass * ini);
+void Read_Anim_ZAdjust_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+int Warhead_Anim_ZAdjust(WarheadTypeClass const * warhead, int zAdjust);
+void Reset_Anim_ZAdjust();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

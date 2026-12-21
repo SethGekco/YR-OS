@@ -48,6 +48,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 using namespace W12n;
@@ -723,6 +724,51 @@ void TestShrapnel()
 	DropShots();
 	bullet.Owner = &gunner;
 
+	// Library Delta 6 (Phobos 0.5) Shrapnel.IgnoreHitBuildings=: a building
+	// on both cells of the ring draws one shard, not one a cell.
+	{
+		FakeTechno tower(AbstractType::Building);
+		Stand(tower, hostile, Centre(6, 5));
+		world->At(6, 5).FirstObject = &tower;
+		world->At(5, 6).FirstObject = &tower;
+		shardShell->ShrapnelCount = 0;
+		auto towerShots = [&]() {
+			int count = 0;
+			for (Shot const * const shot : shots) {
+				count += shot->Target == &tower ? 1 : 0;
+			}
+			DropShots();
+			return count;
+		};
+		char savedShard[sizeof shardShell->ID];
+		std::memcpy(savedShard, shardShell->ID, sizeof savedShard);
+		std::strcpy(shardShell->ID, "W14VSHARD");
+		CCINIClass ini;
+		ini.WriteString("CombatDamage", "Shrapnel.IgnoreHitBuildings", "yes");
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Bullet_Type(shardShell, &ini);
+		};
+		read(Library::Id::Delta5);
+		bullet.Shrapnel();
+		CheckIs("delta5 Shrapnel.IgnoreHitBuildings=yes: a shard a cell", towerShots(), 2);
+		read(Library::Id::Delta6);
+		bullet.Shrapnel();
+		CheckIs("delta6 [CombatDamage] =yes: one shard", towerShots(), 1);
+		bullet.Shrapnel();
+		CheckIs("delta6 a second scan: one again", towerShots(), 1);
+		ini.WriteString(shardShell->ID, "Shrapnel.IgnoreHitBuildings", "no");
+		read(Library::Id::Delta6);
+		bullet.Shrapnel();
+		CheckIs("delta6 the projectile's =no over it: a shard a cell", towerShots(), 2);
+		Library::Clear();
+		std::memcpy(shardShell->ID, savedShard, sizeof savedShard);
+		world->At(6, 5).FirstObject = &east;
+		world->At(5, 6).FirstObject = &south;
+	}
+
 	// Nothing over an empty cell or a building.
 	shardShell->ShrapnelCount = 2;
 	world->At(5, 5).FirstObject = nullptr;
@@ -780,7 +826,50 @@ void TestExplosion()
 	bullet.Detonate(bullet.Location);
 	Check("damage: the warhead's animation, flags 0x2600", AnimClass::Array.Count == anims + 1
 		&& AnimClass::Array.Items[anims]->Type == &boom && AnimClass::Array.Items[anims]->AnimFlags == 0x2600);
+	CheckIs("damage: ZAdjust -15", AnimClass::Array.Count == anims + 1 ? AnimClass::Array.Items[anims]->ZAdjust : 0, -15);
 	DropAnims(anims, destroyed);
+	{
+		// Library Delta 6 (Phobos 0.5) [AudioVisual] WarheadAnimZAdjust=,
+		// [WarheadType] AnimZAdjust= (0: the animation type's own).
+		std::strcpy(loud.ID, "W14VLOUD");
+		boom.ZAdjust = 7;
+		CCINIClass ini;
+		ini.WriteString("AudioVisual", "WarheadAnimZAdjust", "-30");
+		auto made = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Warhead_Type(&loud, &ini);
+			bullet.Detonate(bullet.Location);
+			int const z = AnimClass::Array.Count == anims + 1 ? AnimClass::Array.Items[anims]->ZAdjust : 99;
+			DropAnims(anims, destroyed);
+			return z;
+		};
+		CheckIs("delta5 WarheadAnimZAdjust=-30: -15", made(Library::Id::Delta5), -15);
+		CheckIs("delta6 WarheadAnimZAdjust=-30", made(Library::Id::Delta6), -30);
+		ini.WriteString("W14VLOUD", "AnimZAdjust", "0");
+		CheckIs("delta6 the warhead's AnimZAdjust=0: the type's 7", made(Library::Id::Delta6), 7);
+		ini.WriteString("W14VLOUD", "AnimZAdjust", "-4");
+		CheckIs("delta6 the warhead's AnimZAdjust=-4", made(Library::Id::Delta6), -4);
+		// Delta 4's AnimList.CreateAll=: both of the list made by its maker,
+		// each with the warhead's.
+		ini.WriteString("W14VLOUD", "AnimList.CreateAll", "yes");
+		AnimTypeClass & bang = *new AnimTypeClass; // kept
+		bang.End = 10;
+		bang.Rate = 1;
+		loud.AnimList.AddItem(&bang);
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(&loud, &ini);
+		bullet.Detonate(bullet.Location);
+		Check("delta6 AnimList.CreateAll=: both made, each -4", AnimClass::Array.Count == anims + 2
+			&& AnimClass::Array.Items[anims]->ZAdjust == -4 && AnimClass::Array.Items[anims + 1]->ZAdjust == -4);
+		DropAnims(anims, destroyed);
+		loud.AnimList.RemoveItem(1);
+		Library::Clear();
+		boom.ZAdjust = 0;
+	}
 
 	// Debris: MinDebris to MaxDebris - 1 pieces of MetallicDebris.
 	bullet.Health = 0;

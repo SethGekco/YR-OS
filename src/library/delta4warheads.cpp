@@ -252,12 +252,16 @@ CoordStruct Scattered(CoordStruct const & where, AnimKeys const & keys)
 	return at;
 }
 
+WarheadTypeClass const * Detonating = nullptr; // Detonation_Anims' warhead, for Delta 6's ZAdjust
+
 // An animation of the detonation: as gamemd's warhead animation
-// (`explosion`, its invoker noted) or as a critical hit's.
+// (`explosion`, its invoker noted; Delta 6 (Phobos 0.5): the warhead's
+// AnimZAdjust=) or as a critical hit's.
 void Make_Anim(AnimTypeClass * type, CoordStruct const & at, HouseClass * house, TechnoClass * invoker, bool explosion)
 {
 	AnimClass * const made = explosion
-		? GameNew<AnimClass>(type, at, 0, 1, 0x2600u, Game::GetExplosionZAdjust(at), false)
+		? GameNew<AnimClass>(type, at, 0, 1, 0x2600u,
+			  Delta6::Warhead_Anim_ZAdjust(Detonating, Game::GetExplosionZAdjust(at)), false)
 		: GameNew<AnimClass>(type, at, 0, 1, 0x600u, 0, false);
 	if (house != nullptr) {
 		Delta3::Own_Anim(made, house);
@@ -367,6 +371,7 @@ bool Detonation_Anims(BulletClass * bullet, AnimTypeClass * picked, CoordStruct 
 		left = animKeys.Interval;
 	}
 	HouseClass * const house = Delta3::Bullet_House(bullet);
+	Detonating = warhead;
 	if (all) {
 		for (AnimTypeClass * const type : list) {
 			Anim_Maker(type, Scattered(where, animKeys), house, bullet->Owner, true);
@@ -374,6 +379,7 @@ bool Detonation_Anims(BulletClass * bullet, AnimTypeClass * picked, CoordStruct 
 	} else {
 		Anim_Maker(picked, Scattered(where, animKeys), house, bullet->Owner, true);
 	}
+	Detonating = nullptr;
 	return true;
 }
 

@@ -85,6 +85,7 @@ void Reset()
 	Reset_Guard_Retry();
 	Reset_Escape();
 	Reset_Cloning();
+	Reset_Anim_ZAdjust();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

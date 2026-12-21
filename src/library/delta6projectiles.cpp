@@ -17,17 +17,28 @@
 // the pitch, the length kept (1 lepton a frame from TechnoClass::Fire,
 // speeding up by its Acceleration as any Vertical= one does).
 //
-// Before Delta 6 neither key is read and gamemd's rules hold.
+// [CombatDamage] Shrapnel.IgnoreHitBuildings= and [Projectile]
+// Shrapnel.IgnoreHitBuildings= (the projectile's over it; no): a building
+// the ShrapnelWeapon's ring scan (BulletClass::Shrapnel) has already shot
+// at is passed over in its other cells (a building is the first object of
+// each cell of its foundation), so it draws one fragment; the random cells
+// after are gamemd's. Shrapnel_Begin starts each scan's list.
+//
+// Before Delta 6 none of the keys is read and gamemd's rules hold.
 
 #include "library/delta6.h"
 
+#include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "core/basicstructures.h"
+#include "ini/cciniclass.h"
 #include "ini/iniclass.h"
+#include "object/objectclass.h"
 #include "library/library.h"
 
 #include <cmath>
 #include <unordered_map>
+#include <vector>
 
 namespace Library {
 namespace Delta6 {
@@ -36,6 +47,9 @@ namespace {
 
 std::unordered_map<BulletTypeClass const *, bool> initialFacing; // VerticalInitialFacing= when given
 std::unordered_map<BulletTypeClass const *, bool> aircraftFix;   // Vertical.AircraftFix= when given
+std::unordered_map<BulletTypeClass const *, bool> ignoreHit;     // Shrapnel.IgnoreHitBuildings= when given
+bool ignoreHitGeneral = false; // [CombatDamage] Shrapnel.IgnoreHitBuildings=
+std::vector<ObjectClass const *> hitBuildings; // this scan's buildings shot at
 
 } // namespace
 
@@ -51,6 +65,43 @@ void Read_Projectile(BulletTypeClass * type, INIClass * ini)
 	if (ini->Exists(section, "Vertical.AircraftFix")) {
 		aircraftFix[type] = ini->ReadBool(section, "Vertical.AircraftFix", true);
 	}
+	if (ini->Exists(section, "Shrapnel.IgnoreHitBuildings")) {
+		auto const found = ignoreHit.find(type);
+		ignoreHit[type] = ini->ReadBool(section, "Shrapnel.IgnoreHitBuildings",
+			found != ignoreHit.end() ? found->second : ignoreHitGeneral);
+	}
+}
+
+void Read_Projectile_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr) {
+		return;
+	}
+	ignoreHitGeneral = ini->ReadBool("CombatDamage", "Shrapnel.IgnoreHitBuildings", ignoreHitGeneral);
+}
+
+void Shrapnel_Begin()
+{
+	hitBuildings.clear();
+}
+
+bool Shrapnel_Hit_Again(BulletClass const * bullet, ObjectClass const * object)
+{
+	if (!In_Series() || bullet == nullptr || bullet->Type == nullptr || object == nullptr
+		|| object->WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	auto const found = ignoreHit.find(bullet->Type);
+	if (!(found != ignoreHit.end() ? found->second : ignoreHitGeneral)) {
+		return false;
+	}
+	for (ObjectClass const * const hit : hitBuildings) {
+		if (hit == object) {
+			return true;
+		}
+	}
+	hitBuildings.push_back(object);
+	return false;
 }
 
 bool Initial_Facing(BulletTypeClass const * type)
@@ -86,6 +137,9 @@ void Reset_Projectiles()
 {
 	initialFacing.clear();
 	aircraftFix.clear();
+	ignoreHit.clear();
+	ignoreHitGeneral = false;
+	hitBuildings.clear();
 }
 
 } // namespace Delta6

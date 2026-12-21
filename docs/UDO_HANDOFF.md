@@ -5787,3 +5787,39 @@ function for function the same as HEAD's. Not in a game.
 BuildingClass::KickOutUnit's vat loop, Gamma 2's Cloned,
 TechnoClass::CanDeploySlashUnload and Game::DeploySelected.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) warhead anim ZAdjust, shrapnel on buildings once
+
+**Files:** src/library/delta6animzadjust.cpp (new), src/library/delta6projectiles.cpp
+(Read_Projectile_Rules, Shrapnel_Begin, Shrapnel_Hit_Again),
+src/library/delta4warheads.cpp (Make_Anim asks the ZAdjust for the warhead
+Detonation_Anims is making), src/library/delta6.h, delta6.cpp, library.cpp;
+src/bullet/bulletdetonate.cpp (the detonation's animation),
+src/bullet/bulletshrapnel.cpp (BulletClass::Shrapnel); tests/w14v_detonate_test.cpp.
+
+**What:** [AudioVisual] WarheadAnimZAdjust= and [WarheadType] AnimZAdjust=
+(the warhead's over it): the ZAdjust of a detonation's animation, in place of
+gamemd's fixed -15; 0 is the animation type's own ZAdjust=.
+[CombatDamage] Shrapnel.IgnoreHitBuildings= and [Projectile]
+Shrapnel.IgnoreHitBuildings=: the ShrapnelWeapon's ring scan shoots a building
+once, however many of its cells the ring crosses.
+
+**Judgement calls:** the ZAdjust applies to whatever BulletClass::Detonate's
+one animation is (AnimList=, the splash list, a critical hit's) and to Delta
+4's CreateAll= animations, which take the same -15 in gamemd's place; the
+other users of Game::GetExplosionZAdjust (a trigger's explosion, lightning,
+Ivan bombs, a falling vehicle, drop pods) keep -15 (no warhead key there in
+the docs). The shrapnel list starts at each scan, so a second scan shoots the
+building again.
+
+**Checked:** w14v_detonate_test: -15 (gamemd, Delta 5 with the key), [AudioVisual]
+-30, the warhead's 0 giving the type's 7, the warhead's -4, and Delta 4's
+CreateAll= making both of a two-animation list at -4; a building on both
+cells of the ring: two shards (Delta 5), one (Delta 6 with [CombatDamage]
+yes, and again on a second scan), two with the projectile's =no; native and
+win32. The VC6 objects of bulletdetonate and bulletshrapnel are function for
+function the same as HEAD's. Not in a game.
+
+**Port:** the readers and predicates; the Library::Points checks in
+BulletClass::Detonate's animation and BulletClass::Shrapnel (the scan's start
+and the target test).
+
