@@ -6932,3 +6932,10 @@ turn on even when HouseClass::OwnedBuildings is 0 (only Insignificant= or
 DontScore= buildings, or none). **Checked:** see the commit (tests native
 and win32, byte-match of mousecursor.cpp). Not checked in a game.
 **Port:** the same condition in both setters.
+
+## 2026-12-21: Release 2026.12.21
+
+**Files:** docs/RELEASE_NOTES.md (the Unreleased section is now
+2026.12.21, with the Phobos 0.6 fixes summed up). **What:** the downloads
+are built with tools/release.sh 2026.12.21 and published with
+tools/publish.sh 2026.12.21; they now carry PLUGINS.txt. **Port:** nothing.

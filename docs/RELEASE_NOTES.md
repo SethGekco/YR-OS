@@ -3,8 +3,23 @@
 One section per release, newest first. `tools/release.sh <version>` puts
 the section of that version into the release's text on GitHub.
 
-## Unreleased
+## 2026.12.21
 
+- Phobos's newer development fixes (0.6) in `Delta6`, each a change only
+  with `Delta6` chosen: sonic waves (`IsSonic=yes`) no longer crash near
+  the top edge of the screen or when the firer stands over its target;
+  a vehicle leaving a Tank Bunker no longer runs its deploy function;
+  crashing or sinking units are no longer recruited into AI teams; units
+  stop firing at the ground where a wall was destroyed; Deploy lets the
+  passengers out of absorbing buildings and tunnels; observers see every
+  Ivan bomb; a turret turning back to the front turns to a new target at
+  once; maps and game modes can override Tiberium types without listing
+  them again; the sell and repair modes always turn on, whatever
+  buildings the player has; a heal crate no longer scatters objects at
+  full health (`[CrateRules] HealBaseNoScatter=`); `[AI]
+  AI.BasePlan.Rebuild=` controls whether the AI rebuilds its base plan's
+  buildings; and the planning mode and 128-unit order limits are
+  raised.
 - A plugin guide for players and testers: `PLUGINS.txt` in each download
   (`docs/USING_PLUGINS.md` in the source) explains what plugins are,
   that they are all inside `openyr.exe` already, how to turn them on
