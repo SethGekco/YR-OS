@@ -777,6 +777,10 @@ void TechnoClass::StartReloading()
 			// word in the original; it is left alone here.
 			ReloadTimer.StartTime = Unsorted::CurrentFrame;
 			ReloadTimer.TimeLeft = GetTechnoType()->EmptyReload;
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 EMPTY_RELOAD, VeteranEmptyReload= (Phobos 0.5).
+				ReloadTimer.TimeLeft = Library::Delta6::Reload_Time(this, ReloadTimer.TimeLeft, true);
+			}
 			return;
 		}
 		int units = 1;
@@ -785,6 +789,10 @@ void TechnoClass::StartReloading()
 		}
 		ReloadTimer.StartTime = Unsorted::CurrentFrame;
 		ReloadTimer.TimeLeft = GetTechnoType()->Reload + GetTechnoType()->ReloadIncrement * units * units;
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 RELOAD, VeteranReload= (Phobos 0.5).
+			ReloadTimer.TimeLeft = Library::Delta6::Reload_Time(this, ReloadTimer.TimeLeft, false);
+		}
 	}
 }
 

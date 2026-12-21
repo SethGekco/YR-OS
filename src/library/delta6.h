@@ -625,6 +625,14 @@ void Reset_Hide();
 void Read_Reveal_Techno(TechnoTypeClass * type, INIClass * ini);
 int Reveal_Radius(TechnoClass const * techno);
 void Reset_Reveal();
+
+// RELOAD and EMPTY_RELOAD abilities, VeteranReload=, VeteranEmptyReload=
+// (delta6reload.cpp): Reload_Time, the frames TechnoClass::StartReloading
+// sets (`empty`: the empty clip's EmptyReload=).
+void Read_Reload_Rules(CCINIClass * ini);
+void Read_Reload_Techno(TechnoTypeClass * type, INIClass * ini);
+int Reload_Time(TechnoClass const * techno, int frames, bool empty);
+void Reset_Reload();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

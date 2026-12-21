@@ -6186,3 +6186,34 @@ its caller GetCellToolTip differ only in that function's per-file number
 
 **Port:** the reader; Reveal_Radius as UpdateSight's range at both sites.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) reload speed on promotion
+
+**Files:** src/library/delta6reload.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp; src/techno/technoclass.cpp
+(TechnoClass::StartReloading); tests/technoreload_test.cpp.
+
+**What:** two new ability names for VeteranAbilities= and EliteAbilities=:
+RELOAD scales the ordinary reload (Reload= plus ReloadIncrement='s part)
+by VeteranReload= ([General], 1.0; the type's own over it); EMPTY_RELOAD
+scales the empty clip's reload (EmptyReload=, when not -1) by
+VeteranEmptyReload= (the type's own, else [General]'s, which defaults to
+[General] VeteranReload=). A veteran uses its veteran list; an elite uses
+both lists, as gamemd's abilities add up.
+
+**Judgement calls:** the scaled frames are truncated toward zero. Note the
+docs' default chain: a type's VeteranEmptyReload= falls back to [General]
+VeteranEmptyReload=, not to the type's own VeteranReload=. The lists are
+read again by this library (gamemd's parser passes over unknown names).
+
+**Checked:** technoreload_test: Delta 5 veteran 43 (gamemd); Delta 6 rookie
+43, veteran RELOAD at [General] 0.5 21, elite keeps it 21; veteran empty
+clip without EMPTY_RELOAD 30; elite EMPTY_RELOAD 15 (VeteranReload='s
+0.5), [General] VeteranEmptyReload=2.0 60, the type's 1.5 45, the type's
+VeteranReload=3.0 129. Native and win32. The VC6 objects of
+technoclass.cpp: 270 functions the same as HEAD's, 6 differing only in
+local jump-table label numbers (+10; the bytes are the same). Not in a
+game.
+
+**Port:** the readers; Reload_Time after each ReloadTimer.TimeLeft write in
+StartReloading.
+

@@ -9,11 +9,14 @@
 #include "w13a_lastingrules.h"
 
 #include "game/globals.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "temporal/temporalclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 
 namespace {
 
@@ -61,6 +64,45 @@ int main()
 	techno.ReloadTimer.TimeLeft = 7;
 	techno.StartReloading();
 	Check("full: untouched", techno.ReloadTimer.TimeLeft == 7);
+
+	// LIBRARY Delta6 RELOAD, EMPTY_RELOAD, VeteranReload=,
+	// VeteranEmptyReload= (Phobos 0.5).
+	{
+		std::strcpy(type.ID, "TRLDTANK");
+		type.EmptyReload = 30;
+		type.PipWrap = 0;
+		CCINIClass ini;
+		ini.WriteString("General", "VeteranReload", "0.5");
+		ini.WriteString("TRLDTANK", "VeteranAbilities", "SIGHT, RELOAD");
+		ini.WriteString("TRLDTANK", "EliteAbilities", "EMPTY_RELOAD");
+		auto reload = [&](Library::Id id, float veterancy, int ammo) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Techno_Type(&type, &ini);
+			techno.Veterancy = VeterancyStruct(veterancy);
+			techno.Ammo = ammo;
+			techno.StartReloading();
+			return techno.ReloadTimer.TimeLeft;
+		};
+		Check("delta5 veteran RELOAD: gamemd's 43", reload(Library::Id::Delta5, 1.0f, 1) == 43);
+		Check("delta6 rookie: 43", reload(Library::Id::Delta6, 0.0f, 1) == 43);
+		Check("delta6 veteran RELOAD, [General] 0.5: 21", reload(Library::Id::Delta6, 1.0f, 1) == 21);
+		Check("delta6 elite keeps the veteran's RELOAD: 21", reload(Library::Id::Delta6, 2.0f, 1) == 21);
+		Check("delta6 veteran, empty clip without EMPTY_RELOAD: 30", reload(Library::Id::Delta6, 1.0f, 0) == 30);
+		Check("delta6 elite EMPTY_RELOAD, VeteranEmptyReload= from VeteranReload: 15",
+			reload(Library::Id::Delta6, 2.0f, 0) == 15);
+		ini.WriteString("General", "VeteranEmptyReload", "2.0");
+		Check("delta6 [General] VeteranEmptyReload=2.0: 60", reload(Library::Id::Delta6, 2.0f, 0) == 60);
+		ini.WriteString("TRLDTANK", "VeteranEmptyReload", "1.5");
+		ini.WriteString("TRLDTANK", "VeteranReload", "3.0");
+		Check("delta6 the type's VeteranEmptyReload=1.5: 45", reload(Library::Id::Delta6, 2.0f, 0) == 45);
+		Check("delta6 the type's VeteranReload=3.0: 129", reload(Library::Id::Delta6, 1.0f, 1) == 129);
+		Library::Clear();
+		techno.Veterancy = VeterancyStruct(0.0f);
+		techno.Ammo = 5;
+		type.ID[0] = '\0';
+	}
 
 	// IronCurtain.
 	techno.IronTintStage = 4;
