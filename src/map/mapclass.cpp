@@ -2284,7 +2284,7 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			// LIBRARY Beta4 (NPatch Extended): the 3D blast's height counted
 			// three times.
 			int const distance = Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
-				Library::Points ? Library::Beta4::Blast_Height(coords.Z - flyer->Location.Z)
+				Library::Points ? Library::Delta6::Spread_Height(warhead, Library::Beta4::Blast_Height(coords.Z - flyer->Location.Z))
 								: coords.Z - flyer->Location.Z)); // +0x9C; 0x41C380
 			if (distance > spread) {
 				continue;
@@ -2294,7 +2294,7 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			}
 			// The distance is worked out a second time for the group.
 			add(flyer, Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
-				Library::Points ? Library::Beta4::Blast_Height(coords.Z - flyer->Location.Z)
+				Library::Points ? Library::Delta6::Spread_Height(warhead, Library::Beta4::Blast_Height(coords.Z - flyer->Location.Z))
 								: coords.Z - flyer->Location.Z)));
 		}
 	}
@@ -2416,8 +2416,10 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 				if (i != 0) {
 					distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
 						+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
-						+ static_cast<double>(coords.Z - ground.Z) * (coords.Z - ground.Z)));
-				} else if (coords.Z - ground.Z > ComputedLevelHeight * 2) { // 0x89E870
+						+ static_cast<double>(Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - ground.Z) : coords.Z - ground.Z)
+							* (Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - ground.Z) : coords.Z - ground.Z)));
+				} else if (coords.Z - ground.Z > ComputedLevelHeight * 2 // 0x89E870
+					&& !(Library::Points && Library::Delta6::Spread_Flat(warhead))) { // LIBRARY Delta6 CellSpread.Cylinder=
 					here->GetCoords(&ground); // asked again
 					distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
 						+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
@@ -2431,7 +2433,8 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 				object->GetTargetCoords(&where); // slot 41
 				distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - where.X) * (coords.X - where.X)
 					+ static_cast<double>(coords.Y - where.Y) * (coords.Y - where.Y)
-					+ static_cast<double>(coords.Z - where.Z) * (coords.Z - where.Z)));
+					+ static_cast<double>(Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - where.Z) : coords.Z - where.Z)
+						* (Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - where.Z) : coords.Z - where.Z)));
 			}
 			if (pinpoint && i == 0 && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 // +0x14, bit 0
 				&& object->IsIronCurtained() && static_cast<TechnoClass const *>(object)->ForceShielded == 0
@@ -2488,8 +2491,10 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 						if (i != 0) {
 							distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
 								+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
-								+ static_cast<double>(coords.Z - ground.Z) * (coords.Z - ground.Z)));
-						} else if (coords.Z - ground.Z > ComputedLevelHeight * 2) { // 0x89E870
+								+ static_cast<double>(Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - ground.Z) : coords.Z - ground.Z)
+							* (Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - ground.Z) : coords.Z - ground.Z)));
+						} else if (coords.Z - ground.Z > ComputedLevelHeight * 2 // 0x89E870
+					&& !(Library::Points && Library::Delta6::Spread_Flat(warhead))) { // LIBRARY Delta6 CellSpread.Cylinder=
 							here->GetCoords(&ground); // asked again
 							distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
 								+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
@@ -2503,7 +2508,8 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 						object->GetTargetCoords(&where); // slot 41
 						distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - where.X) * (coords.X - where.X)
 							+ static_cast<double>(coords.Y - where.Y) * (coords.Y - where.Y)
-							+ static_cast<double>(coords.Z - where.Z) * (coords.Z - where.Z)));
+							+ static_cast<double>(Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - where.Z) : coords.Z - where.Z)
+						* (Library::Points ? Library::Delta6::Spread_Height(warhead, coords.Z - where.Z) : coords.Z - where.Z)));
 					}
 					if (pinpoint && i == 0 && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 // +0x14, bit 0
 						&& object->IsIronCurtained() && static_cast<TechnoClass const *>(object)->ForceShielded == 0
@@ -2547,6 +2553,12 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		if (target->WhatAmI() == AbstractType::Building
 			&& static_cast<BuildingClass const *>(target)->Type->InvisibleInGame) { // +0x520; +0x1701
 			continue;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 AffectsAir=, AffectsGround= (Phobos 0.5).
+			if (Library::Delta6::Spread_Spares(warhead, target)) {
+				continue;
+			}
 		}
 		if (nullified && ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0
 			|| !target->IsIronCurtained())) {

@@ -89,6 +89,7 @@ void Reset()
 	Reset_Temporal();
 	Reset_Owner_Death();
 	Reset_Open();
+	Reset_Spread();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

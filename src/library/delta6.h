@@ -584,6 +584,15 @@ bool Locomotor_Holds_Fire(TechnoClass const * passenger);
 int Passenger_Range_Bonus(TechnoClass const * passenger);
 double Passenger_Damage_Multiplier(TechnoClass const * passenger);
 void Reset_Open();
+
+// CellSpread.Cylinder=, AffectsAir=, AffectsGround= (delta6spread.cpp), for
+// MapClass::DamageArea and Delta 2's Reached: Spread_Height (the height
+// counted in a distance; 0 for a cylinder), Spread_Flat, Spread_Spares.
+void Read_Spread_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Spread_Flat(WarheadTypeClass const * warhead);
+int Spread_Height(WarheadTypeClass const * warhead, int height);
+bool Spread_Spares(WarheadTypeClass const * warhead, ObjectClass const * target);
+void Reset_Spread();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

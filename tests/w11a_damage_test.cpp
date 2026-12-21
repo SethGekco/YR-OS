@@ -41,6 +41,7 @@
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/initialvalues.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
@@ -550,6 +551,85 @@ void TestAir()
 		world.At(5, 5).AltObject = nullptr;
 		world.At(6, 5).FirstObject = nullptr;
 	}
+	Clear();
+}
+
+// LIBRARY Delta6 CellSpread.Cylinder=, AffectsAir=, AffectsGround= (Phobos 0.5).
+void TestSpread()
+{
+	WarheadTypeClass & warhead = *new WarheadTypeClass("W11ASPREAD"); // kept
+	CCINIClass ini;
+	ini.WriteString("W11ASPREAD", "CellSpread.Cylinder", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Warhead_Type(&warhead, &ini);
+	};
+	Clear();
+	warhead.CellSpread = 1.0f; // 256
+	Struck walker(AbstractType::Infantry);
+	Place(walker, Centre(6, 5));
+	Struck flyer(AbstractType::Aircraft);
+	flyer.Location = Centre(5, 5, 600);
+	flyer.Height = 600;
+	flyer.InLimbo = false;
+	flyer.IsOnMap = true;
+	flyer.IsAlive = true;
+	flyer.Health = 100;
+	AircraftTrackerClass::Instance.Add(&flyer);
+	FakeBuilding building;
+	building.Type = &things.BuildingType;
+	Place(building, CoordStruct{1, 1, 0});
+	world.At(0, 0).FirstObject = nullptr;
+	building.NextObject = nullptr;
+	world.At(5, 5).FirstObject = &building;
+	CoordStruct const at = Centre(5, 5, 300); // 300 under the aircraft, 300 over the ground
+	auto blast = [&]() {
+		blows.clear();
+		building.DamagesReceived = 0;
+		building.LastDamageDistance = -1;
+		MapClass::DamageArea(at, 100, nullptr, &warhead, true, nullptr);
+	};
+
+	read(Library::Id::Delta5);
+	blast();
+	Check("delta5 Cylinder=yes: a sphere, the soldier (394) and the aircraft (300) out of reach",
+		Hits(walker) == 0 && Hits(flyer) == 0);
+	Check("delta5: the building's own cell, three levels up, 300 - 200",
+		building.DamagesReceived == 1 && building.LastDamageDistance == 300 - 2 * LevelHeight);
+	read(Library::Id::Delta6);
+	blast();
+	Check("delta6 Cylinder: the soldier across the ground, 256", Hits(walker) == 1 && Last(walker)->Distance == 256);
+	Check("delta6 Cylinder: the aircraft straight over, 0", Hits(flyer) == 1 && Last(flyer)->Distance == 0);
+	Check("delta6 Cylinder: the building's own cell, 0", building.DamagesReceived == 1 && building.LastDamageDistance == 0);
+
+	ini.WriteString("W11ASPREAD", "AffectsAir", "no");
+	read(Library::Id::Delta6);
+	blast();
+	Check("delta6 AffectsAir=no: not the aircraft (600 up), the ground's",
+		Hits(flyer) == 0 && Hits(walker) == 1 && building.DamagesReceived == 1);
+	ini.WriteString("W11ASPREAD", "AffectsAir", "yes");
+	ini.WriteString("W11ASPREAD", "AffectsGround", "no");
+	read(Library::Id::Delta6);
+	blast();
+	Check("delta6 AffectsGround=no: only the aircraft", Hits(flyer) == 1 && Hits(walker) == 0 && building.DamagesReceived == 0);
+	walker.Height = 208;
+	ini.WriteString("W11ASPREAD", "AffectsGround", "yes");
+	ini.WriteString("W11ASPREAD", "AffectsAir", "no");
+	read(Library::Id::Delta6);
+	blast();
+	Check("delta6 AffectsAir=no: 208 up is on the ground", Hits(walker) == 1);
+	walker.Height = 209;
+	blast();
+	Check("delta6 AffectsAir=no: 209 up is in the air", Hits(walker) == 0);
+
+	Library::Clear();
+	AircraftTrackerClass::Instance.Remove(&flyer);
+	flyer.InLimbo = true;
+	world.At(5, 5).FirstObject = nullptr;
+	world.At(6, 5).FirstObject = nullptr;
+	building.InLimbo = true;
+	building.IsOnMap = false;
 	Clear();
 }
 
@@ -1211,6 +1291,7 @@ int main()
 	TestBasics();
 	TestBuildings();
 	TestAir();
+	TestSpread();
 	TestNullified();
 	TestOverlays();
 	TestRocker();

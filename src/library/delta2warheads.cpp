@@ -274,16 +274,28 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 			// Delta 4 (Phobos 0.4): not when it went off far from the
 			// target. Modelled: more than a cell (256 leptons) from it, from
 			// every foundation cell of a building.
-			if (Hit(techno) && (Delta_Series() < 4 || Delta4::Spread_Reaches(techno, coords, 256))) {
+			// Delta 6 (Phobos 0.5): AffectsAir=, AffectsGround=.
+			if (Hit(techno) && (Delta_Series() < 4 || Delta4::Spread_Reaches(techno, coords, 256))
+				&& !Delta6::Spread_Spares(warhead, techno)) {
 				reached.push_back(techno);
 			}
 		}
 		return reached;
 	}
+	bool const flat = Delta6::Spread_Flat(warhead);
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		// Delta 6 (Phobos 0.5) CellSpread.Cylinder=: measured at the
+		// techno's own height (across the ground only).
+		CoordStruct centre = coords;
+		if (flat) {
+			CoordStruct at;
+			techno->GetCoords(&at);
+			centre.Z = at.Z;
+		}
 		// Delta 4 (Phobos 0.4): a building through any foundation cell.
-		if (Hit(techno) && (Distance(coords, techno) <= reach || Delta4::Spread_Reaches(techno, coords, reach))) {
+		if (Hit(techno) && (Distance(centre, techno) <= reach || Delta4::Spread_Reaches(techno, centre, reach))
+			&& !Delta6::Spread_Spares(warhead, techno)) {
 			reached.push_back(techno);
 		}
 	}

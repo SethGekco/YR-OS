@@ -193,6 +193,50 @@ void TestDetonation()
 	Library::Delta2::Detonated(&none, CoordStruct{1000, 1000, 0}, nullptr, &near);
 	Check("a kind not named: none", blows.empty());
 
+	// LIBRARY Delta6 (Phobos 0.5) CellSpread.Cylinder=, AffectsAir=,
+	// AffectsGround=: the effects' reach as the damage's.
+	{
+		WarheadTypeClass & tube = *new WarheadTypeClass("D2CTUBE"); // kept
+		tube.CellSpread = 2.0f; // 512
+		ini.WriteString("D2CTUBE", "Crit.Chance", "1.0");
+		ini.WriteString("D2CTUBE", "Crit.ExtraDamage", "5");
+		ini.WriteString("D2CTUBE", "CellSpread.Cylinder", "yes");
+		Struck high;
+		Place(high, tank, 1000, 1000);
+		high.Location.Z = 700;
+		high.Height = 700;
+		high.Owner = victims.get();
+		auto hit = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Warhead_Type(&tube, &ini);
+			Library::Read_Techno_Type(&tank, &ini);
+			Library::Read_Techno_Type(&armored, &ini);
+			blows.clear();
+			Library::Delta2::Detonated(&tube, CoordStruct{1000, 1000, 0}, nullptr, nullptr);
+		};
+		hit(Library::Id::Delta5);
+		Check("delta5 Cylinder=yes: a sphere, 700 up is out of reach", Blows_On(&high) == 0 && Blows_On(&near) == 1);
+		hit(Library::Id::Delta6);
+		Check("delta6 Cylinder: 700 up straight over is reached", Blows_On(&high) == 1 && Blows_On(&near) == 1
+			&& Blows_On(&far) == 0);
+		ini.WriteString("D2CTUBE", "AffectsGround", "no");
+		hit(Library::Id::Delta6);
+		Check("delta6 AffectsGround=no: only the one in the air", Blows_On(&high) == 1 && Blows_On(&near) == 0);
+		ini.WriteString("D2CTUBE", "AffectsGround", "yes");
+		ini.WriteString("D2CTUBE", "AffectsAir", "no");
+		hit(Library::Id::Delta6);
+		Check("delta6 AffectsAir=no: only the one on the ground", Blows_On(&high) == 0 && Blows_On(&near) == 1);
+		Library::Clear();
+		Library::Select(Library::Id::Delta2);
+		for (WarheadTypeClass * warhead : {&crit, &point, &none}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+		Library::Read_Techno_Type(&tank, &ini);
+		Library::Read_Techno_Type(&armored, &ini);
+		high.IsAlive = false;
+	}
+
 	// LIBRARY Delta6 (Phobos 0.5) ReverseEngineer= with Gamma 12: the
 	// firer's house learns the type of each techno in the spread (not
 	// one outside it).

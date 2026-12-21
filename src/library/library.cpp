@@ -968,6 +968,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Escape_Warhead(warhead, ini);
 			Delta6::Read_Anim_ZAdjust_Warhead(warhead, ini);
 			Delta6::Read_Temporal_Warhead(warhead, ini);
+			Delta6::Read_Spread_Warhead(warhead, ini);
 			Delta6::Read_Taunt_Warhead(warhead, ini);
 			Delta6::Read_Lift_Warhead(warhead, ini);
 			Delta6::Read_Reverse_Warhead(warhead, ini);

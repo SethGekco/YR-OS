@@ -5933,3 +5933,45 @@ function the same as HEAD's. Not in a game.
 **Port:** the readers; the Delta 6 terms in Delta 3's two helpers; the check
 in GetFireError's open-topped block.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) CellSpread cylinder, AffectsAir, AffectsGround
+
+**Files:** src/library/delta6spread.cpp (new), src/library/delta2warheads.cpp
+(Reached), src/library/delta6.h, delta6.cpp, library.cpp; src/map/mapclass.cpp
+(MapClass::DamageArea); tests/w11a_damage_test.cpp, tests/delta2warheads_test.cpp.
+
+**What:** [WarheadType] CellSpread.Cylinder= (no): every distance in
+DamageArea is measured across the ground only (Spread_Height gives 0 for the
+height term of the tracker's aircraft, a building's cells and each object,
+on both levels of Delta 4's two-level scan), so the reach and the fall-off
+are a cylinder's; a building in the blast's own cell is at 0 however high
+the blast (gamemd's "less two levels" case is skipped, which would go
+negative across the ground). AffectsAir= and AffectsGround= (yes): with no,
+DamageArea's damage loop passes over what is more than 208 leptons above the
+ground under it (ObjectClass::GetHeight), or at 208 or less. Delta 2's
+Reached (the targets of every Phobos warhead effect) takes both: the
+cylinder measures at the techno's own height, and the two filters apply to
+the spread and to a no-spread warhead's target.
+
+**Judgement calls:** 208 itself is on the ground. The air part of the blast
+still needs gamemd's (or Ares' DamageAirThreshold=) "above the ground" test
+to list aircraft at all, as the docs' note says. Ares' EMP and Iron Curtain
+effects are not filtered, as the docs say.
+
+**Checked:** w11a_damage_test (a blast 300 up, one cell's spread): Delta 5 is
+gamemd's sphere (the soldier a cell over at 394 and the aircraft 300 above
+both out; the building's own cell at 300 - 200); Delta 6's cylinder reaches
+the soldier at 256 and the aircraft at 0, and the building at 0;
+AffectsAir=no spares the aircraft, AffectsGround=no all but it; 208 up is
+ground, 209 air. delta2warheads_test: Delta 5 a techno 700 straight over is
+out of the crit's reach, Delta 6's cylinder reaches it, AffectsGround=no and
+AffectsAir=no each leave one. Native and win32. The VC6 object of
+mapclass.cpp has every function's bytes the same as HEAD's, DamageArea's
+relocations too; SelectDamageAnimation's names the same anonymous-namespace
+ComputedLevelHeight under VC6's per-file number, which moves whenever the
+file's text does. Not in a game.
+
+**Port:** the reader; Spread_Height in the four height terms (Ftol of the
+square root), the high-blast building case skipped for a cylinder,
+Spread_Spares in the damage loop after InvisibleInGame; the same two in
+Reached.
+
