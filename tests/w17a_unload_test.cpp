@@ -601,8 +601,28 @@ int main()
 	type.Passengers = 3;
 	reset();
 	Check("bunkered: the transport part skipped", unit.Mission_Unload() == 450 && unit.MissionStatus == 0);
-	unit.BunkerLinkedItem = nullptr;
 	type.Passengers = 0;
+	// A simple deployer goes on to deploy (gamemd); not with Delta 6
+	// (Phobos 0.6), nor a DeploysInto type to unpack.
+	type.IsSimpleDeployer = true;
+	unit.Deployed = false;
+	reset();
+	unit.Mission_Unload();
+	Check("bunkered simple deployer: deploys too (gamemd)", unit.Deployed);
+	unit.Deployed = false;
+	Library::Select(Library::Id::Delta6);
+	reset();
+	Check("delta6 bunkered simple deployer: FootClass's, no deploy", unit.Mission_Unload() == 450 && !unit.Deployed
+		&& unit.QueuedMission == Mission::None);
+	type.IsSimpleDeployer = false;
+	static BuildingTypeClass bunkeredYard;
+	type.DeploysInto = &bunkeredYard;
+	reset();
+	Check("delta6 bunkered DeploysInto: FootClass's, not unpacking", unit.Mission_Unload() == 450 && unit.MissionStatus == 0
+		&& unit.Sent.empty());
+	type.DeploysInto = nullptr;
+	Library::Clear();
+	unit.BunkerLinkedItem = nullptr;
 
 	// ---- A DeploysInto type.
 	static BuildingTypeClass yard;

@@ -9,6 +9,9 @@
 // VERIFIES 0x63F2E0
 #include "wave/wavepolygon.h"
 
+#include "library/delta6.h"
+#include "library/library.h"
+
 #include <cstdio>
 #include <new>
 #include <vector>
@@ -129,12 +132,58 @@ void TestPolygons()
 		&& own[1].XEnd == 1);
 }
 
+// LIBRARY Delta6 (Phobos 0.6): an edge stops at the end of the rows
+// allocated (the shape's height plus 200).
+void TestDelta6Limit()
+{
+	// One edge, 300 rows, into storage the size gamemd's allocation for a
+	// height of 1 (201 rows) followed by more.
+	std::vector<PolygonSpan> rows(400, PolygonSpan{77, 77});
+	PolygonSpan * edge = rows.data();
+	Library::Delta6::Span_Limit(rows.data(), 1);
+	ScanPolygonEdge(5, 0, 5, 300, 1, 0, &edge);
+	Check("limit: before Delta 6 all 300 rows", edge == rows.data() + 300 && rows[299].XStart == 5);
+	rows.assign(400, PolygonSpan{77, 77});
+	Library::Select(Library::Id::Delta6);
+	Library::Delta6::Span_Limit(rows.data(), 1);
+	edge = rows.data();
+	ScanPolygonEdge(5, 0, 5, 300, 1, 0, &edge);
+	Check("delta6 limit: stops at row 201", edge == rows.data() + 201 && rows[200].XStart == 5 && rows[201].XStart == 77);
+	// The other walks stop there too.
+	edge = rows.data() + 199;
+	ScanPolygonEdge(0, 0, 10, 10, 0, 0, &edge);
+	Check("delta6 limit: a diagonal stops too", edge == rows.data() + 201 && rows[201].XEnd == 77);
+	edge = rows.data() + 199;
+	ScanPolygonEdge(0, 0, 3, 10, 0, 0, &edge);
+	Check("delta6 limit: a steep edge stops too", edge == rows.data() + 201);
+	edge = rows.data() + 199;
+	ScanPolygonEdge(0, 0, 30, 10, 0, 0, &edge);
+	Check("delta6 limit: a shallow edge stops too", edge == rows.data() + 201 && rows[201].XEnd == 77);
+	Library::Delta6::Span_Limit(nullptr, 0);
+	Check("delta6 limit: cleared", !Library::Delta6::Span_Full(rows.data() + 300));
+
+	// An outline down, up and down again on its left: 999 + 1,005 rows
+	// written on that side into storage for 1,009 + 200 (gamemd writes past
+	// it). The polygon's rows end at the bottom; the limit is cleared after.
+	Point2D notched[5] = {{0, 0}, {0, 1000}, {2, 5}, {2, 1010}, {10, 500}};
+	PolygonPointList polygon;
+	polygon.Count = 5;
+	polygon.Points = notched;
+	PolygonSpanList spans;
+	ConvexPolygonSpans(&polygon, &spans);
+	Check("delta6 notched: its rows", spans.Length == 1009 && spans.YStart == 1 && spans.Spans != nullptr);
+	Check("delta6 notched: the limit cleared after", !Library::Delta6::Span_Full(spans.Spans + 5000));
+	::operator delete(spans.Spans);
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
 {
 	TestEdges();
 	TestPolygons();
+	TestDelta6Limit();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

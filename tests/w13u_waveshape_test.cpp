@@ -15,6 +15,7 @@
 // VERIFIES 0x7610F0
 #include "w12n_common.h"
 
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/math.h"
 #include "runtime/pending.h"
@@ -180,6 +181,46 @@ void TestMagnetic()
 	wave.Draw_Magnetic(CoordStruct{1000, 1000, 0}, CoordStruct{2000, 1000, 0});
 	Check("sonic through it: the corners", Same(wave.WaveEndSide1Coord, CoordStruct{1970, 900, 48})
 		&& Same(wave.WaveStartSide2Coord, CoordStruct{1030, 1100, 1}) && Same(wave.Pos0, CoordStruct{2000, 1000, 50}));
+}
+
+// LIBRARY Delta6 (Phobos 0.6): the firer over its target. gamemd's turn
+// is the arc cosine of 0 / 0 and the sonic's rise is over a length of 0;
+// with Delta 6 the shape is not turned and has no rise: the kind's corners
+// around the start, at its height.
+void TestUpright()
+{
+	world->Reset();
+	FakeUnit owner;
+	TestWave wave;
+	wave.Owner = &owner;
+	wave.Type = WaveType::Sonic;
+	CoordStruct const firer{1000, 1000, 300};
+	CoordStruct const target{1000, 1000, 0};
+	wave.Draw_NonMagnetic(firer, target);
+	Check("upright sonic: before Delta 6 the corners are not the table's",
+		!Same(wave.WaveEndSide1Coord, CoordStruct{970, 900, 300}));
+	Library::Select(Library::Id::Delta6);
+	wave.Draw_NonMagnetic(firer, target);
+	Check("delta6 upright sonic: the ends", Same(wave.LimboCoords, firer) && Same(wave.Pos0, CoordStruct{1000, 1000, 50}));
+	Check("delta6 upright sonic: the corners around the start, at its height",
+		Same(wave.WaveEndSide1Coord, CoordStruct{970, 900, 300}) && Same(wave.WaveEndSide2Coord, CoordStruct{970, 1100, 300})
+		&& Same(wave.WaveStartSide1Coord, CoordStruct{1030, 900, 300})
+		&& Same(wave.WaveStartSide2Coord, CoordStruct{1030, 1100, 300}));
+	Check("delta6 upright sonic: on the screen", OnScreen(wave));
+	// A magnetron under its target: the rise is over the full length (300),
+	// only the turn is 0 / 0.
+	wave.Type = WaveType::Magnetron;
+	wave.Draw_Magnetic(target, CoordStruct{1000, 1000, 250});
+	Check("delta6 upright magnetron: the corners on the start",
+		Same(wave.WaveEndSide1Coord, CoordStruct{1000, 950, 0}) && Same(wave.WaveEndSide2Coord, CoordStruct{1000, 1050, 0})
+		&& Same(wave.WaveStartSide1Coord, CoordStruct{1000, 950, 0})
+		&& Same(wave.WaveStartSide2Coord, CoordStruct{1000, 1050, 0}));
+	// Not over it: as before.
+	wave.Type = WaveType::Sonic;
+	wave.Draw_NonMagnetic(CoordStruct{1000, 1000, 0}, CoordStruct{2000, 1000, 0});
+	Check("delta6 sonic along +X: gamemd's corners", Same(wave.WaveEndSide1Coord, CoordStruct{1970, 900, 48})
+		&& Same(wave.WaveStartSide2Coord, CoordStruct{1030, 1100, 1}));
+	Library::Clear();
 }
 
 // What a wave with a target is made of in the update tests.
@@ -479,6 +520,7 @@ int main()
 	world = new World;
 	TestNonMagnetic();
 	TestMagnetic();
+	TestUpright();
 	TestUpdate();
 	TestFindCells();
 	if (failures != 0) {

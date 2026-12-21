@@ -6845,3 +6845,32 @@ and the command bar's Deploy button then order it to unload (gamemd: no
 for every building). **Checked:** see the commit (tests native and win32,
 byte-match of technodeploy.cpp). Not checked in a game. **Port:** the same
 test in the building case of CanDeploySlashUnload.
+
+## 2026-12-21: Phobos 0.6 sonic and magnetron wave crash fixes
+
+**Files:** src/library/delta6waves.cpp (new), delta6.h,
+src/wave/wavedraw.cpp (the ripple drawers' shared body),
+src/wave/waveshape.cpp (PlaceCorners, inside Draw_NonMagnetic and
+Draw_Magnetic), src/wave/wavepolygon.cpp (ConvexPolygonSpans,
+ScanPolygonEdge), tests/w13u_wavedraw_test.cpp,
+tests/w13u_waveshape_test.cpp, tests/w13u_wavepolygon_test.cpp.
+**What:** with Delta 6 (1) the ripple's pixel-by-pixel walk keeps three
+pixels inside the view, not two: a pixel reads one up to three away, and at
+the top row that was before the surface; (2) a wave whose firer is over its
+target (no ground distance) is not turned and has no rise, instead of the
+0 / 0 that put its corners at -2^31; (3) a polygon edge stops writing rows
+at the end of the allocation (height + 200 rows), which a near-upright
+wave's outline passed. **Checked:** see the commit (tests native and
+win32, byte-match of the three wave files). Not checked in a game.
+**Port:** the same three guards.
+
+## 2026-12-21: Phobos 0.6 no deploying on leaving a Tank Bunker
+
+**Files:** src/library/delta6vehicledeploy.cpp, delta6.h,
+src/unit/unitunload.cpp (UnitClass::Mission_Unload),
+tests/w17a_unload_test.cpp. **What:** with Delta 6, a bunkered vehicle's
+unload ends once it has left the bunker (FootClass::Mission_Unload), instead
+of going on to deploy, unpack (DeploysInto=) or unload as a harvester.
+**Checked:** see the commit (tests native and win32, byte-match of
+unitunload.cpp). Not checked in a game. **Port:** the same return after
+EmptyBunker.

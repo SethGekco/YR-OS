@@ -1,5 +1,8 @@
 #include "wave/wavepolygon.h"
 
+#include "library/delta6.h"
+#include "library/library.h"
+
 #include <new>
 
 namespace {
@@ -37,6 +40,12 @@ void ScanPolygonEdge(int x1, int y1, int x2, int y2, int setStart, int skipFirst
 	if (width == 0) {
 		// Upright: the same column all the way.
 		for (int rows = height - skipFirst; rows > 0; --rows) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): not past the rows allocated.
+			if (Library::Delta6::Span_Full(span)) {
+				break;
+			}
+		}
 			Put(span, setStart, x);
 			++span;
 		}
@@ -46,6 +55,12 @@ void ScanPolygonEdge(int x1, int y1, int x2, int y2, int setStart, int skipFirst
 			x += step;
 		}
 		for (int rows = height - skipFirst; rows > 0; --rows) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): not past the rows allocated.
+			if (Library::Delta6::Span_Full(span)) {
+				break;
+			}
+		}
 			Put(span, setStart, x);
 			x += step;
 			++span;
@@ -61,6 +76,12 @@ void ScanPolygonEdge(int x1, int y1, int x2, int y2, int setStart, int skipFirst
 			}
 		}
 		for (int rows = height - skipFirst; rows > 0; --rows) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): not past the rows allocated.
+			if (Library::Delta6::Span_Full(span)) {
+				break;
+			}
+		}
 			Put(span, setStart, x);
 			error += width;
 			if (error > 0) {
@@ -83,6 +104,12 @@ void ScanPolygonEdge(int x1, int y1, int x2, int y2, int setStart, int skipFirst
 			}
 		}
 		for (int rows = height - skipFirst; rows > 0; --rows) {
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): not past the rows allocated.
+			if (Library::Delta6::Span_Full(span)) {
+				break;
+			}
+		}
 			Put(span, setStart, x);
 			error += part;
 			x += whole;
@@ -168,6 +195,10 @@ void ConvexPolygonSpans(PolygonPointList const * polygon, PolygonSpanList * span
 	if (spans->Spans == nullptr) {
 		void * const block = ::operator new(static_cast<std::size_t>(length) * 8 + 0x640, std::nothrow); // 0x7C8E17
 		spans->Spans = static_cast<PolygonSpan *>(block);
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): the edges stop at its end.
+			Library::Delta6::Span_Limit(spans->Spans, length);
+		}
 	}
 	if (spans->Spans == nullptr) {
 		spans->Length = 0;
@@ -197,4 +228,7 @@ void ConvexPolygonSpans(PolygonPointList const * polygon, PolygonSpanList * span
 		skipFirst = 0;
 		current = next;
 	} while (current != maxIndex);
+	if constexpr (Library::Points) {
+		Library::Delta6::Span_Limit(nullptr, 0);
+	}
 }

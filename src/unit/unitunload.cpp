@@ -441,7 +441,7 @@ int UnloadHarvester(UnitClass & unit)
 
 // The vehicle unloads. In a bunker (BunkerLinkedItem): the bunker
 // building in its cell, if any, is emptied (EmptyBunker), then as a
-// vehicle without passenger room. A transport (type Passengers above 0)
+// vehicle without passenger room (Delta 6: as one with no deploy). A transport (type Passengers above 0)
 // runs MissionStatus 0 to 4:
 //   0  still while the locomotor moves (10). On water without a
 //      Destination: first to the nearest dry cell (10). Otherwise, with
@@ -489,6 +489,13 @@ int UnitClass::Mission_Unload()
 	if (BunkerLinkedItem != nullptr) { // +0x2E4
 		if (GetCell()->GetBuilding() != nullptr) { // slot 111; 0x47C520
 			static_cast<BuildingClass *>(GetCell()->GetBuilding())->EmptyBunker(); // asked again; 0x4595C0
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 (Phobos 0.6): out of the bunker, not on to
+			// its own deploy.
+			if (Library::Delta6::Bunker_Unload_Only()) {
+				return FootClass::Mission_Unload(); // 0x4DA2B0
+			}
 		}
 	} else if (docked) {
 		return UnloadHarvester(*this);

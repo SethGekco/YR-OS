@@ -16,6 +16,14 @@
 // into a building with passengers aboard does not (they would die with
 // the vehicle), nor a harvester that may not, as the deploy cursor and the
 // deploy command show.
+//
+// Phobos 0.6, "Units in Tank Bunker with deploy functions no longer
+// perform them when unloaded from of Tank Bunker": a vehicle in a bunker
+// told to unload (UnitClass::Mission_Unload) leaves it (EmptyBunker), and
+// gamemd then goes on to the vehicle's own deploy: a harvester's unload, a
+// simple deployer's deploy, a DeploysInto= vehicle's unpacking. From
+// Delta 6 Bunker_Unload_Only ends it there, as for a vehicle with no deploy
+// (MissionClass's Mission_Unload).
 
 #include "library/delta6.h"
 
@@ -86,6 +94,11 @@ bool Harvester_Deploys(UnitClass const * unit)
 	}
 	Keys const * const keys = Keys_Of(unit->Type);
 	return !(keys != nullptr && keys->NoTiberium && unit->Tiberium.GetTotalAmount() > 0.0f);
+}
+
+bool Bunker_Unload_Only()
+{
+	return In_Series();
 }
 
 bool Vehicle_Deploy_Refused(UnitClass const * unit)

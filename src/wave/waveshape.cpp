@@ -2,6 +2,8 @@
 
 #include "graphics/matrix3d.h"
 #include "graphics/matrix3dmath.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "runtime/cellcoords.h"
 #include "runtime/fixes.h"
 #include "runtime/fpu.h"
@@ -100,6 +102,14 @@ void PlaceCorners(Corner const (&table)[4], int length, int run, CoordStruct con
 		double const along = FPU::Chop_Divide(FPU::Chop_Multiply(shape[i].X, rise), static_cast<double>(run));
 		shape[i].Z = FPU::Chop_To_Float(FPU::Chop_Add(along, static_cast<double>(start.Z)));
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): no length, no rise (not 0 / 0).
+		if (Library::Delta6::Flat_Run(run)) {
+			for (Vector3D<float> & corner : shape) {
+				corner.Z = FPU::Chop_To_Float(static_cast<double>(start.Z));
+			}
+		}
+	}
 
 	// fcom against the distance: the first test takes the distance when it
 	// is below dx or the comparison is unordered; the second takes minus
@@ -118,6 +128,13 @@ void PlaceCorners(Corner const (&table)[4], int length, int run, CoordStruct con
 	double angle = Math::acos(FPU::Chop_Divide(x, distance));
 	if (start.Y > end.Y) {
 		angle = -angle;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): over its target, not turned (the arc
+		// cosine of 0 / 0 is no angle).
+		if (Library::Delta6::Upright_Wave(distance)) {
+			angle = 0.0;
+		}
 	}
 
 	Matrix3D turn;

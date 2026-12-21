@@ -20,6 +20,7 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "wave/wavepolygon.h"
 #include "wave/waveclass.h"
@@ -258,6 +259,23 @@ void Ripples(WaveClass & wave, Canvas & canvas)
 			== Shaded(wave, before, &WaveClass::ShadeSonicPixel, Walk(12, 14, 15, 21, false, Hidden)));
 		Check("sonic: past the tail, row 14's words at the block's start",
 			depth.Surface.Block[0 * Cols + 18] == 0x8000 - 14 - 2);
+	}
+
+	// LIBRARY Delta6 (Phobos 0.6): past the tail, three pixels in as the
+	// straight walk (rows 13 to 13, columns 16 to 20).
+	{
+		Depth depth(22);
+		HideSome(depth);
+		ZBuffer::Instance = &depth.Buffer;
+		Prepare(wave, WaveType::Sonic, 2);
+		Paint(canvas);
+		std::vector<unsigned short> const before = canvas.Words;
+		Library::Select(Library::Id::Delta6);
+		wave.DrawSonic(&At, &tight);
+		bool const three = canvas.Words
+			== Shaded(wave, before, &WaveClass::ShadeSonicPixel, Walk(13, 13, 16, 20, false, Hidden));
+		Library::Clear();
+		Check("delta6 sonic: past the tail, three pixels inside the bounds", three);
 	}
 
 	// Magnetron, FacingIndex 0 (north): up and left.

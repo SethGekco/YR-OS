@@ -14,6 +14,7 @@ class BeaconClass;
 class BaseClass;
 struct BaseNodeClass;
 class BuildingClass;
+struct PolygonSpan;
 class BuildingTypeClass;
 class AnimClass;
 class AnimTypeClass;
@@ -1233,11 +1234,26 @@ bool Skips_Passengers(UnitClass const * unit);
 bool Harvester_Deploys(UnitClass const * unit);
 bool Vehicle_Deploy_Refused(UnitClass const * unit);
 void Reset_Vehicle_Deploy();
+// Bunker_Unload_Only (Phobos 0.6, UnitClass::Mission_Unload): a vehicle out
+// of a bunker does not go on to its own deploy.
+bool Bunker_Unload_Only();
 // Building_Unloads (Phobos 0.6, delta6buildingunload.cpp;
 // TechnoClass::CanDeploySlashUnload): an absorber with passengers, or a
 // Gamma 10 tunnel entrance whose network holds anyone, takes the Deploy
 // key's and the command bar button's order.
 bool Building_Unloads(BuildingClass const * building);
+
+// Waves (Phobos 0.6, delta6waves.cpp): Ripple_Edge, the pixels the ripple
+// drawers' pixel-by-pixel walk keeps inside the view (3; gamemd's 2);
+// Upright_Wave and Flat_Run, a wave's shape with its firer over its target
+// (WaveClass::Draw_NonMagnetic, Draw_Magnetic): no turn, no rise; Span_Limit
+// and Span_Full (ConvexPolygonSpans, ScanPolygonEdge): an edge stops at the
+// end of the rows allocated for it.
+int Ripple_Edge();
+bool Upright_Wave(double distance);
+bool Flat_Run(int run);
+void Span_Limit(PolygonSpan const * spans, int length);
+bool Span_Full(PolygonSpan const * span);
 
 // ProductionAnim for more factories (delta6productionanim.cpp):
 // Builds_Production_Anim (BuildingClass::ReceiveCommand's

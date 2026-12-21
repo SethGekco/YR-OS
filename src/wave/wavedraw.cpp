@@ -5,6 +5,7 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "library/beta2.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -130,7 +131,10 @@ void DrawRipple(WaveClass & wave, Point2D const & location, RectangleStruct cons
 	if (pixels == nullptr) {
 		return;
 	}
-	// The straight walks keep three pixels inside the bounds.
+	// The straight walks keep three pixels inside the bounds; the others
+	// two.
+	// LIBRARY Delta6 (Phobos 0.6): three too (a pixel reads up to three away).
+	int const edge = Library::Points ? Library::Delta6::Ripple_Edge() : 2;
 	int const top = bounds.Y + 3;
 	int const bottom = bounds.Y - 3 + bounds.Height;
 	int const left = bounds.X + 3;
@@ -176,12 +180,13 @@ void DrawRipple(WaveClass & wave, Point2D const & location, RectangleStruct cons
 					++span;
 				}
 			} else {
-				// Two pixels inside the bounds, each depth word asked for.
+				// Two pixels inside the bounds (Delta 6: three), each depth
+				// word asked for.
 				for (int y = first; y <= last; ++y) {
-					if (y >= bounds.Y + 2 && y <= bounds.Y - 2 + bounds.Height) {
+					if (y >= bounds.Y + edge && y <= bounds.Y - edge + bounds.Height) {
 						PolygonSpan const & span = spans[y - first];
-						int const to = std::min(span.XEnd + dx, bounds.X - 2 + bounds.Width);
-						int const from = std::max(span.XStart + dx, bounds.X + 2);
+						int const to = std::min(span.XEnd + dx, bounds.X - edge + bounds.Width);
+						int const from = std::max(span.XStart + dx, bounds.X + edge);
 						int const pitch = surface->GetPitch() >> 1;
 						unsigned short * pixel = pixels + (pitch * y + from);
 						int const depthY = y - DSurface::ViewBounds.Y;
@@ -227,10 +232,10 @@ void DrawRipple(WaveClass & wave, Point2D const & location, RectangleStruct cons
 			} else {
 				auto depth = static_cast<unsigned short>(depthBuffer.Unknown24 - last - adjust - 2);
 				for (int y = last; y >= first; --y) {
-					if (y >= bounds.Y + 2 && y <= bounds.Y - 2 + bounds.Height) {
+					if (y >= bounds.Y + edge && y <= bounds.Y - edge + bounds.Height) {
 						PolygonSpan const & span = spans[y - first];
-						int const to = std::min(span.XEnd + dx, bounds.X - 2 + bounds.Width);
-						int const from = std::max(span.XStart + dx, bounds.X + 2);
+						int const to = std::min(span.XEnd + dx, bounds.X - edge + bounds.Width);
+						int const from = std::max(span.XStart + dx, bounds.X + edge);
 						int const pitch = surface->GetPitch() >> 1;
 						unsigned short * pixel = pixels + (pitch * y + to);
 						int const depthY = y - DSurface::ViewBounds.Y;
