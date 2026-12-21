@@ -6485,3 +6485,23 @@ same). Not in a game.
 widened by the switches; before Message_Input's single-player return, the
 local message (or beacon text).
 
+## 2026-12-21: Delta 6 (Phobos 0.5) trigger events 2, 53, 54 left unbuilt
+
+**Files:** docs/LIBRARIES.md only.
+
+**What:** the rows "Reactivate unused trigger events 2, 53, and 54" and
+its persistent-trigger fix are marked not built. The Phobos docs give the
+event numbers only. gamemd already tests 53 (a spy disguised as house
+Value) and 54 (a spy disguised as infantry type Value) in
+TEventClass::HasOccured and raises both when an Agent= infantry enters a
+tagged cell (FootClass's cell entry); event 2 (spied by) is never raised.
+
+**Judgement calls:** without a statement of what Phobos changes, building
+it would be guessing; it waits for the intended behaviour (the same as
+NPatch Fix 33).
+
+**Checked:** read against the code; no build needed.
+
+**Port:** nothing yet. If Udo's Revenge wants event 2, the natural place
+is BuildingClass::Infiltrate raising it on the building's tag.
+
