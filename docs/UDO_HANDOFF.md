@@ -6155,3 +6155,34 @@ are function for function the same as HEAD's. Not in a game.
 **Port:** the readers; Moving_Holds_Fire(passenger, weapon) beside
 Transport_Holds_Fire and Locomotor_Holds_Fire.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) RevealToAll.Radius
+
+**Files:** src/library/delta6reveal.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp; src/building/buildingplace.cpp (BuildingClass::
+Place), src/display/displayclass.cpp (DisplayClass::UpdateAllSight);
+tests/w9l_first_test.cpp.
+
+**What:** [BuildingType] RevealToAll.Radius= (the type's Sight=): the range,
+in cells, that another house's RevealToAll=yes building shows the player at
+this computer. Both places gamemd shows it pass the radius as
+TechnoClass::UpdateSight's range (where gamemd passes 0, meaning Sight=),
+and the area redrawn around it is the radius plus 3 (gamemd's
+LastSightRange plus 3).
+
+**Judgement calls:** a radius of 0 or below is the type's Sight=
+(UpdateSight's own meaning of 0). The sight taken back when the building
+dies or leaves the map (slot 291) is LastSightRange, whatever UpdateSight
+recorded first, as in gamemd; with the building's own sight recorded
+first that is its Sight=, not the radius.
+
+**Checked:** w9l_first_test: Delta 5 range 0, Delta 6 range 9 for the
+player. BuildingClass::Place's call (the same expression) is not reached
+by a test (w11l_place_test leaves RevealToAll off: no VoxClass entries).
+Native and win32. The VC6 objects: buildingplace.cpp 6 functions the same
+as HEAD's and 1 with only its local jump-table labels renumbered;
+displayclass.cpp 55 the same, and the anonymous-namespace FormatCellTip and
+its caller GetCellToolTip differ only in that function's per-file number
+(the bytes are the same). Not in a game.
+
+**Port:** the reader; Reveal_Radius as UpdateSight's range at both sites.
+

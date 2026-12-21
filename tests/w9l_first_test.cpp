@@ -47,6 +47,8 @@
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -751,6 +753,26 @@ void TestDisplay()
 		Check("RemoveAllSight: buildings are skipped on request", mineBuilding.Unsights == 1 && allyBuilding.Unsights == 1
 			&& mine.Unsights == 2);
 		Check("the sight functions never call UpdateSight / slot 291 crosswise", mine.Sights == 3 && allyBuilding.Sights == 1);
+
+		// LIBRARY Delta6 RevealToAll.Radius= (Phobos 0.5): the range handed
+		// to UpdateSight.
+		std::strcpy(beacon.ID, "W9LBEACON");
+		CCINIClass ini;
+		ini.WriteString("W9LBEACON", "RevealToAll.Radius", "9");
+		int const before = enemyBeacon.Sights;
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_Techno_Type(&beacon, &ini);
+		display.UpdateAllSight(false, true);
+		Check("delta5 RevealToAll.Radius=9: gamemd's 0 (Sight=)", enemyBeacon.Sights == before + 1 && enemyBeacon.SightRange == 0);
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Techno_Type(&beacon, &ini);
+		display.UpdateAllSight(false, true);
+		Check("delta6 RevealToAll.Radius=9: range 9", enemyBeacon.Sights == before + 2 && enemyBeacon.SightRange == 9
+			&& enemyBeacon.SightForHouse && enemyBeacon.SightHouse == &player);
+		Library::Clear();
+		beacon.ID[0] = '\0';
 	}
 	HouseClass::CurrentPlayer = savedPlayer;
 	SessionClass::Instance.GameMode = savedMode;

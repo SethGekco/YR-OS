@@ -8,6 +8,7 @@
 #include "house/houseclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma12.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -723,9 +724,11 @@ void DisplayClass::UpdateAllSight(bool skipBuildings, bool unused)
 		}
 		if (techno->WhatAmI() == AbstractType::Building && techno->GetTechnoType()->RevealToAll
 			&& !techno->Owner->IsControlledByCurrentPlayer()) {
-			techno->UpdateSight(false, false, true, HouseClass::CurrentPlayer, 0);
+			// LIBRARY Delta6 RevealToAll.Radius= (Phobos 0.5).
+			int const radius = Library::Points ? Library::Delta6::Reveal_Radius(techno) : 0;
+			techno->UpdateSight(false, false, true, HouseClass::CurrentPlayer, radius);
 			CoordStruct const coords = techno->Location;
-			MapClass::Instance.RevealArea3(&coords, 0, techno->LastSightRange + 3, false);
+			MapClass::Instance.RevealArea3(&coords, 0, (radius > 0 ? radius : techno->LastSightRange) + 3, false);
 			continue;
 		}
 		if (techno->GetTechnoType()->GapGenerator) {

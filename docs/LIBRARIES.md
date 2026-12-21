@@ -2579,7 +2579,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Change target Owner on warhead impact (0.5) | tags | planned |
 | New hotkey to select the units within the current screen that are captured by non-permanent mind-controller (0.5) | tags | planned |
 | Separately define the global default values of TerrainTypes’ IsPassable and CanBeBuiltOn based on SpawnsTiberium (0.5) | tags | planned |
-| Customize reveal radius of RevealToAll (0.5) | tags | planned |
+| Customize reveal radius of RevealToAll (0.5) | tags | built 12-20 (delta6reveal.cpp Reveal_Radius: `[BuildingType] RevealToAll.Radius=` (Sight=) is the range BuildingClass::Place and DisplayClass::UpdateAllSight hand TechnoClass::UpdateSight for another house's RevealToAll= building, the redrawn area that radius and 3. Modelled: 0 or below is Sight=; the sight taken back (slot 291) is the one UpdateSight recorded, as in gamemd; tests/w9l_first_test.cpp) |
 | Set sidebar tab by selecting factory (0.5) | tags | planned |
 | Customize whether aircraft is a cargo plane (0.5) | tags | planned |
 | Keep Syringe open until the game exits (0.5) | tags | planned |

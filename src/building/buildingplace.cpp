@@ -16,6 +16,7 @@
 #include "library/alpha4.h"
 #include "library/alpha7.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -232,9 +233,11 @@ void BuildingClass::Place(bool captured)
 
 	if (Type->RevealToAll && !Owner->IsControlledByCurrentPlayer()) { // +0x5EE
 		if (!captured) {
-			UpdateSight(false, false, true, HouseClass::CurrentPlayer, 0); // slot 290; 0xA83D4C
+			// LIBRARY Delta6 RevealToAll.Radius= (Phobos 0.5).
+			int const radius = Library::Points ? Library::Delta6::Reveal_Radius(this) : 0;
+			UpdateSight(false, false, true, HouseClass::CurrentPlayer, radius); // slot 290; 0xA83D4C
 			CoordStruct at = Location; // +0x9C
-			MapClass::Instance.RevealArea3(&at, 0, LastSightRange + 3, false); // +0x260
+			MapClass::Instance.RevealArea3(&at, 0, (radius > 0 ? radius : LastSightRange) + 3, false); // +0x260
 		}
 		RadarEventClass::Create(12, CellUnder(Location)); // SuperweaponDetected
 	}

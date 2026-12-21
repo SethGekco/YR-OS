@@ -618,6 +618,13 @@ void Read_Hide_Options();
 bool Shake_Hidden();
 bool Trail_Hidden(bool hideable);
 void Reset_Hide();
+
+// RevealToAll.Radius= (delta6reveal.cpp): Reveal_Radius, the range a
+// RevealToAll= building's sight is shown with (0: its Sight=), for
+// BuildingClass::Place and DisplayClass's sight pass.
+void Read_Reveal_Techno(TechnoTypeClass * type, INIClass * ini);
+int Reveal_Radius(TechnoClass const * techno);
+void Reset_Reveal();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this
