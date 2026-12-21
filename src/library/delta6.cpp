@@ -56,6 +56,10 @@ void Reset()
 	Reset_Return();
 	Reset_Select();
 	Reset_Climb();
+	Reset_Wake();
+	Reset_Lift();
+	Reset_Recruit();
+	Reset_Actions();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

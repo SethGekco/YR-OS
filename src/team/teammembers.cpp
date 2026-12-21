@@ -8,6 +8,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "layer/logicclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "mission/missionclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -36,6 +38,10 @@ bool TeamClass::AddMember(FootClass * foot, bool force)
 	}
 	if (!force) {
 		++CountObjects[entryIndex]; // +0x88
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 TeamMember.ConsideredAs= (Phobos 0.5): the entry kept.
+		Library::Delta6::Joined(this, foot, entryIndex, force);
 	}
 	foot->IsInitiated = FirstUnit == nullptr; // +0x689
 	foot->NextTeamMember = FirstUnit;
@@ -99,6 +105,11 @@ bool TeamClass::CanAddMember(FootClass * foot, int * entryIndex, bool force)
 			}
 			++*entryIndex;
 		} while (*entryIndex < taskForce->CountEntries);
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 TeamMember.ConsideredAs= (Phobos 0.5): a listed
+		// type's entry when its own has no room or it has none.
+		*entryIndex = Library::Delta6::Considered_Entry(this, foot, *entryIndex);
 	}
 	if (*entryIndex == taskForce->CountEntries && !force) {
 		return false;
@@ -206,7 +217,11 @@ bool TeamClass::Recruit(int entryIndex)
 				continue;
 			}
 			int const distance = Recruit_Distance(unit, center, group);
-			if (unit->Owner == Owner && unit->Type == taskForce->Entries[entryIndex].Type // +0x6C4
+			// LIBRARY Delta6 TeamMember.ConsideredAs= (Phobos 0.5): or listed.
+			if (unit->Owner == Owner
+				&& (unit->Type == taskForce->Entries[entryIndex].Type // +0x6C4
+					|| (Library::Points
+						&& Library::Delta6::Recruit_Match(this, unit, entryIndex)))
 				&& (distance < bestDistance || bestDistance == -1)
 				&& CanAddMember(unit, &entryIndex, false)) {
 				best = unit;

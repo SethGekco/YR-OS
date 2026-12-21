@@ -14,6 +14,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma12a.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -232,6 +233,8 @@ bool Change_Type(TechnoClass * techno, TechnoTypeClass * to)
 	// Delta 4 (Phobos 0.4): open-topped passengers, the move sound, a
 	// deployed soldier.
 	Delta4::Type_Converted(techno, from, to);
+	// Delta 6 (Phobos 0.5-alpha2's fix): the jumpjet locomotor's speed.
+	Delta6::Jumpjet_Converted(techno, to);
 	return true;
 }
 

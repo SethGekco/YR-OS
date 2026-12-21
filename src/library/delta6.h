@@ -29,6 +29,8 @@ class InfantryTypeClass;
 class JumpjetLocomotionClass;
 class SuperClass;
 class SuperWeaponTypeClass;
+class TActionClass;
+class TeamClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
@@ -650,6 +652,70 @@ void Read_Climb_Techno(TechnoTypeClass const * type, INIClass * ini);
 bool Climb_Height_Ahead(JumpjetLocomotionClass const * loco, int * height);
 bool Climb_Without_Cut_Out();
 void Reset_Climb();
+
+// Wakes (delta6wake.cpp): [AudioVisual] WalkLocomotorMakesWake= (no),
+// HoverLocomotorMakesWake=, DriveLocomotorMakesWake=,
+// ShipLocomotorMakesWake= (yes) and the TechnoType's MakesWake=.
+// Makes_Wake: whether `techno` moving on water with `locomotor` (Wake*)
+// leaves a wake (gamemd's answer outside Delta 6). Walk_Wake
+// (WalkLocomotionClass::Process): the walk locomotor's wake when made.
+enum
+{
+	WakeWalk = 0,
+	WakeHover = 1,
+	WakeDrive = 2,
+	WakeShip = 3,
+};
+void Read_Wake_Rules(CCINIClass * ini);
+void Read_Wake_Techno(TechnoTypeClass const * type, INIClass * ini);
+bool Makes_Wake(TechnoClass const * techno, int locomotor);
+// The wake `techno` moving on water with `locomotor` leaves: null when it
+// makes none, else its Wake= (Delta 4) or [General] Wake=.
+AnimTypeClass * Moving_Wake(TechnoClass const * techno, int locomotor);
+void Walk_Wake(FootClass * foot, bool moving);
+void Reset_Wake();
+
+// Jumpjet keys on a locomotor warhead (delta6lift.cpp): [Warhead]
+// JumpjetTurnRate=, JumpjetSpeed=, JumpjetClimb=, JumpjetCrash=,
+// JumpjetHeight=, JumpjetAccel=, JumpjetWobbles=, JumpjetNoWobbles=,
+// JumpjetDeviation=. Lift_Locomotor (BulletClass::Detonate, after
+// ImbueLocomotor): the jumpjet locomotor `warhead` put on `victim` takes
+// the warhead's values.
+void Read_Lift_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+void Lift_Locomotor(FootClass * victim, WarheadTypeClass const * warhead);
+// Jumpjet_Converted (Gamma11::Change_Type): a foot moving with its own
+// jumpjet locomotor takes the new type's JumpjetSpeed= (0.5-alpha2's fix).
+void Jumpjet_Converted(TechnoClass * techno, TechnoTypeClass const * to);
+void Reset_Lift();
+
+// Team recruiting (delta6recruit.cpp): [TechnoType] TeamMember.ConsideredAs=.
+// Considered_As: `type` lists `as`. Considered_Entry (CanAddMember): the
+// entry `foot` fills, its own type's (`index`) or a listed type's with
+// room. Joined (AddMember) keeps that entry; Member_Entry (LiberateMember)
+// answers it once (else `index`).
+void Read_Recruit_Techno(TechnoTypeClass const * type, INIClass * ini);
+bool Considered_As(TechnoTypeClass const * type, TechnoTypeClass const * as);
+// Recruit_Match (Recruit's vehicle search): `foot`'s type lists the type
+// of `entry`, which CanAddMember then answers for that foot.
+bool Recruit_Match(TeamClass const * team, FootClass const * foot, int entry);
+int Considered_Entry(TeamClass const * team, FootClass const * foot, int index);
+void Joined(TeamClass const * team, FootClass const * foot, int entry, bool force);
+int Member_Entry(TeamClass const * team, FootClass const * member, int index);
+void Reset_Recruit();
+
+// Trigger actions (delta6actions.cpp): 511 Undeploy Building to Waypoint,
+// 609 Set Radar Mode, 610 Set house's TeamDelays. Read_Action_Argument
+// (TActionClass::LoadFromINI): 511's building type kept in Text.
+// Trigger_Action (TActionClass::Execute's default): 1 done, 0 not carried
+// out, -1 not one of them. Radar_Mode (HouseClass::UpdateRadar): `house`'s
+// radar with its mode (`available`: gamemd's answer; `blackout`: a radar
+// blackout runs). Team_Delay (HouseClass::AI): the frames to the next AI
+// teams (`stock`: [General] TeamDelays= for its difficulty).
+void Read_Action_Argument(TActionClass * action, char const * argument);
+int Trigger_Action(TActionClass const * action, HouseClass * house);
+bool Radar_Mode(HouseClass const * house, bool available, bool blackout);
+int Team_Delay(HouseClass const * house, int stock);
+void Reset_Actions();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

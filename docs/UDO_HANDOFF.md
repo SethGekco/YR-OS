@@ -5124,3 +5124,84 @@ not measured. Not a human's game.
 **Port:** the two new files and the performancegpu.cpp changes as they
 are (the plugin is self-contained), and the three one-line hooks in
 Udo's Revenge's tactical render, bullet detonation and techno death.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) wakes, jumpjet warheads, team recruiting, actions 511/609/610
+
+**Files:** src/library/delta6wake.cpp (new: Read_Wake_Rules,
+Read_Wake_Techno, Makes_Wake, Moving_Wake, Walk_Wake), src/library/
+delta6lift.cpp (new: Read_Lift_Warhead, Lift_Locomotor,
+Jumpjet_Converted), src/library/delta6recruit.cpp (new:
+Read_Recruit_Techno, Considered_As, Recruit_Match, Considered_Entry,
+Joined, Member_Entry), src/library/delta6actions.cpp (new:
+Read_Action_Argument, Trigger_Action, Radar_Mode, Team_Delay),
+src/library/delta6.h, src/library/delta6.cpp (resets),
+src/library/library.cpp (readers), src/library/gamma11convert.cpp
+(Change_Type calls Jumpjet_Converted); src/locomotion/
+walklocomotionclass.cpp (Process), src/locomotion/
+hoverlocomotionclass.cpp (the wake), src/locomotion/drivetrack.h
+(Process_Tail's wake, drive and ship), src/bullet/bulletdetonate.cpp
+(after ImbueLocomotor), src/team/teammembers.cpp (AddMember,
+CanAddMember, Recruit's vehicle search), src/team/teamclass.cpp
+(LiberateMember), src/trigger/tactionexecute.cpp (the default case),
+src/trigger/triggerini.cpp (TActionClass::LoadFromINI),
+src/house/housepower.cpp (UpdateRadar), src/house/houseupdate.cpp (the
+TeamDelayTimer restart in AI); tests/w13m_hoverprocess_test.cpp,
+w14v_driveprocess_test.cpp, w12m_jumpjetstates_test.cpp,
+w12t_teammembers_test.cpp, w16m_houseradar_test.cpp. Game files only
+under Library::Points.
+
+**What:** [AudioVisual] WalkLocomotorMakesWake= (no),
+HoverLocomotorMakesWake=, DriveLocomotorMakesWake=,
+ShipLocomotorMakesWake= (yes) and [TechnoType] MakesWake= (over them)
+decide whether a techno moving on water leaves a wake; the walk
+locomotor makes one every tenth frame on water off a bridge. The drive
+and ship locomotors' wakes now also take Delta 4's Wake= (missed since
+12-14, in Delta 4 and 5 too). [Warhead] Jumpjet*= keys (TurnRate,
+Speed, Climb, Crash, Height, Accel, Wobbles, NoWobbles, Deviation) on an
+IsLocomotor= jumpjet warhead go onto the jumpjet locomotor it puts on its
+victim. A converted foot with its own jumpjet locomotor takes the new
+type's JumpjetSpeed= (0.5-alpha2's fix). The alpha3 fix for the hover
+and ship switches' names: read right from the start.
+[TechnoType] TeamMember.ConsideredAs= (a list of types): a techno of
+this type may fill a task force entry of a listed type when a team
+recruits (the AI's teams, the Create Team action); the vehicle search
+takes such a vehicle for the entry it searches for, CanAddMember keeps
+its own type's entry first and otherwise the first listed one with
+room, and the count goes back to the entry it joined under when it
+leaves. Trigger actions: 511 Undeploy Building to Waypoint (the
+house's buildings of the type named in the map line, or `<All>`, pack up
+and the vehicles drive to the waypoint; the name, which gamemd's reader
+drops, is kept in the action's Text), 609 Set Radar Mode (0 normal, 1
+free, 2 on, 3 off), 610 Set house's TeamDelays (the AI team timer's
+restart; below 0 [General]'s).
+
+**Checked:** w13m_hoverprocess_test (the hover switch off, MakesWake=yes
+over it; the walk wake on the tenth frame, moving, on water, off a
+bridge; none by default or in Delta 5), w14v_driveprocess_test (drive
+and ship switches off, MakesWake=yes), w12m_jumpjetstates_test (the
+warhead's values, the rest kept, the height floor, another locomotor's
+warhead, the conversion speed in Delta 5 and 6, a warhead's locomotor
+kept), w12t_teammembers_test (ConsideredAs: none in Delta 5, recruited
+for a listed entry, the nearer of two, the count back, AddMember's entry
+choice, a tank's own entry), w16m_houseradar_test (609's four modes with
+a blackout, 610's delay per house, 511's argument kept for 511 only,
+the waypoint missing, the type matched case aside, `<All>`, the house by
+index, limbo, a type that does not undeploy), plus w12m_walk_test,
+w13m_walk_test, w13m_walkstep_test, delta4_test, w12m_drivetrack_test,
+w8m_driveship_test, w14v_detonate_test, w13m_jumpjet_test,
+gamma11_convert_test, w12a_capture_test, w17u_planhelp_test,
+w18a_houseupdate_test, houseclass_test, delta3triggers_test,
+gamma12_actions_test, trigger_test, w11u_trigger_test,
+w12t_trigger_test, native and win32. The VC6 byte-match of every hooked
+game file (walk, hover, drive and ship locomotors, bulletdetonate,
+teammembers, teamclass, housepower, tactionexecute, triggerini) is
+unchanged against HEAD's; houseupdate.cpp has no matched rows
+(HouseClass::AI is not byte-matched), so its hook is unproven there. Not
+in a game.
+
+**Port:** the four new files; the Library::Points checks in the walk
+locomotor's Process, the hover wake, Process_Tail's wake, after
+ImbueLocomotor in BulletClass::Detonate, TeamClass's AddMember,
+CanAddMember, Recruit and LiberateMember, TActionClass::Execute's
+default case and LoadFromINI, HouseClass::UpdateRadar and AI's team
+timer restart; the call at the end of Change_Type.

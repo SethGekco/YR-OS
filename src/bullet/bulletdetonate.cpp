@@ -313,6 +313,10 @@ void BulletClass::Detonate(CoordStruct const & coords)
 					&& !foot->IsAttackedByLocomotor
 					&& static_cast<double>(foot->Health) > foot->GetTechnoType()->Size) { // +0x6C; slot 33, +0x380
 					Owner->ImbueLocomotor(foot, warhead->Locomotor); // 0x710000; +0x15C
+					if constexpr (Library::Points) {
+						// LIBRARY Delta6 the warhead's Jumpjet*= keys (Phobos 0.5).
+						Library::Delta6::Lift_Locomotor(foot, warhead);
+					}
 				}
 			}
 		}

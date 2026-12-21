@@ -12,6 +12,8 @@
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "housetype/housetypeclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "ini/iniclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
@@ -229,6 +231,10 @@ void TActionClass::LoadFromINI()
 		break;
 	default:
 		break;
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 action 511's building type (Phobos 0.5).
+		Library::Delta6::Read_Action_Argument(this, argument);
 	}
 	Param3 = ReadNumber(std::strtok(nullptr, Separator)); // +0x34
 	Param4 = ReadNumber(std::strtok(nullptr, Separator)); // +0x38

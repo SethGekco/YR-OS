@@ -39,6 +39,8 @@
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "locomotion/drivelocomotionclass.h"
 #include "locomotion/drivetrack.h"
 #include "locomotion/shiplocomotionclass.h"
@@ -47,6 +49,7 @@
 #include "runtime/cellcoords.h"
 #include "runtime/pending.h"
 
+#include <cstring>
 #include <vector>
 
 using namespace W12n;
@@ -347,6 +350,51 @@ void TestProcessIdle()
 		CheckK("destination: true", rig.Process());
 		CheckK("destination: moved to it", Same(rig.Loco.MovingDestination, there) && there.X == Centre(8, 8).X);
 	}
+}
+
+// LIBRARY Delta6 DriveLocomotorMakesWake= and ShipLocomotorMakesWake= no
+// (Phobos 0.5): no wake; the type's MakesWake=yes: the wake again.
+template<class Base>
+void TestDelta6Wake()
+{
+	Rig<Base> rig;
+	rig.Ready();
+	int const anims = AnimClass::Array.Count;
+	int const destroyed = DestroyedObjects.Count;
+	std::strcpy(type->ID, "D6BOAT");
+	CCINIClass rules;
+	rules.WriteString("AudioVisual", IsDrive<Base> ? "DriveLocomotorMakesWake" : "ShipLocomotorMakesWake", "no");
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&rules);
+	Library::Read_Techno_Type(type, &rules);
+	world->Rules.Wake = wake;
+	world->At(5, 8).Land = LandType::Water;
+	rig.Unit.PrimaryFacing.SetROT(1);
+	rig.Unit.PrimaryFacing.SetDesired(Dir(0x8000));
+	Unsorted::CurrentFrame = IsDrive<Base> ? 110 : 112;
+	Game::IsActive = true;
+	rig.Process();
+	Game::IsActive = false;
+	CheckK("delta6 MakesWake switch no: no wake", AnimClass::Array.Count == anims);
+	rules.WriteString("D6BOAT", "MakesWake", "yes");
+	Library::Read_Techno_Type(type, &rules);
+	Unsorted::CurrentFrame = 120;
+	Game::IsActive = true;
+	rig.Process();
+	Game::IsActive = false;
+	CheckK("delta6 MakesWake=yes: the wake", AnimClass::Array.Count == anims + 1
+		&& AnimClass::Array.Items[anims]->Type == wake);
+	Game::IsActive = true;
+	for (int i = anims; i < AnimClass::Array.Count; ++i) {
+		AnimClass::Array.Items[i]->Limbo();
+	}
+	Game::IsActive = false;
+	DropAnims(anims, destroyed);
+	Library::Clear();
+	world->Rules.Wake = nullptr;
+	world->At(5, 8).Land = LandType::Clear;
+	type->ID[0] = '\0';
 }
 
 template<class Base>
@@ -884,6 +932,7 @@ void RunAll(char const * kind)
 	TestGiveUp<Base>();
 	TestProcessIdle<Base>();
 	TestProcessTurning<Base>();
+	TestDelta6Wake<Base>();
 	TestProcessDrive<Base>();
 	TestTrackEnd<Base>();
 	TestSpeed<Base>();

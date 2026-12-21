@@ -16,14 +16,20 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "layer/logicclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
+#include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "trigger/tactionclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 using namespace W10a;
 
@@ -228,6 +234,131 @@ void TestUpdateRadar()
 	dome->DiscoveredByCurrentPlayer = true;
 	SessionClass::Instance.GameMode = 3;
 
+	// LIBRARY Delta6 trigger action 609 Set Radar Mode (Phobos 0.5): the
+	// trigger's house: 3 off, 2 on (no radar building, a blackout), 1 free
+	// (as FreeRadar=: not in a blackout), 0 gamemd's; Delta 5 none.
+	{
+		TActionClass action;
+		action.ActionKind = 609;
+		auto mode = [&](Library::Id id, int value) {
+			Library::Clear();
+			Library::Select(id);
+			action.Param3 = value;
+			player.RecheckRadar = false;
+			int const answer = Library::Delta6::Trigger_Action(&action, &player);
+			player.UpdateRadar(); // as UpdatePower would, once RecheckRadar is set
+			return answer;
+		};
+		CheckIs("delta5: action 609 not ours", mode(Library::Id::Delta5, 3), -1);
+		Check("delta5: the radar as before", Radar(player));
+		CheckIs("delta6: action 609 is ours", mode(Library::Id::Delta6, 3), 1);
+		Check("delta6 609 mode 3: the radar off", !Radar(player));
+		mode(Library::Id::Delta6, 2);
+		player.Buildings.Clear();
+		player.RadarBlackoutTimer.StartTime = 495;
+		player.RadarBlackoutTimer.TimeLeft = 10;
+		Check("delta6 609 mode 2: on without a radar, in a blackout", Radar(player));
+		mode(Library::Id::Delta6, 1);
+		Check("delta6 609 mode 1: free, not in a blackout", !Radar(player));
+		player.RadarBlackoutTimer.TimeLeft = 0;
+		Check("delta6 609 mode 1: free without a radar", Radar(player));
+		mode(Library::Id::Delta6, 0);
+		Check("delta6 609 mode 0: gamemd's (no radar building)", !Radar(player));
+		player.Buildings.AddItem(dome);
+		Check("delta6 609 mode 0: gamemd's (a radar building)", Radar(player));
+		// 610: the house's TeamDelays.
+		action.ActionKind = 610;
+		action.Param3 = 77;
+		CheckIs("delta6: action 610 is ours", Library::Delta6::Trigger_Action(&action, &other), 1);
+		CheckIs("delta6 610: the house's delay", Library::Delta6::Team_Delay(&other, 900), 77);
+		CheckIs("delta6 610: another house's: the rules'", Library::Delta6::Team_Delay(&player, 900), 900);
+		action.Param3 = -1;
+		Library::Delta6::Trigger_Action(&action, &other);
+		CheckIs("delta6 610 below 0: the rules' again", Library::Delta6::Team_Delay(&other, 900), 900);
+		Library::Clear();
+	}
+
+	ScenarioClass::Instance = nullptr;
+}
+
+// LIBRARY Delta6 trigger action 511 Undeploy Building to Waypoint (Phobos
+// 0.5): the type's name kept from the map line, the house's buildings of
+// that type (or <All>) that undeploy pack up for the waypoint.
+void TestUndeployAction()
+{
+	world.Reset();
+	Two two;
+	Lists lists;
+	ScenarioClass scenario;
+	ScenarioClass::Instance = &scenario;
+	scenario.Waypoints[0] = CellStruct{5, 5};
+	scenario.Waypoints[1] = CellStruct{0, 0};
+	HouseClass & player = two.House[0];
+	HouseClass & other = two.House[1];
+	two.Country[0].ArrayIndex = 0;
+	two.Country[1].ArrayIndex = 1;
+	static UnitTypeClass mcv("D6UMCV");
+	static BuildingTypeClass yard("D6UYARD"), camp("D6UCAMP"), wall("D6UWALL");
+	yard.UndeploysInto = &mcv;
+	camp.UndeploysInto = &mcv;
+	FakeBuilding * const yardOne = Make(&yard, &player);
+	FakeBuilding * const campOne = Make(&camp, &player);
+	FakeBuilding * const wallOne = Make(&wall, &player);
+	FakeBuilding * const yardTwo = Make(&yard, &other);
+	for (FakeBuilding * building : {yardOne, campOne, wallOne, yardTwo}) {
+		building->IsAlive = true;
+		building->HasBuildUp = true;
+		building->Owner->Buildings.AddItem(building);
+	}
+	CellClass * const target = MapClass::Instance.GetCellAt(CellStruct{5, 5});
+
+	// The map line's argument: kept in Text for 511 in Delta 6 only.
+	auto Read = [](Library::Id id, int kind, char const * argument) {
+		Library::Clear();
+		Library::Select(id);
+		TActionClass action;
+		action.ActionKind = kind;
+		Library::Delta6::Read_Action_Argument(&action, argument);
+		return std::string(action.Text);
+	};
+	Check("delta5: 511's argument not kept", Read(Library::Id::Delta5, 511, "D6UYARD").empty());
+	Check("delta6: another kind's argument not kept", Read(Library::Id::Delta6, 510, "D6UYARD").empty());
+	Check("delta6: 511's argument kept, blanks dropped", Read(Library::Id::Delta6, 511, " D6UYARD ") == "D6UYARD");
+
+	TActionClass action;
+	action.ActionKind = 511;
+	action.Param3 = -1; // the trigger's house
+	action.Waypoint = 1; // not defined
+	std::strcpy(action.Text, "d6uyard");
+	CheckIs("delta6 511: no such waypoint: not carried out", Library::Delta6::Trigger_Action(&action, &player), 0);
+	Check("delta6 511: nothing packs up", yardOne->GetCurrentMission() != Mission::Selling);
+	action.Waypoint = 0;
+	CheckIs("delta6 511: carried out", Library::Delta6::Trigger_Action(&action, &player), 1);
+	Check("delta6 511: the type's building packs up (case aside)", yardOne->GetCurrentMission() == Mission::Selling);
+	Check("delta6 511: told where to go", yardOne->ArchiveTarget == target);
+	Check("delta6 511: another type stays", campOne->GetCurrentMission() != Mission::Selling && campOne->ArchiveTarget == nullptr);
+	Check("delta6 511: another house's stays", yardTwo->GetCurrentMission() != Mission::Selling);
+
+	// <All>: every type that undeploys, of the house given by index.
+	std::strcpy(action.Text, "<All>");
+	action.Param3 = 1; // the second country
+	Library::Delta6::Trigger_Action(&action, &player);
+	Check("delta6 511 <All>: the house by index", yardTwo->GetCurrentMission() == Mission::Selling);
+	Check("delta6 511 <All>: the index's house only", campOne->GetCurrentMission() != Mission::Selling);
+	action.Param3 = -1;
+	campOne->InLimbo = true;
+	Library::Delta6::Trigger_Action(&action, &player);
+	Check("delta6 511: in limbo: left", campOne->GetCurrentMission() != Mission::Selling);
+	campOne->InLimbo = false;
+	Library::Delta6::Trigger_Action(&action, &player);
+	Check("delta6 511 <All>: every type that undeploys", campOne->GetCurrentMission() == Mission::Selling);
+	Check("delta6 511 <All>: not one that does not", wallOne->GetCurrentMission() != Mission::Selling && wallOne->ArchiveTarget == nullptr);
+
+	Library::Clear();
+	CheckIs("delta5: 511 not ours", Library::Delta6::Trigger_Action(&action, &player), -1);
+	for (FakeBuilding * building : {yardOne, campOne, wallOne, yardTwo}) {
+		building->ArchiveTarget = nullptr;
+	}
 	ScenarioClass::Instance = nullptr;
 }
 
@@ -446,6 +577,7 @@ int main()
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestUpdateRadar();
+	TestUndeployAction();
 	TestUpdateSpySat();
 	TestFindUpgradeCell();
 	TestIsBaseNodeReady();

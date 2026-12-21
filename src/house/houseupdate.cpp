@@ -26,6 +26,7 @@
 #include "library/gamma5.h"
 #include "library/gamma6.h"
 #include "library/gamma7.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
@@ -275,7 +276,10 @@ void HouseClass::Update()
 				teams.Items[i]->CreateTeam(this); // 0x6F09C0
 			}
 		}
-		TeamDelayTimer.Start(RulesClass::Instance->TeamDelays.Items[AIDifficulty]); // +0x115C, +0x184
+		// LIBRARY Delta6 trigger action 610's TeamDelays (Phobos 0.5).
+		TeamDelayTimer.Start(Library::Points
+				? Library::Delta6::Team_Delay(this, RulesClass::Instance->TeamDelays.Items[AIDifficulty])
+				: RulesClass::Instance->TeamDelays.Items[AIDifficulty]); // +0x115C, +0x184
 	}
 
 	if (this == CurrentPlayer) {

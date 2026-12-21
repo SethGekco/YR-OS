@@ -24,6 +24,7 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/hoverlocomotionclass.h"
 #include "map/mapclass.h"
@@ -31,6 +32,7 @@
 #include "runtime/math.h"
 #include "runtime/pending.h"
 
+#include <cstring>
 #include <vector>
 
 using namespace W12n;
@@ -693,6 +695,95 @@ void TestProcess()
 			&& rig.Unit.Bombs == 0);
 		Library::Clear();
 		world->At(5, 8).Land = LandType::Clear;
+	}
+	{
+		// LIBRARY Delta6 HoverLocomotorMakesWake=no (Phobos 0.5): no wake;
+		// the type's MakesWake=yes: the wake again.
+		std::strcpy(type->ID, "D6HOVER");
+		CCINIClass rules;
+		rules.WriteString("AudioVisual", "HoverLocomotorMakesWake", "no");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&rules);
+		Library::Read_Techno_Type(type, &rules);
+		Rig rig;
+		int const anims = AnimClass::Array.Count;
+		int const destroyed = DestroyedObjects.Count;
+		world->Rules.Wake = wake;
+		world->At(5, 8).Land = LandType::Water;
+		rig.Loco.HeadToCoord = Centre(8, 8);
+		rig.Loco.CurrentSpeed = 1.0;
+		rig.Unit.Speed = 40;
+		rig.Face();
+		CoordStruct const start = rig.Unit.Location;
+		Unsorted::CurrentFrame = 110;
+		Game::IsActive = true;
+		rig.Process();
+		Game::IsActive = false;
+		Check("delta6 HoverLocomotorMakesWake=no: no wake", AnimClass::Array.Count == anims);
+		rules.WriteString("D6HOVER", "MakesWake", "yes");
+		Library::Read_Techno_Type(type, &rules);
+		rig.Unit.Location = start;
+		rig.Loco.HeadToCoord = Centre(8, 8);
+		rig.Loco.CurrentSpeed = 1.0;
+		Unsorted::CurrentFrame = 120;
+		Game::IsActive = true;
+		rig.Process();
+		Game::IsActive = false;
+		Check("delta6 MakesWake=yes over the switch: the wake", AnimClass::Array.Count == anims + 1
+			&& AnimClass::Array.Items[anims]->Type == wake);
+		// The walk locomotor's wake (Walk_Wake, from its Process): none by
+		// default; WalkLocomotorMakesWake=yes: every tenth frame of moving
+		// on water; not in Delta 5.
+		CCINIClass walk;
+		walk.WriteString("AudioVisual", "WalkLocomotorMakesWake", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&rules);
+		Library::Read_Techno_Type(type, &rules);
+		rules.WriteString("D6HOVER", "MakesWake", "no");
+		Library::Read_Techno_Type(type, &rules);
+		rig.Unit.Location = start;
+		int const before = AnimClass::Array.Count;
+		Unsorted::CurrentFrame = 130;
+		Game::IsActive = true;
+		Library::Delta6::Walk_Wake(&rig.Unit, true);
+		Game::IsActive = false;
+		Check("delta6 walk: no wake by default (and MakesWake=no)", AnimClass::Array.Count == before);
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&walk);
+		Game::IsActive = true;
+		Library::Delta6::Walk_Wake(&rig.Unit, true);
+		int const walked = AnimClass::Array.Count - before;
+		Unsorted::CurrentFrame = 131;
+		Library::Delta6::Walk_Wake(&rig.Unit, true);
+		Unsorted::CurrentFrame = 140;
+		Library::Delta6::Walk_Wake(&rig.Unit, false);
+		rig.Unit.OnBridge = true;
+		Library::Delta6::Walk_Wake(&rig.Unit, true);
+		rig.Unit.OnBridge = false;
+		Game::IsActive = false;
+		Check("delta6 WalkLocomotorMakesWake=yes: one on the tenth frame, moving, on water, off a bridge",
+			walked == 1 && AnimClass::Array.Count == before + 1 && AnimClass::Array.Items[before]->Type == wake);
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&walk);
+		Unsorted::CurrentFrame = 150;
+		Game::IsActive = true;
+		Library::Delta6::Walk_Wake(&rig.Unit, true);
+		Game::IsActive = false;
+		Check("delta5: no walk wake", AnimClass::Array.Count == before + 1);
+		Game::IsActive = true;
+		for (int i = anims; i < AnimClass::Array.Count; ++i) {
+			AnimClass::Array.Items[i]->Limbo();
+		}
+		Game::IsActive = false;
+		DropAnims(anims, destroyed);
+		Library::Clear();
+		world->Rules.Wake = nullptr;
+		world->At(5, 8).Land = LandType::Clear;
+		type->ID[0] = '\0';
 	}
 }
 

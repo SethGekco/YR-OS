@@ -43,8 +43,11 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/jumpjetlocomotionclass.h"
+#include "saveload/classids.h"
+#include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cmath>
@@ -1182,6 +1185,70 @@ void TestGroundedFacing()
 // JumpjetClimbPredictHeight= (5 cells ahead), JumpjetClimbWithoutCutOut=
 // (no stop when low) and JumpjetClimbIgnoreBuilding= with the TechnoType's
 // own; Delta 5 keeps gamemd's.
+// LIBRARY Delta6 the locomotor warhead's Jumpjet*= keys (Phobos 0.5).
+void TestDelta6Lift()
+{
+	WarheadTypeClass & lifter = *new WarheadTypeClass("D6LIFTER"); // kept
+	WarheadTypeClass & plain = *new WarheadTypeClass("D6PLAINWH"); // kept
+	lifter.IsLocomotor = plain.IsLocomotor = true;
+	lifter.Locomotor = plain.Locomotor = ClassIds::JumpjetLocomotion;
+	CCINIClass rules;
+	rules.WriteString("D6LIFTER", "JumpjetSpeed", "33");
+	rules.WriteString("D6LIFTER", "JumpjetTurnRate", "7");
+	rules.WriteString("D6LIFTER", "JumpjetClimb", "1.5");
+	rules.WriteString("D6LIFTER", "JumpjetHeight", "1");
+	rules.WriteString("D6LIFTER", "JumpjetNoWobbles", "no");
+	auto select = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		Library::Read_Warhead_Type(&lifter, &rules);
+		Library::Read_Warhead_Type(&plain, &rules);
+	};
+	Rig rig;
+	rig.Loco.TurnRate = 4;
+	rig.Loco.Height = 500;
+	ILocomotion * const lent = rig.Unit.Locomotor;
+	rig.Unit.Locomotor = &rig.Loco;
+	auto same = [&](int speed, int turn, float climb, int height, bool noWobbles) {
+		return rig.Loco.Speed == speed && rig.Loco.TurnRate == turn && rig.Loco.Climb == climb
+			&& rig.Loco.Height == height && rig.Loco.NoWobbles == noWobbles && rig.Loco.Crash == 5.0f
+			&& rig.Loco.Accel == 2.0f;
+	};
+	select(Library::Id::Delta5);
+	Library::Delta6::Lift_Locomotor(&rig.Unit, &lifter);
+	Check("delta5 lift keys: the type's", same(20, 4, 5.0f, 500, true));
+	select(Library::Id::Delta6);
+	Library::Delta6::Lift_Locomotor(&rig.Unit, &plain);
+	Check("delta6 a warhead without them: the type's", same(20, 4, 5.0f, 500, true));
+	Library::Delta6::Lift_Locomotor(&rig.Unit, &lifter);
+	Check("delta6 the warhead's: speed, turn, climb, height floored at two levels, wobbles; the rest kept",
+		same(33, 7, 1.5f, InitialValues::g_abc5e8 * 2, false));
+	lifter.Locomotor = ClassIds::HoverLocomotion;
+	rig.Loco.Speed = 20;
+	Library::Delta6::Lift_Locomotor(&rig.Unit, &lifter);
+	Check("delta6 another locomotor's warhead: nothing", rig.Loco.Speed == 20);
+	lifter.Locomotor = ClassIds::JumpjetLocomotion;
+	// 0.5-alpha2's fix: a converted jumpjet takes the new type's
+	// JumpjetSpeed= (Gamma11::Change_Type calls Jumpjet_Converted); before
+	// Delta 6 the old speed stays; not a warhead's locomotor.
+	UnitTypeClass faster;
+	faster.JumpjetSpeed = 45;
+	select(Library::Id::Delta5);
+	rig.Loco.Speed = 20;
+	Library::Delta6::Jumpjet_Converted(&rig.Unit, &faster);
+	Check("delta5 converted: the old JumpjetSpeed", rig.Loco.Speed == 20);
+	select(Library::Id::Delta6);
+	rig.Unit.LocomotorSource = &rig.Unit;
+	Library::Delta6::Jumpjet_Converted(&rig.Unit, &faster);
+	Check("delta6 converted under a warhead's jumpjet: kept", rig.Loco.Speed == 20);
+	rig.Unit.LocomotorSource = nullptr;
+	Library::Delta6::Jumpjet_Converted(&rig.Unit, &faster);
+	Check("delta6 converted: the new type's JumpjetSpeed", rig.Loco.Speed == 45);
+	rig.Unit.Locomotor = lent;
+	Library::Clear();
+}
+
 void TestDelta6Climb(World & world)
 {
 	auto select = [&](Library::Id id, CCINIClass & rules, TechnoTypeClass * type) {
@@ -1309,6 +1376,7 @@ int main()
 	TestProcess(world);
 	TestGroundedFacing();
 	TestDelta6Climb(world);
+	TestDelta6Lift();
 	level = savedLevel;
 	bridge = savedBridge;
 	Unsorted::LevelHeight = savedLevelHeight;

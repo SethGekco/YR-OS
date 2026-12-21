@@ -1047,12 +1047,12 @@ bool OPENYR_SYSTEM_CALL HoverLocomotionClass::Process()
 	// The wake, every tenth frame, on water, not on a bridge.
 	if (Is_Moving_Now() && Unsorted::CurrentFrame % 10 == 0 && !foot->OnBridge // slot 32
 		&& foot->GetCell()->Land == LandType::Water // slot 111; +0xEC
-		// LIBRARY Delta4 Wake= (Phobos 0.4).
-		&& (Library::Points ? Library::Delta4::Wake_Of(foot, RulesClass::Instance->Wake, Library::Delta4::WakeMoving)
+		// LIBRARY Delta6 HoverLocomotorMakesWake= and MakesWake= (Phobos 0.5),
+		// with Delta4 Wake= (Phobos 0.4).
+		&& (Library::Points ? Library::Delta6::Moving_Wake(foot, Library::Delta6::WakeHover)
 							: RulesClass::Instance->Wake) != nullptr) { // +0x94
-		GameNew<AnimClass>(Library::Points
-				? Library::Delta4::Wake_Of(foot, RulesClass::Instance->Wake, Library::Delta4::WakeMoving)
-				: RulesClass::Instance->Wake,
+		GameNew<AnimClass>(Library::Points ? Library::Delta6::Moving_Wake(foot, Library::Delta6::WakeHover)
+										   : RulesClass::Instance->Wake,
 			foot->Location, 0, 1, 0x600u, 0, false); // 0x421EA0
 	}
 	UpdateHeight(); // 0x513D20

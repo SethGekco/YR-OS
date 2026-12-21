@@ -12,6 +12,7 @@
 #include "library/gamma12.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -174,6 +175,10 @@ void HouseClass::UpdateRadar()
 				break;
 			}
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 trigger action 609's radar mode (Phobos 0.5).
+		available = Library::Delta6::Radar_Mode(this, available, RadarBlackoutTimer.GetTimeLeft() != 0);
 	}
 	RadarClass & radar = RadarClass::Instance; // 0x87F7E8
 	if (radar.IsAvailable() != available) { // 0x656DE0

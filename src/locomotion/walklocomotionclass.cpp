@@ -7,6 +7,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -288,6 +289,10 @@ bool OPENYR_SYSTEM_CALL WalkLocomotionClass::Process()
 	InProcessing = true; // +0x35
 	Movement_AI(true);   // 0x75AEC0
 	InProcessing = false;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 WalkLocomotorMakesWake= and MakesWake= (Phobos 0.5).
+		Library::Delta6::Walk_Wake(static_cast<FootClass *>(LinkedTo), Is_Moving_Now());
+	}
 	return Is_Moving();  // slot 4
 }
 

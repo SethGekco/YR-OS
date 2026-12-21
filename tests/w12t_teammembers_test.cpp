@@ -30,6 +30,8 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -636,6 +638,76 @@ void TestRecruit()
 		Unlink(team);
 		type.TaskForce = nullptr;
 	}
+	fx->teamType.Group = 0;
+	guard.Recruitable = guardRecruitable;
+}
+
+// LIBRARY Delta6 TeamMember.ConsideredAs= (Phobos 0.5): a vehicle of a type
+// listing the entry's type is recruited for it; its count comes back when
+// it leaves; its own type's entry first.
+void TestDelta6ConsideredAs()
+{
+	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
+	bool const guardRecruitable = guard.Recruitable;
+	guard.Recruitable = true;
+	World & world = World_();
+	world.Scenario.Waypoints[0] = CellStruct{0, 0};
+	std::strcpy(fx->unitType->ID, "D6TANK");
+	std::strcpy(fx->transportType->ID, "D6APC");
+	std::strcpy(fx->otherType->ID, "D6OTHER");
+	CCINIClass rules;
+	rules.WriteString("D6OTHER", "TeamMember.ConsideredAs", "D6APC, D6TANK");
+	auto select = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		for (UnitTypeClass * type : {fx->unitType, fx->transportType, fx->otherType}) {
+			Library::Read_Techno_Type(type, &rules);
+		}
+	};
+	Member other;
+	Ready(other, 4, 5, fx->otherType);
+	Member tank;
+	Ready(tank, 5, 5);
+	// A second listing vehicle, farther, after the first: the nearer joins
+	// under the entry searched for.
+	Member far;
+	Ready(far, 9, 9, fx->otherType);
+	UnitClass * units[2] = {&other, &far};
+	fx->teamType.Group = -2;
+	{
+		LentArray<UnitClass *> lent(UnitClass::Array, units, 2);
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = &world.At(4, 4);
+		select(Library::Id::Delta5);
+		Check("delta5 ConsideredAs: not recruited for the tanks", !team.Recruit(1) && other.Team == nullptr);
+		select(Library::Id::Delta6);
+		Check("delta6 ConsideredAs: recruited for the tanks", team.Recruit(1) && other.Team == &team
+			&& team.CountObjects[1] == 1 && team.CountObjects[0] == 0 && far.Team == nullptr);
+		team.LiberateMember(&other, -1, true);
+		Check("delta6 ConsideredAs: its count back when it leaves", other.Team == nullptr && team.CountObjects[1] == 0
+			&& team.TotalObjects == 0);
+		// Listed first: the transport's entry (room for one) when added
+		// directly; then the tanks'.
+		Check("delta6 ConsideredAs: AddMember fills the first listed entry with room", team.AddMember(&other, false)
+			&& team.CountObjects[0] == 1 && team.CountObjects[1] == 0);
+		team.LiberateMember(&other, -1, true);
+		Check("delta6 ConsideredAs: that entry's count back", team.CountObjects[0] == 0);
+		team.CountObjects[0] = 1; // the transport's entry full
+		Check("delta6 ConsideredAs: the next listed one", team.AddMember(&other, false) && team.CountObjects[1] == 1);
+		team.LiberateMember(&other, -1, true);
+		Check("delta6 ConsideredAs: its count back", team.CountObjects[1] == 0 && team.CountObjects[0] == 1);
+		team.CountObjects[0] = 0;
+		// A tank: its own entry as gamemd's; a listing type does not make
+		// other types listed.
+		Check("delta6 a tank: its own entry", team.AddMember(&tank, false) && team.CountObjects[1] == 1);
+		team.LiberateMember(&tank, -1, true);
+		Check("delta6 a tank leaves: its own entry", team.CountObjects[1] == 0);
+		Unlink(team);
+	}
+	Library::Clear();
+	fx->unitType->ID[0] = fx->transportType->ID[0] = fx->otherType->ID[0] = '\0';
 	fx->teamType.Group = 0;
 	guard.Recruitable = guardRecruitable;
 }
@@ -1347,6 +1419,7 @@ int main()
 	TestCanAddMember();
 	TestAddMember();
 	TestRecruit();
+	TestDelta6ConsideredAs();
 	TestCalcCenter();
 	TestTookDamage();
 	TestCoordinateAttack();

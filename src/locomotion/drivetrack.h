@@ -476,9 +476,13 @@ bool Process_Tail(L & loco, TrackGlobals const & g)
 			// Every eighth frame, and not under water.
 			due = Unsorted::CurrentFrame % 8 == 0 && !foot->GetTechnoType()->Underwater; // slot 33; +0xD69
 		}
+		// LIBRARY Delta6 DriveLocomotorMakesWake=, ShipLocomotorMakesWake= and
+		// MakesWake= (Phobos 0.5), with Delta4 Wake= (Phobos 0.4).
+		constexpr int kind = H == Hull::Drive ? Library::Delta6::WakeDrive : Library::Delta6::WakeShip;
 		if (due && !foot->OnBridge && foot->GetCell()->Land == LandType::Water // +0x8C; slot 111; +0xEC
-			&& RulesClass::Instance->Wake != nullptr) { // +0x94
-			GameNew<AnimClass>(RulesClass::Instance->Wake, foot->Location, 0, 1, 0x600u, 0, false); // 0x421EA0
+			&& (Library::Points ? Library::Delta6::Moving_Wake(foot, kind) : RulesClass::Instance->Wake) != nullptr) { // +0x94
+			GameNew<AnimClass>(Library::Points ? Library::Delta6::Moving_Wake(foot, kind) : RulesClass::Instance->Wake,
+				foot->Location, 0, 1, 0x600u, 0, false); // 0x421EA0
 		}
 	}
 	// A speed over 0 (a NaN is not) with no destination, no coordinate

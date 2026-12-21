@@ -6,6 +6,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "runtime/fixes.h"
@@ -185,6 +186,11 @@ bool TeamClass::LiberateMember(FootClass * member, int typeIndex, bool unknown)
 			if (typeIndex >= taskForce->CountEntries) {
 				break;
 			}
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 TeamMember.ConsideredAs= (Phobos 0.5): the
+			// entry it joined under.
+			typeIndex = Library::Delta6::Member_Entry(this, member, typeIndex);
 		}
 	}
 	// An unsigned compare: -1 (no entry) never counts.
