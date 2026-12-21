@@ -9,7 +9,8 @@
 // technos in limbo (passengers, delivered buildings) count. .Houses=
 // (owner): the houses looked at, from the object's own. A techno counts
 // while alive. AutoDeath.VanishAnimation=: played where an object that
-// vanishes stood (not from limbo).
+// vanishes stood (not from limbo). Delta 6 (Phobos 0.5): a list, one
+// played at random.
 
 #include "library/delta4.h"
 
@@ -21,6 +22,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/iniclass.h"
 #include "library/delta3.h"
+#include "library/delta6anims.h"
 #include "platform/stricmp.h"
 #include "runtime/gamenew.h"
 #include "techno/technoclass.h"
@@ -48,6 +50,7 @@ struct Death_Keys {
 	Exist Exists;     // AutoDeath.TechnosExist=
 	Exist DontExists; // AutoDeath.TechnosDontExist=
 	AnimTypeClass * Vanish = nullptr; // AutoDeath.VanishAnimation=
+	std::vector<AnimTypeClass *> Vanishes; // Delta 6: as a list, one at random
 };
 
 std::unordered_map<TechnoTypeClass const *, Death_Keys> deaths;
@@ -167,7 +170,7 @@ void Vanish_Anim(TechnoClass const * techno)
 	}
 	CoordStruct buffer;
 	CoordStruct const where = *techno->GetCoords(&buffer);
-	GameNew<AnimClass>(keys->Vanish, where, 0, 1, 0x600u, 0, false);
+	GameNew<AnimClass>(Delta6::One_Of(keys->Vanish, keys->Vanishes), where, 0, 1, 0x600u, 0, false);
 }
 
 void Read_Death_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -194,10 +197,8 @@ void Read_Death_Keys(TechnoTypeClass const * type, INIClass * ini)
 	}
 	Read_Exist(ini, section, "AutoDeath.TechnosExist", keys.Exists);
 	Read_Exist(ini, section, "AutoDeath.TechnosDontExist", keys.DontExists);
-	char value[128];
-	if (ini->ReadString(section, "AutoDeath.VanishAnimation", "", value, sizeof(value)) > 0) {
-		keys.Vanish = Platform_Stricmp(value, "none") == 0 ? nullptr : AnimTypeClass::FindOrAllocate(value);
-	}
+	// Delta 6 (Phobos 0.5): a list, one played at random.
+	Delta6::Read_Anim_Or_List(ini, section, "AutoDeath.VanishAnimation", keys.Vanish, keys.Vanishes);
 }
 
 void Reset_Death()

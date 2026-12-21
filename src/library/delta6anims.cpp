@@ -16,8 +16,11 @@
 //   building plays its charge before the first shot of a burst only and
 //   fires the rest at once (BuildingClass::Mission_Attack; gamemd charges
 //   before every shot). A prism tower charges as before.
+// - Randomized animations (delta6anims.h): Read_Anim_List, Read_Anim_Or_List,
+//   Pick_Anim and One_Of for the other files' animation lists.
 
 #include "library/delta6.h"
+#include "library/delta6anims.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -103,6 +106,49 @@ AnimTypeClass * Pick(std::vector<AnimTypeClass *> const & list)
 }
 
 } // namespace
+
+bool Read_Anim_List(INIClass * ini, char const * section, char const * key, std::vector<AnimTypeClass *> & list)
+{
+	// As the one-name keys before: an empty value is not given.
+	char value[0x400];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) <= 0) {
+		return false;
+	}
+	list.clear();
+	for (char * word = std::strtok(value, ","); word != nullptr; word = std::strtok(nullptr, ",")) {
+		char * const name = Trim(word);
+		if (*name != '\0' && Platform_Stricmp(name, "none") != 0) {
+			list.push_back(AnimTypeClass::FindOrAllocate(name));
+		}
+	}
+	return true;
+}
+
+void Read_Anim_Or_List(INIClass * ini, char const * section, char const * key, AnimTypeClass *& one,
+	std::vector<AnimTypeClass *> & list)
+{
+	if (In_Series()) {
+		if (Read_Anim_List(ini, section, key, list)) {
+			one = list.empty() ? nullptr : list.front();
+		}
+		return;
+	}
+	char value[128];
+	if (ini->ReadString(section, key, "", value, sizeof(value)) > 0) {
+		char * const name = Trim(value);
+		one = *name == '\0' || Platform_Stricmp(name, "none") == 0 ? nullptr : AnimTypeClass::FindOrAllocate(name);
+	}
+}
+
+AnimTypeClass * Pick_Anim(std::vector<AnimTypeClass *> const & list)
+{
+	return Pick(list);
+}
+
+AnimTypeClass * One_Of(AnimTypeClass * one, std::vector<AnimTypeClass *> const & list)
+{
+	return list.size() > 1 ? Pick(list) : one;
+}
 
 void Read_Anims_Rules(CCINIClass * ini)
 {

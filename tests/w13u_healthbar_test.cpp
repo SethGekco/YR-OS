@@ -29,6 +29,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta2.h"
 #include "library/delta6.h"
 #include "library/library.h"
 #include "infantry/infantryclass.h"
@@ -38,6 +39,7 @@
 #include "runtime/pending.h"
 #include "tactical/tacticalclass.h"
 #include "terraintype/terraintypeclass.h"
+#include "types/warheadtypeclass.h"
 #include "ui/shapebuttonclass.h"
 
 #include <vector>
@@ -538,6 +540,67 @@ void TestDelta4(HouseClass & house, HouseClass & other)
 
 } // namespace
 
+// Library Delta 6 (Phobos 0.5): Pips.HideIfNoStrength= leaves out the
+// bracket of a spent shield (a selected unit's), and a building's line of
+// empty pips.
+struct ShieldTank : FakeUnit {
+	Layer InWhichLayer() const override { return Layer::Ground; }
+};
+
+void TestDelta6Shield(HouseClass & house)
+{
+	RectangleStruct const bounds{0, 0, Side, Side};
+	Point2D const at{30, 30};
+	static UnitTypeClass * const type = new UnitTypeClass("D6SHTANK");
+	static WarheadTypeClass * const smash = new WarheadTypeClass("D6SHSMASH");
+	ShieldTank tank;
+	tank.Type = type;
+	tank.Owner = &house;
+	tank.Health = 100;
+	tank.IsAlive = true;
+	tank.IsOnMap = true;
+	tank.InLimbo = false;
+	tank.IsSelected = true;
+	CCINIClass ini;
+	ini.WriteString("ShieldTypes", "0", "D6SHIDE");
+	ini.WriteString("D6SHIDE", "Strength", "100");
+	ini.WriteString("D6SHIDE", "Pips.HideIfNoStrength", "yes");
+	ini.WriteString("D6SHTANK", "ShieldType", "D6SHIDE");
+	ini.WriteString("D6SHSMASH", "Shield.Break", "yes");
+	auto spent = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta2::Read_Shield_Types(&ini);
+		Library::Read_Techno_Type(type, &ini);
+		Library::Read_Warhead_Type(smash, &ini);
+		Library::Delta2::Update_Shield(&tank);
+		int damage = 1;
+		Library::Delta2::Shield_Takes(&tank, &damage, 0, smash, false);
+		pips.clear();
+	};
+	auto brackets = [&]() {
+		int count = 0;
+		for (Pip const & pip : pips) {
+			count += pip.Shape == 1 ? 1 : 0;
+		}
+		return count;
+	};
+	spent(Library::Id::Delta5);
+	Library::Delta2::Draw_Shield(&tank, &at, &bounds, 0);
+	Check("delta5 HideIfNoStrength: spent, the bracket alone",
+		Library::Delta2::Shield_Strength(&tank) == 0 && brackets() == 1 && pips.size() == 1);
+	pips.clear();
+	Library::Delta2::Draw_Building_Shield(&tank, at, 5, &bounds);
+	CheckIs("delta5: a building's five empty pips", static_cast<int>(pips.size()), 5);
+	spent(Library::Id::Delta6);
+	Library::Delta2::Draw_Shield(&tank, &at, &bounds, 0);
+	Check("delta6 HideIfNoStrength: spent, nothing", Library::Delta2::Shield_Strength(&tank) == 0 && pips.empty());
+	Library::Delta2::Draw_Building_Shield(&tank, at, 5, &bounds);
+	Check("delta6: no building pips", pips.empty());
+	Library::Delta2::Forget_Shield(&tank);
+	Library::Clear();
+}
+
 // Library Delta 6 (Phobos 0.5): passenger-based insignias
 // (InsigniaFrame.PassengersN= and the rest, by the passengers' sizes added
 // up) and InsigniaTypes (InsigniaType=, InsigniaType.PassengersN=) over
@@ -689,6 +752,7 @@ int main()
 	TestDelta4(house, other);
 	TestDelta6(house);
 	TestDelta6Insignia(house);
+	TestDelta6Shield(house);
 	house.UnitsSelfHeal = 0;
 
 	HouseClass::CurrentPlayer = nullptr;

@@ -5591,3 +5591,53 @@ is not driven through a whole death in a test: Debris_Count and
 Debris_Limited are), the LimboLaunch firer's return (the free-place
 search near the detonation is gamemd's NearbyLocation, not driven: the
 test map has no zones).
+
+## 2026-12-20: Delta 6 (Phobos 0.5) shield respawn and pips, randomized anims
+
+**Files:** src/library/delta2shields.cpp (Respawn.Anim=, Respawn.Weapon=,
+Shield.Respawn.Anim=/.Weapon=, SelfHealing.EnabledBy=,
+Pips.HideIfNoStrength=, BreakAnim=/HitAnim= lists; Enabled_By,
+Respawned), src/library/delta6anims.h (new) and delta6anims.cpp
+(Read_Anim_List, Read_Anim_Or_List, Pick_Anim, One_Of),
+src/library/delta2types.cpp (the warp animations), delta3transports.cpp
+(PassengerDeletion.Anim=), delta4autodeath.cpp
+(AutoDeath.VanishAnimation=), delta3terrain.cpp (DestroyAnim=);
+tests/delta6shields_test.cpp, tests/w13u_healthbar_test.cpp,
+tests/delta6random_test.cpp (new).
+
+**What:** a ShieldType's Respawn.Anim= (one at random) and
+Respawn.Weapon= (fired at the techno) when the shield respawns, the
+warhead's Shield.Respawn.Anim=/.Weapon= over them while its
+Shield.Respawn.Duration= runs; SelfHealing.EnabledBy= (BuildingTypes): no
+self-healing or respawn while the owner owns none of them;
+Pips.HideIfNoStrength=: no bracket for a spent shield, no line of empty
+pips on a building. From Delta 6 these animation keys take a list and
+play one at random: BreakAnim=, HitAnim=, Shield.BreakAnim=,
+Shield.HitAnim=, WarpOut=, WarpIn=, WarpAway=, Chronoshift.WarpOut=/.WarpIn=,
+PassengerDeletion.Anim=, AutoDeath.VanishAnimation=, a TerrainType's
+DestroyAnim=. Delta 5 and before read one name as before.
+
+**Judgement calls:** Respawn.Weapon= goes off on the shield's next update,
+as BreakWeapon= does here. EnabledBy= holds the healing and respawn as an
+offline shield is held: the timers run on, so the first update with a
+building back heals or respawns. EnabledBy= counts OwnedBuildingTypes.
+HideIfNoStrength= also hides a building's empty pips. The random pick
+uses the scenario's numbers and takes none for a list of one, so a one-name
+key draws as before; an empty value is not given (as the one-name keys).
+
+**Checked:** delta6shields_test (Delta 5: no Respawn.Anim/Weapon; Delta 6:
+one of the list, the blast on the next update once, the warhead's for its
+duration and the type's after; EnabledBy= with and without the plant for
+the respawn and the self-healing), w13u_healthbar_test (HideIfNoStrength:
+Delta 5 the bracket, Delta 6 nothing; a building's five empty pips and
+none), delta6random_test (the reader in Delta 5 and 6, both of a list in
+64 picks, no number for one; WarpAway=, AutoDeath.VanishAnimation=,
+HitAnim=, BreakAnim= each playing both), delta2types_test,
+delta3terrain_test, delta3transports_test, delta3warp_test, delta3_test,
+delta4_test, delta2/3/4shields_test, w13m_teleportwarp_test,
+delta6anims_test; native and win32. Library files only: no gamemd object
+changes. Not in a game.
+
+**Port:** delta6anims.h's helpers and their uses; the shield fields and
+Update_Shield's EnabledBy/Respawned; the two draw returns.
+

@@ -14,7 +14,10 @@
 // Shield.Penetrate.Types=, .Break.Types=, .Respawn.Types=,
 // .SelfHealing.Types=, Shield.RemoveAll=; the timed rates' timers kept in
 // proportion, Shield.Respawn.ResetTimer= and .SelfHealing.ResetTimer=
-// named RestartTimer=.
+// named RestartTimer=. Delta 6 (Phobos 0.5): BreakAnim=, HitAnim= and the
+// warhead's Shield.BreakAnim=/.HitAnim= as lists; Respawn.Anim=, Respawn.Weapon=
+// and the warhead's Shield.Respawn.Anim=/.Weapon= for its duration;
+// SelfHealing.EnabledBy=, Pips.HideIfNoStrength=.
 
 #include "library/delta2.h"
 
@@ -35,6 +38,8 @@
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
+#include "library/delta6anims.h"
 #include "library/gamma10.h"
 #include "library/gamma4.h"
 #include "library/library.h"
@@ -89,6 +94,8 @@ struct ShieldType
 	unsigned Temporal = ActionHides;
 	AnimTypeClass * BreakAnim = nullptr;
 	AnimTypeClass * HitAnim = nullptr;
+	std::vector<AnimTypeClass *> BreakAnims; // Delta 6: BreakAnim= as a list
+	std::vector<AnimTypeClass *> HitAnims;   // Delta 6: HitAnim= as a list
 	// Delta 3 (Phobos 0.3).
 	int InitialStrength = 0;
 	int Pips[3] = {-1, -1, -1};
@@ -126,6 +133,10 @@ struct ShieldType
 	std::vector<std::string> InheritAllowed;    // InheritArmor.Allowed=
 	std::vector<std::string> InheritDisallowed; // InheritArmor.Disallowed=
 	int ApplyArmorMult = -1; // ApplyArmorMult= (unset: [CombatDamage] ShieldApplyArmorMult=)
+	std::vector<AnimTypeClass *> RespawnAnims;   // Respawn.Anim= (one at random)
+	WeaponTypeClass * RespawnWeapon = nullptr;   // Respawn.Weapon=
+	std::vector<BuildingTypeClass *> EnabledBy;  // SelfHealing.EnabledBy=
+	bool HideIfNoStrength = false;               // Pips.HideIfNoStrength=
 };
 
 // A warhead's timed Shield.Respawn.* or Shield.SelfHealing.* (Delta 3):
@@ -136,6 +147,10 @@ struct Timed
 	int Until = -1;
 	double Rate = -1.0;
 	double Amount = 0.0;
+	// Delta 6 (Phobos 0.5): Shield.Respawn.Anim=, .Weapon= (empty or null:
+	// the type's).
+	std::vector<AnimTypeClass *> Anims;
+	WeaponTypeClass * Weapon = nullptr;
 };
 
 struct Shield
@@ -164,6 +179,8 @@ struct WarheadShield
 {
 	AnimTypeClass * BreakAnim = nullptr;
 	AnimTypeClass * HitAnim = nullptr;
+	std::vector<AnimTypeClass *> BreakAnims; // Delta 6: Shield.BreakAnim= as a list
+	std::vector<AnimTypeClass *> HitAnims;   // Delta 6: Shield.HitAnim= as a list
 	WeaponTypeClass * BreakWeapon = nullptr;
 	double AbsorbPercent = -1.0; // unset
 	double PassPercent = -1.0;   // unset
@@ -198,6 +215,9 @@ struct WarheadShield
 	std::vector<ShieldType const *> RespawnTypes;   // Shield.Respawn.Types=
 	std::vector<ShieldType const *> HealTypes;      // Shield.SelfHealing.Types=
 	bool RemoveAll = false;      // Shield.RemoveAll=
+	// Delta 6 (Phobos 0.5).
+	std::vector<AnimTypeClass *> RespawnAnims;  // Shield.Respawn.Anim=
+	WeaponTypeClass * RespawnWeapon = nullptr;  // Shield.Respawn.Weapon=
 };
 
 std::vector<std::unique_ptr<ShieldType>> Types;
@@ -351,6 +371,23 @@ WeaponTypeClass * Read_Weapon(INIClass * ini, char const * section, char const *
 	return Is_None(name) ? nullptr : WeaponTypeClass::FindOrAllocate(name);
 }
 
+// Delta 6 (Phobos 0.5): a list of building types, "none" left out; the
+// key given empties it.
+void Read_Building_List(INIClass * ini, char const * section, char const * key, std::vector<BuildingTypeClass *> & types)
+{
+	if (!ini->Exists(section, key)) {
+		return;
+	}
+	std::vector<std::string> names;
+	Read_Names(ini, section, key, names);
+	types.clear();
+	for (std::string const & name : names) {
+		if (!Is_None(name.c_str())) {
+			types.push_back(BuildingTypeClass::FindOrAllocate(name.c_str()));
+		}
+	}
+}
+
 // Delta 3's type keys (Phobos 0.3).
 void Read_Type_3(ShieldType & type, INIClass * ini)
 {
@@ -414,8 +451,9 @@ void Read_Type(ShieldType & type, INIClass * ini)
 	type.IdleAnim = Read_Anim(ini, section, "IdleAnim", type.IdleAnim);
 	type.Offline = Read_Action(ini, section, "IdleAnim.OfflineAction", type.Offline);
 	type.Temporal = Read_Action(ini, section, "IdleAnim.TemporalAction", type.Temporal);
-	type.BreakAnim = Read_Anim(ini, section, "BreakAnim", type.BreakAnim);
-	type.HitAnim = Read_Anim(ini, section, "HitAnim", type.HitAnim);
+	// Delta 6 (Phobos 0.5): lists, one played at random.
+	Delta6::Read_Anim_Or_List(ini, section, "BreakAnim", type.BreakAnim, type.BreakAnims);
+	Delta6::Read_Anim_Or_List(ini, section, "HitAnim", type.HitAnim, type.HitAnims);
 	if (Series_3()) {
 		Read_Type_3(type, ini);
 	}
@@ -429,6 +467,12 @@ void Read_Type(ShieldType & type, INIClass * ini)
 		if (ini->Exists(section, "ApplyArmorMult")) {
 			type.ApplyArmorMult = ini->ReadBool(section, "ApplyArmorMult", type.ApplyArmorMult == 1) ? 1 : 0;
 		}
+		// Respawn.Anim=, Respawn.Weapon=, SelfHealing.EnabledBy=,
+		// Pips.HideIfNoStrength=.
+		Delta6::Read_Anim_List(ini, section, "Respawn.Anim", type.RespawnAnims);
+		type.RespawnWeapon = Read_Weapon(ini, section, "Respawn.Weapon", type.RespawnWeapon);
+		Read_Building_List(ini, section, "SelfHealing.EnabledBy", type.EnabledBy);
+		type.HideIfNoStrength = ini->ReadBool(section, "Pips.HideIfNoStrength", type.HideIfNoStrength);
 	}
 }
 
@@ -773,7 +817,8 @@ void Break(TechnoClass const * techno, Shield & shield, WarheadShield const * ke
 	shield.RespawnFrame = Unsorted::CurrentFrame + Rate_Frames(Series_3() ? Respawn_Rate(shield) : shield.Type->RespawnRate);
 	shield.BrokenFrame = Unsorted::CurrentFrame;
 	Drop_Idle(shield);
-	Play_At(keys != nullptr && keys->BreakAnim != nullptr ? keys->BreakAnim : shield.Type->BreakAnim, techno);
+	Play_At(keys != nullptr && keys->BreakAnim != nullptr ? Delta6::One_Of(keys->BreakAnim, keys->BreakAnims)
+		: Delta6::One_Of(shield.Type->BreakAnim, shield.Type->BreakAnims), techno);
 	if (Series_3()) {
 		// Modelled: BreakWeapon= (the warhead's Shield.BreakWeapon= first)
 		// goes off on the shield's next update, not within the blow.
@@ -940,8 +985,8 @@ void Read_Warhead_3(WarheadTypeClass const * warhead, INIClass * ini)
 	char const * const section = warhead->ID;
 	auto const found = WarheadShields.find(warhead);
 	WarheadShield keys = found != WarheadShields.end() ? found->second : WarheadShield{};
-	keys.BreakAnim = Read_Anim(ini, section, "Shield.BreakAnim", keys.BreakAnim);
-	keys.HitAnim = Read_Anim(ini, section, "Shield.HitAnim", keys.HitAnim);
+	Delta6::Read_Anim_Or_List(ini, section, "Shield.BreakAnim", keys.BreakAnim, keys.BreakAnims);
+	Delta6::Read_Anim_Or_List(ini, section, "Shield.HitAnim", keys.HitAnim, keys.HitAnims);
 	keys.BreakWeapon = Read_Weapon(ini, section, "Shield.BreakWeapon", keys.BreakWeapon);
 	keys.AbsorbPercent = ini->ReadDouble(section, "Shield.AbsorbPercent", keys.AbsorbPercent);
 	keys.PassPercent = ini->ReadDouble(section, "Shield.PassPercent", keys.PassPercent);
@@ -985,6 +1030,12 @@ void Read_Warhead_3(WarheadTypeClass const * warhead, INIClass * ini)
 		Read_Types(ini, section, "Shield.Respawn.Types", keys.RespawnTypes);
 		Read_Types(ini, section, "Shield.SelfHealing.Types", keys.HealTypes);
 		keys.RemoveAll = ini->ReadBool(section, "Shield.RemoveAll", keys.RemoveAll);
+	}
+	if (Series_6()) {
+		// Delta 6 (Phobos 0.5): Shield.Respawn.Anim=, .Weapon= for the
+		// Shield.Respawn.Duration= frames.
+		Delta6::Read_Anim_List(ini, section, "Shield.Respawn.Anim", keys.RespawnAnims);
+		keys.RespawnWeapon = Read_Weapon(ini, section, "Shield.Respawn.Weapon", keys.RespawnWeapon);
 	}
 	bool const any = keys.BreakAnim != nullptr || keys.HitAnim != nullptr || keys.BreakWeapon != nullptr
 		|| keys.AbsorbPercent >= 0.0 || keys.PassPercent >= 0.0 || keys.RespawnDuration > 0 || keys.HealDuration > 0
@@ -1112,7 +1163,8 @@ bool Takes_3(TechnoClass * techno, Shield & shield, int * damage, int distance, 
 	}
 	// Delta 4 Shield.SkipHitAnim= (Phobos 0.4): none.
 	if (!(Series_4() && found != nullptr && found->SkipHitAnim)) {
-		Play_At(keys != nullptr && keys->HitAnim != nullptr ? keys->HitAnim : type.HitAnim, techno);
+		Play_At(keys != nullptr && keys->HitAnim != nullptr ? Delta6::One_Of(keys->HitAnim, keys->HitAnims)
+			: Delta6::One_Of(type.HitAnim, type.HitAnims), techno);
 	}
 	// Delta 4 HitFlash=, the warhead's Shield.HitFlash= (Phobos 0.4).
 	if (Series_4() && type.HitFlash && (found == nullptr || found->HitFlash)) {
@@ -1180,7 +1232,7 @@ bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeC
 		*damage = 0; // its armor turns it
 		return true;
 	}
-	Play_At(type.HitAnim, techno);
+	Play_At(Delta6::One_Of(type.HitAnim, type.HitAnims), techno);
 	bool const breaks = (keys & 2u) != 0 || taken >= shield->Strength;
 	if (!breaks) {
 		shield->Strength -= taken;
@@ -1200,6 +1252,49 @@ bool Shield_Takes(TechnoClass * techno, int * damage, int distance, WarheadTypeC
 	*damage = static_cast<int>(static_cast<long long>(*damage) * residual / taken);
 	return false;
 }
+
+namespace {
+
+// Delta 6 SelfHealing.EnabledBy= (Phobos 0.5): whether the owner has a
+// building of one of the types (OwnedBuildingTypes); always without the
+// key.
+bool Enabled_By(TechnoClass const * techno, ShieldType const & type)
+{
+	if (type.EnabledBy.empty()) {
+		return true;
+	}
+	HouseClass * const owner = techno->Owner;
+	if (owner == nullptr) {
+		return false;
+	}
+	for (BuildingTypeClass const * const building : type.EnabledBy) {
+		if (building != nullptr && owner->OwnedBuildingTypes.GetItemCount(building->ArrayIndex) > 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Delta 6 Respawn.Anim=, Respawn.Weapon= (Phobos 0.5; the warhead's
+// Shield.Respawn.Anim=/.Weapon= first while its duration runs): one of the
+// animations at random where the techno is; the weapon fired at it.
+// Modelled: the weapon goes off on the shield's next update, as
+// BreakWeapon=, not within the respawn.
+void Respawned(TechnoClass const * techno, Shield & shield)
+{
+	ShieldType const & type = *shield.Type;
+	bool const timed = shield.RespawnBy.Until > Unsorted::CurrentFrame;
+	std::vector<AnimTypeClass *> const & anims = timed && !shield.RespawnBy.Anims.empty() ? shield.RespawnBy.Anims
+		: type.RespawnAnims;
+	Play_At(Delta6::Pick_Anim(anims), techno);
+	WeaponTypeClass * const weapon = timed && shield.RespawnBy.Weapon != nullptr ? shield.RespawnBy.Weapon
+		: type.RespawnWeapon;
+	if (weapon != nullptr) {
+		shield.Pending = weapon;
+	}
+}
+
+} // namespace
 
 void Update_Shield(TechnoClass * techno)
 {
@@ -1260,15 +1355,22 @@ void Update_Shield(TechnoClass * techno)
 	double const healRate = Series_3() ? Heal_Rate(*shield) : type.SelfHealingRate;
 	shield->Offline = Is_Offline(techno, type);
 	bool const temporal = techno->TemporalTargetingMe != nullptr;
+	// Delta 6 SelfHealing.EnabledBy= (Phobos 0.5): no self-healing and no
+	// respawn while the owner has none of those buildings. Modelled: held
+	// as while offline, the timers running on.
+	bool const enabled = !Series_6() || Enabled_By(techno, type);
 	if (shield->Broken) {
-		if (respawn != 0.0 && now >= shield->RespawnFrame && !shield->Offline) {
+		if (respawn != 0.0 && now >= shield->RespawnFrame && !shield->Offline && enabled) {
 			int const amount = Amount(respawn, type.Strength);
 			shield->Strength = amount < type.Strength ? amount : type.Strength;
 			shield->Broken = shield->Strength <= 0;
 			shield->HealStart = now;
 			shield->HealFrame = now + Rate_Frames(healRate);
+			if (Series_6()) {
+				Respawned(techno, *shield);
+			}
 		}
-	} else if (selfHealing != 0.0 && !shield->Offline && now >= shield->HealFrame) {
+	} else if (selfHealing != 0.0 && !shield->Offline && enabled && now >= shield->HealFrame) {
 		int const amount = Amount(selfHealing, type.Strength);
 		int const healed = shield->Strength + amount;
 		shield->Strength = healed > type.Strength ? type.Strength : healed < 0 ? 0 : healed;
@@ -1398,6 +1500,11 @@ void Draw_Shield(TechnoClass const * techno, Point2D const * location, Rectangle
 	if (building) {
 		return; // drawn by Draw_Building_Shield
 	}
+	if (Series_6() && type.HideIfNoStrength && shield->Strength <= 0) {
+		// Delta 6 Pips.HideIfNoStrength= (Phobos 0.5): no bracket for a
+		// spent shield (and no pips).
+		return;
+	}
 	if (Series_3()) {
 		// Delta 3 Pips.Background= (the type's, [AudioVisual]'s, pipbrd.shp):
 		// the fourth frame for infantry, the third for others, else the
@@ -1428,6 +1535,11 @@ void Draw_Building_Shield(TechnoClass const * techno, Point2D const & start, int
 		return;
 	}
 	ShieldType const & type = *shield->Type;
+	if (Series_6() && type.HideIfNoStrength && shield->Strength <= 0) {
+		// Delta 6 Pips.HideIfNoStrength= (Phobos 0.5): no line of empty
+		// pips for a spent shield.
+		return;
+	}
 	double const share = type.Strength > 0 ? static_cast<double>(shield->Strength) / type.Strength : 0.0;
 	// Delta 4 (Phobos 0.4): the type's thresholds.
 	int const condition = Shield_Condition(*shield);
@@ -1646,6 +1758,11 @@ void Shield_Warhead_Hit(WarheadTypeClass const * warhead, TechnoClass * techno)
 	if (keys->RespawnDuration > 0 && respawns) {
 		Apply_Timed(shield->RespawnBy, keys->RespawnDuration, keys->RespawnRate, keys->RespawnAmount, keys->RespawnReset,
 			shield->Type->RespawnRate, shield->RespawnStart, shield->RespawnFrame);
+		if (Series_6()) {
+			// Delta 6 Shield.Respawn.Anim=, .Weapon= (Phobos 0.5).
+			shield->RespawnBy.Anims = keys->RespawnAnims;
+			shield->RespawnBy.Weapon = keys->RespawnWeapon;
+		}
 	}
 	if (keys->HealDuration > 0 && heals) {
 		Apply_Timed(shield->HealBy, keys->HealDuration, keys->HealRate, keys->HealAmount, keys->HealReset,

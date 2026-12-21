@@ -1,11 +1,14 @@
 // Library Delta 2 (Phobos 0.2 to 0.2.2.2): the types' keys (locomotor
 // names, TurretOffset=F,L,H, CameoPriority=, NoManualMove=, the per-type
 // chrono keys), the weapons' (Bolt.Disable1= to 3=, Strafing.*) and
-// [AudioVisual] MissingCameo=; delta2.h.
+// [AudioVisual] MissingCameo=; delta2.h. Delta 6 (Phobos 0.5): WarpOut=,
+// WarpIn=, WarpAway= and Chronoshift.WarpOut=/.WarpIn= as lists, one
+// played at random.
 
 #include "library/delta2.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
+#include "library/delta6anims.h"
 
 #include "aircraft/aircraftclass.h"
 #include "animtype/animtypeclass.h"
@@ -37,17 +40,25 @@ struct Given
 	T Value{};
 };
 
+// Delta 6 (Phobos 0.5): an animation key read as a list, one of it played
+// at random (Value the first).
+struct GivenAnim : Given<AnimTypeClass *>
+{
+	std::vector<AnimTypeClass *> List;
+	AnimTypeClass * Pick() const { return Delta6::One_Of(Value, List); }
+};
+
 struct TypeKeys
 {
 	int TurretLateral = 0;
 	int TurretHeight = 0;
 	int CameoPriority = 0;
 	bool NoManualMove = false;
-	Given<AnimTypeClass *> WarpOut;
-	Given<AnimTypeClass *> WarpIn;
-	Given<AnimTypeClass *> WarpAway;
-	Given<AnimTypeClass *> ChronoWarpOut; // Chronoshift.WarpOut= (Delta 6)
-	Given<AnimTypeClass *> ChronoWarpIn;  // Chronoshift.WarpIn= (Delta 6)
+	GivenAnim WarpOut;
+	GivenAnim WarpIn;
+	GivenAnim WarpAway;
+	GivenAnim ChronoWarpOut; // Chronoshift.WarpOut= (Delta 6)
+	GivenAnim ChronoWarpIn;  // Chronoshift.WarpIn= (Delta 6)
 	Given<bool> ChronoTrigger;
 	Given<int> ChronoDistanceFactor;
 	Given<int> ChronoMinimumDelay;
@@ -120,8 +131,16 @@ WeaponKeys const * Weapon_Keys(WeaponTypeClass const * weapon)
 	return found != Weapons.end() ? &found->second : nullptr;
 }
 
-void Read_Anim(INIClass * ini, char const * section, char const * key, Given<AnimTypeClass *> & given)
+void Read_Anim(INIClass * ini, char const * section, char const * key, GivenAnim & given)
 {
+	if (Delta6::In_Series()) {
+		// Delta 6 (Phobos 0.5): a list, one played at random.
+		if (Delta6::Read_Anim_List(ini, section, key, given.List)) {
+			given.Set = true;
+			given.Value = given.List.empty() ? nullptr : given.List.front();
+		}
+		return;
+	}
 	char value[128];
 	if (ini->ReadString(section, key, "", value, sizeof(value)) > 0) {
 		char * const name = Trim(value);
@@ -400,14 +419,14 @@ void Chrono_Keys(TechnoTypeClass const * type, int & delay, int & factor, bool &
 AnimTypeClass * Warp_Out(TechnoTypeClass const * type, AnimTypeClass * fallback)
 {
 	TypeKeys const * const keys = Type_Keys(type);
-	return keys != nullptr && keys->WarpOut.Set ? keys->WarpOut.Value : fallback;
+	return keys != nullptr && keys->WarpOut.Set ? keys->WarpOut.Pick() : fallback;
 }
 
 AnimTypeClass * Warp_In(TechnoTypeClass const * type, AnimTypeClass * fallback)
 {
 	TypeKeys const * const keys = Type_Keys(type);
 	if (keys != nullptr && keys->WarpIn.Set) {
-		return keys->WarpIn.Value;
+		return keys->WarpIn.Pick();
 	}
 	// Delta 4 (Phobos 0.4): [General] WarpIn= (gamemd reads it and never
 	// shows it) when given.
@@ -424,16 +443,16 @@ AnimTypeClass * Warp_Anim(TechnoTypeClass const * type, bool arriving, bool chro
 	}
 	TypeKeys const * const keys = Type_Keys(type);
 	if (Delta6::In_Series()) {
-		Given<AnimTypeClass *> const * const given = keys == nullptr ? nullptr
+		GivenAnim const * const given = keys == nullptr ? nullptr
 			: arriving ? &keys->ChronoWarpIn : &keys->ChronoWarpOut;
 		if (given != nullptr && given->Set) {
-			return given->Value;
+			return given->Pick();
 		}
 		return arriving ? Warp_In(type, fallback) : Warp_Out(type, fallback);
 	}
 	// Phobos 0.4.0.2's documentation: [General] WarpOut= played at both
 	// ends; WarpAway= replaces it at the source, the destination keeps it.
-	return !arriving && keys != nullptr && keys->WarpAway.Set ? keys->WarpAway.Value : fallback;
+	return !arriving && keys != nullptr && keys->WarpAway.Set ? keys->WarpAway.Pick() : fallback;
 }
 
 AnimTypeClass * Warp_Away(TechnoTypeClass const * type, AnimTypeClass * fallback)
@@ -442,7 +461,7 @@ AnimTypeClass * Warp_Away(TechnoTypeClass const * type, AnimTypeClass * fallback
 		return fallback;
 	}
 	TypeKeys const * const keys = Type_Keys(type);
-	return keys != nullptr && keys->WarpAway.Set ? keys->WarpAway.Value : fallback;
+	return keys != nullptr && keys->WarpAway.Set ? keys->WarpAway.Pick() : fallback;
 }
 
 void Reset_Types()

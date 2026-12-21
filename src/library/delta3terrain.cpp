@@ -7,9 +7,11 @@
 // section sets it (gamemd's TerrainTypes are RadarInvisible from their
 // constructor, which the INI reader keeps: counted as given, every tree
 // would leave the minimap); [Tiberium] MinimapColor= (the ore's cells on
-// the minimap); delta3.h.
+// the minimap); delta3.h. Delta 6 (Phobos 0.5): DestroyAnim= as a list,
+// one played at random.
 
 #include "library/delta3.h"
+#include "library/delta6anims.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -42,6 +44,7 @@ namespace {
 struct TerrainKeys
 {
 	AnimTypeClass * Anim = nullptr; // DestroyAnim=
+	std::vector<AnimTypeClass *> Anims; // Delta 6: as a list, one at random
 	int Sound = -1;                 // DestroySound=
 	bool Colored = false;           // MinimapColor=
 	ColorStruct Color{};
@@ -136,10 +139,8 @@ void Read_Terrain_Keys(TerrainTypeClass const * type, INIClass * ini)
 	}
 	TerrainKeys & keys = terrains[type];
 	char value[0x80];
-	if (ini->ReadString(section, "DestroyAnim", "", value, sizeof(value)) > 0) {
-		char * const name = Trim(value);
-		keys.Anim = Platform_Stricmp(name, "none") == 0 ? nullptr : AnimTypeClass::FindOrAllocate(name);
-	}
+	// Delta 6 (Phobos 0.5): a list, one played at random.
+	Delta6::Read_Anim_Or_List(ini, section, "DestroyAnim", keys.Anim, keys.Anims);
 	if (ini->ReadString(section, "DestroySound", "", value, sizeof(value)) > 0) {
 		char * const name = Trim(value);
 		keys.Sound = Platform_Stricmp(name, "none") == 0 ? -1 : VocClass::FindIndex(name);
@@ -177,7 +178,7 @@ void Terrain_Destroyed(TerrainClass * terrain)
 	CoordStruct where;
 	terrain->GetCoords(&where);
 	if (keys->Anim != nullptr) {
-		GameNew<AnimClass>(keys->Anim, where, 0, 1, 0x600u, 0, false);
+		GameNew<AnimClass>(Delta6::One_Of(keys->Anim, keys->Anims), where, 0, 1, 0x600u, 0, false);
 	}
 	if (keys->Sound >= 0) {
 		VocClass::PlayAt(keys->Sound, where, nullptr);

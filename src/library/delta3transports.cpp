@@ -25,6 +25,8 @@
 // longest) goes (Delta 3 only when emptied).
 // Modelled: Rate.SizeMultiply= applies to the cost-based time as well; the
 // deletion runs when .Rate= is above 0 or .UseCostAsRate=yes.
+// Delta 6 (Phobos 0.5): PassengerDeletion.Anim= as a list, one played at
+// random.
 
 #include "library/delta3.h"
 
@@ -40,6 +42,7 @@
 #include "ini/iniclass.h"
 #include "library/delta4.h"
 #include "library/delta6.h"
+#include "library/delta6anims.h"
 #include "library/gamma7.h"
 #include "library/library.h"
 #include "parasite/parasiteclass.h"
@@ -73,6 +76,7 @@ struct Keys
 	bool SoylentFriendlies = false;     // PassengerDeletion.SoylentFriendlies=
 	int DeletionSound = -1;             // PassengerDeletion.ReportSound=
 	AnimTypeClass * DeletionAnim = nullptr; // PassengerDeletion.Anim=
+	std::vector<AnimTypeClass *> DeletionAnims; // Delta 6: as a list, one at random
 	// Delta 4 (Phobos 0.4):
 	bool CostAsRate = false;            // PassengerDeletion.UseCostAsRate=
 	double CostMultiplier = 1.0;        // PassengerDeletion.CostMultiplier=
@@ -349,7 +353,7 @@ void Delete_Passengers(TechnoClass * transport, Keys const & keys)
 		VocClass::PlayAt(keys.DeletionSound, where, nullptr);
 	}
 	if (keys.DeletionAnim != nullptr) {
-		GameNew<AnimClass>(keys.DeletionAnim, where, 0, 1, 0x600u, 0, false);
+		GameNew<AnimClass>(Delta6::One_Of(keys.DeletionAnim, keys.DeletionAnims), where, 0, 1, 0x600u, 0, false);
 	}
 	originals.erase(last);
 	abducted.erase(last);
@@ -509,9 +513,8 @@ void Read_Transport(TechnoTypeClass const * type, INIClass * ini)
 	if (ini->ReadString(section, "PassengerDeletion.ReportSound", "", value, sizeof(value)) > 0) {
 		keys.DeletionSound = Platform_Stricmp(value, "none") == 0 ? -1 : VocClass::FindIndex(value);
 	}
-	if (ini->ReadString(section, "PassengerDeletion.Anim", "", value, sizeof(value)) > 0) {
-		keys.DeletionAnim = Platform_Stricmp(value, "none") == 0 ? nullptr : AnimTypeClass::FindOrAllocate(value);
-	}
+	// Delta 6 (Phobos 0.5): a list, one played at random.
+	Delta6::Read_Anim_Or_List(ini, section, "PassengerDeletion.Anim", keys.DeletionAnim, keys.DeletionAnims);
 	keys.SyncOwner = ini->ReadBool(section, "Passengers.SyncOwner", keys.SyncOwner);
 	keys.RevertOnExit = ini->ReadBool(section, "Passengers.SyncOwner.RevertOnExit", keys.RevertOnExit);
 	keys.AutoFire = ini->ReadBool(section, Delta6::Key(ini, section, "AutoTargetOwnPosition", "AutoFire"), keys.AutoFire);
