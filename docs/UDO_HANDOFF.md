@@ -6595,3 +6595,10 @@ differ only in renumbered local labels (the bytes are the same).
 
 **Port:** the hook sites are listed above. Each is one condition at
 gamemd's own decision point, so Udo's Revenge can take them as they are.
+
+## 2026-12-21: LIBRARIES row for the Performance world effects
+
+**Files:** docs/LIBRARIES.md. **What:** the Performance table had no row
+for `WorldEffects=`, `Weather=` and `Wind=` (built 12-20, entry above);
+it now has one, from the 12-20 entry and docs/PLUGINS.md. No code
+changed. **Port:** nothing.
