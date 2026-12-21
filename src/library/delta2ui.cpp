@@ -4,6 +4,10 @@
 // progress (uimd.ini [Sidebar] ProducingProgress.Show=, [Side]
 // Sidebar.ProducingProgress.Offset=, TAB0xPP.SHP) and the hotkeys Next
 // Idle Harvester and Dump Object Info; delta2.h.
+// Delta 6 (Phobos 0.5): [Side] Sidebar.HarvesterCounter.ColorGreen= (the
+// counter's colour above ConditionYellow; the text's own when not given),
+// Sidebar.HarvesterCounter.HideMaxValue= (only the working count) and
+// .OnlyMaxValue= (only the total, when the first is no).
 
 #include "library/delta2.h"
 
@@ -25,6 +29,7 @@
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
@@ -62,6 +67,11 @@ struct SideUI
 	ColorStruct Yellow{255, 255, 0};
 	ColorStruct Red{255, 0, 0};
 	Point2D ProgressOffset{0, 0};
+	// Delta 6 (Phobos 0.5).
+	bool GreenGiven = false;
+	ColorStruct Green{0, 0, 0}; // ColorGreen=
+	bool HideMax = false;       // HideMaxValue=
+	bool OnlyMax = false;       // OnlyMaxValue=
 };
 
 std::unordered_map<std::string, SideUI> Sides;              // by the side's ID, upper case
@@ -459,7 +469,9 @@ void Read_UI_Rules(CCINIClass * ini)
 		DebugKeysEnabled = ini->ReadBool("GlobalControls", "DebugKeysEnabled", DebugKeysEnabled);
 	}
 	static char const * const names[] = {"Sidebar.HarvesterCounter.Offset", "Sidebar.HarvesterCounter.ColorYellow",
-		"Sidebar.HarvesterCounter.ColorRed", "Sidebar.ProducingProgress.Offset"};
+		"Sidebar.HarvesterCounter.ColorRed", "Sidebar.ProducingProgress.Offset", "Sidebar.HarvesterCounter.ColorGreen",
+		"Sidebar.HarvesterCounter.HideMaxValue", "Sidebar.HarvesterCounter.OnlyMaxValue"};
+	bool const sixth = Delta6::In_Series();
 	for (int i = 0; i < SideClass::Array.Count; ++i) {
 		char const * const section = SideClass::Array.Items[i]->ID;
 		std::string const id = Upper(section);
@@ -467,8 +479,8 @@ void Read_UI_Rules(CCINIClass * ini)
 			Sides.erase(id);
 		}
 		bool any = false;
-		for (char const * name : names) {
-			any = any || ini->Exists(section, name);
+		for (int k = 0; k < (sixth ? 7 : 4); ++k) {
+			any = any || ini->Exists(section, names[k]);
 		}
 		if (!any) {
 			continue;
@@ -478,6 +490,15 @@ void Read_UI_Rules(CCINIClass * ini)
 		Read_Color(ini, section, names[1], side.Yellow);
 		Read_Color(ini, section, names[2], side.Red);
 		Read_Pair(ini, section, names[3], side.ProgressOffset);
+		if (sixth) {
+			char given[0x40];
+			if (ini->ReadString(section, names[4], "", given, sizeof(given)) > 0) {
+				Read_Color(ini, section, names[4], side.Green);
+				side.GreenGiven = true;
+			}
+			side.HideMax = ini->ReadBool(section, names[5], side.HideMax);
+			side.OnlyMax = ini->ReadBool(section, names[6], side.OnlyMax);
+		}
 	}
 }
 
@@ -520,7 +541,19 @@ unsigned Counter_Color(unsigned normalColor)
 	if (share <= CounterYellow) {
 		return Drawing::RGB_To_Int(keys.Yellow.R, keys.Yellow.G, keys.Yellow.B);
 	}
+	if (keys.GreenGiven) {
+		return Drawing::RGB_To_Int(keys.Green.R, keys.Green.G, keys.Green.B);
+	}
 	return normalColor;
+}
+
+int Counter_Numbers()
+{
+	SideUI const * const side = Player_Side();
+	if (side != nullptr && side->HideMax) {
+		return 1;
+	}
+	return side != nullptr && side->OnlyMax ? 2 : 0;
 }
 
 void Draw_Harvester_Counter(unsigned normalColor)
@@ -535,9 +568,16 @@ void Draw_Harvester_Counter(unsigned normalColor)
 	std::u16string text;
 	WideChar const pick[] = {static_cast<WideChar>(0x26CF), 0};
 	Put(text, CounterLabel.empty() ? pick : Text_Or(CounterLabel.c_str(), pick));
-	Put_Number(text, active);
-	text.push_back(u'/');
-	Put_Number(text, total);
+	int const numbers = Counter_Numbers();
+	if (numbers == 1) {
+		Put_Number(text, active);
+	} else if (numbers == 2) {
+		Put_Number(text, total);
+	} else {
+		Put_Number(text, active);
+		text.push_back(u'/');
+		Put_Number(text, total);
+	}
 	SideUI const * const side = Player_Side();
 	Point2D const offset = side != nullptr ? side->CounterOffset : Point2D{0, 0};
 	// Modelled: 50 pixels right of the credits' centre, on their line.

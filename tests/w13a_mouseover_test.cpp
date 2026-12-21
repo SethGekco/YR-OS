@@ -1380,6 +1380,28 @@ void TestUnitObject()
 	unit->Type->IsSimpleDeployer = false;
 	unit->Type->DeployFire = true;
 	CheckIs("deploy: DeployFire", unit->UnitClass::MouseOverObject(unit, false), 4);
+	// LIBRARY Delta6 Deploy.SkipPassengerUnload= (Phobos 0.5): an empty
+	// transport that fires on deploying shows that cursor.
+	{
+		char savedId[sizeof(unit->Type->ID)];
+		std::memcpy(savedId, unit->Type->ID, sizeof(savedId));
+		std::strcpy(unit->Type->ID, "D6VDMOUSE");
+		unit->Type->Passengers = 2;
+		CCINIClass ini;
+		ini.WriteString("D6VDMOUSE", "Deploy.SkipPassengerUnload", "yes");
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Techno_Type(unit->Type, &ini);
+		};
+		read(Library::Id::Delta5);
+		CheckIs("delta5 skip unload: an empty transport, no deploy", unit->UnitClass::MouseOverObject(unit, false), 0x1E);
+		read(Library::Id::Delta6);
+		CheckIs("delta6 skip unload: an empty transport's DeployFire", unit->UnitClass::MouseOverObject(unit, false), 4);
+		Library::Clear();
+		unit->Type->Passengers = 0;
+		std::memcpy(unit->Type->ID, savedId, sizeof(savedId));
+	}
 	unit->Type->DeployFire = false;
 
 	Plot * const plot = new Plot; // never deleted

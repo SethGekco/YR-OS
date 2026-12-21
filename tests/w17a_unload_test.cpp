@@ -907,6 +907,98 @@ int main()
 	refinery.Anims[static_cast<int>(BuildingAnimSlot::Production)] = nullptr;
 	type.Weeder = false;
 
+	// ---- LIBRARY Delta6 Deploy.SkipPassengerUnload=, Deploy.NoPassenger=,
+	// Deploy.NoTiberium= (Phobos 0.5): a transport's or a harvester's other
+	// deploy.
+	unit.RadioLinks.Items[0] = nullptr; // no dock
+	{
+		std::strcpy(type.ID, "D6VDTRUCK");
+		CCINIClass ini;
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Techno_Type(&type, &ini);
+		};
+		type.Passengers = 3;
+		type.IsSimpleDeployer = true;
+		unit.Deployed = false;
+		unit.Unloading = false;
+		ini.WriteString("D6VDTRUCK", "Deploy.SkipPassengerUnload", "yes");
+		read(Library::Id::Delta5);
+		reset();
+		unit.Mission_Unload();
+		Check("delta5 skip unload: the transport's unload, no deploy", !unit.Deployed);
+		read(Library::Id::Delta6);
+		reset();
+		unit.Mission_Unload();
+		Check("delta6 skip unload: deploys instead", unit.Deployed);
+		reset();
+		unit.Mission_Unload();
+		Check("delta6 skip unload: undeploys", !unit.Deployed);
+		unit.OnBridge = true;
+		Check("delta6 skip unload: no bridge to mind", unit.TechnoClass::CanDeploySlashUnload());
+		read(Library::Id::Delta5);
+		Check("delta5 skip unload: a transport on a bridge may not", !unit.TechnoClass::CanDeploySlashUnload());
+		unit.OnBridge = false;
+		ini.WriteString("D6VDTRUCK", "Deploy.SkipPassengerUnload", "no");
+		ini.WriteString("D6VDTRUCK", "Deploy.NoPassenger", "yes");
+		read(Library::Id::Delta6);
+		reset();
+		unit.Mission_Unload();
+		Check("delta6 no passenger, empty: deploys", unit.Deployed);
+		reset();
+		unit.Mission_Unload();
+		unit.Passengers.NumPassengers = 1;
+		Check("delta6 no passenger, one aboard: the unload", !Library::Delta6::Skips_Passengers(&unit));
+		// Into a building with one aboard: not (the vehicle's passengers die
+		// with it).
+		static BuildingTypeClass yard;
+		type.IsSimpleDeployer = false;
+		type.DeploysInto = &yard;
+		ini.WriteString("D6VDTRUCK", "Deploy.SkipPassengerUnload", "yes");
+		read(Library::Id::Delta6);
+		Check("delta6 skip unload: into a building, one aboard: refused", Library::Delta6::Vehicle_Deploy_Refused(&unit)
+			&& !unit.TechnoClass::CanDeploySlashUnload());
+		unit.Passengers.NumPassengers = 0;
+		Check("delta6 skip unload: into a building, empty: allowed", !Library::Delta6::Vehicle_Deploy_Refused(&unit));
+		type.DeploysInto = nullptr;
+		type.IsSimpleDeployer = true;
+
+		// A harvester that is a simple deployer: gamemd idles it.
+		type.Passengers = 0;
+		type.Harvester = true;
+		ini.WriteString("D6VDTRUCK", "Deploy.SkipPassengerUnload", "no");
+		ini.WriteString("D6VDTRUCK", "Deploy.NoPassenger", "no");
+		read(Library::Id::Delta5);
+		reset();
+		unit.Mission_Unload();
+		Check("delta5 harvester, simple deployer: idles (gamemd)", !unit.Deployed && unit.Idles.size() == 2);
+		read(Library::Id::Delta6);
+		reset();
+		unit.Mission_Unload();
+		Check("delta6 harvester, simple deployer: deploys", unit.Deployed);
+		reset();
+		unit.Mission_Unload();
+		Check("delta6 harvester: undeploys", !unit.Deployed);
+		unit.Unloading = true;
+		Check("delta6 harvester, unloading: refused", Library::Delta6::Vehicle_Deploy_Refused(&unit)
+			&& !Library::Delta6::Harvester_Deploys(&unit));
+		unit.Unloading = false;
+		unit.Tiberium.AddAmount(2.0f, 0);
+		Check("delta6 harvester, ore aboard, NoTiberium=no: deploys", Library::Delta6::Harvester_Deploys(&unit)
+			&& !Library::Delta6::Vehicle_Deploy_Refused(&unit));
+		ini.WriteString("D6VDTRUCK", "Deploy.NoTiberium", "yes");
+		read(Library::Id::Delta6);
+		Check("delta6 harvester, ore aboard, NoTiberium=yes: refused", !Library::Delta6::Harvester_Deploys(&unit)
+			&& Library::Delta6::Vehicle_Deploy_Refused(&unit));
+		unit.Tiberium.RemoveAmount(2.0f, 0);
+		Check("delta6 harvester, empty, NoTiberium=yes: deploys", Library::Delta6::Harvester_Deploys(&unit));
+		Library::Clear();
+		type.Harvester = false;
+		type.IsSimpleDeployer = false;
+		type.ID[0] = '\0';
+	}
+
 	world->At(4, 5).FirstObject = nullptr;
 	Game::IsActive = false;
 	unit.RadioLinks.Items[0] = nullptr;

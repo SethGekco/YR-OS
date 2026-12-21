@@ -40,8 +40,10 @@
 #include "event/eventclass.h"
 #include "game/typeselecting.h"
 #include "game/uicommands.h"
+#include "ini/cciniclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "planning/planningtokenclass.h"
 #include "platform/time.h"
@@ -54,6 +56,7 @@
 #include "unittype/unittypeclass.h"
 #include "w15a_ownedfont.h"
 
+#include <cstring>
 #include <vector>
 
 using namespace W10a;
@@ -486,6 +489,51 @@ void TestDeploy()
 	Game::DeploySelected();
 	Check("deploy, not a deployer: no mixture", Asked(s.i1.Events, EventType::Deploy) && Asked(s.u2.Events, EventType::Deploy));
 	s.deployerSoldier.Deployer = true;
+	s.Fresh();
+
+	// LIBRARY Delta6 LowDeployPriority=, RA2MD.INI [Phobos]
+	// PriorityDeployFiltering= (Phobos 0.5): the low ones left out beside one
+	// of normal priority that deploys.
+	std::strcpy(s.deployerSoldier.ID, "D6LDSOLD");
+	CCINIClass ini;
+	ini.WriteString("D6LDSOLD", "LowDeployPriority", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(&s.deployerSoldier, &ini);
+	};
+	read(Library::Id::Delta5);
+	Scene::Selected({&s.i2, &s.u2});
+	Game::DeploySelected();
+	Check("delta5 low priority: both deploy", Asked(s.i2.Events, EventType::Deploy) && Asked(s.u2.Events, EventType::Deploy));
+	read(Library::Id::Delta6);
+	s.Fresh();
+	Scene::Selected({&s.i2, &s.u2});
+	Game::DeploySelected();
+	Check("delta6 low priority: beside a normal one, left out", s.i2.Events.empty() && Asked(s.u2.Events, EventType::Deploy));
+	s.Fresh();
+	Scene::Selected({&s.i1, &s.i2});
+	Game::DeploySelected();
+	Check("delta6 low priority: only low ones, all deploy", Asked(s.i1.Events, EventType::Deploy)
+		&& Asked(s.i2.Events, EventType::Deploy));
+	s.Fresh();
+	s.u2.Berzerk = true;
+	Scene::Selected({&s.i2, &s.u2});
+	Game::DeploySelected();
+	Check("delta6 low priority: the normal one berserk, the low one deploys", Asked(s.i2.Events, EventType::Deploy)
+		&& s.u2.Events.empty());
+	s.u2.Berzerk = false;
+	CCINIClass::INI_RA2MD.WriteString("Phobos", "PriorityDeployFiltering", "no");
+	read(Library::Id::Delta6);
+	s.Fresh();
+	Scene::Selected({&s.i2, &s.u2});
+	Game::DeploySelected();
+	Check("delta6 low priority: PriorityDeployFiltering=no: both deploy", Asked(s.i2.Events, EventType::Deploy)
+		&& Asked(s.u2.Events, EventType::Deploy));
+	CCINIClass::INI_RA2MD.WriteString("Phobos", "PriorityDeployFiltering", "yes");
+	Library::Clear();
+	s.deployerSoldier.ID[0] = '\0';
 	s.Fresh();
 }
 

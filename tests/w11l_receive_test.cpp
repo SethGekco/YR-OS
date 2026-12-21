@@ -15,6 +15,7 @@
 // distances go through the game's table square root (Math::sqrt 0x4CAC40,
 // converted and tested), which is the model for the cases at a threshold
 // (383 and 384 against 384, 128 against 128); the others are well clear.
+#include "library/delta6.h"
 #include "w11y_common.h"
 #include "w12a_typerules.h"
 
@@ -466,6 +467,33 @@ void Test_Construction(World &)
 		site.Ask(&site.Unit, Command(12));
 		Check("complete, no yard: Guard, no animation", site.Building.QueuedMission == Mission::Guard
 			&& TypeIn(site.Building, BuildingAnimSlot::Production) == nullptr);
+		site.Building.DestroyNthAnim(BuildingAnimSlot::All);
+		// LIBRARY Delta6 (Phobos 0.5): any Factory=BuildingType building
+		// as a yard; a Factory=InfantryType one as a soldier walks out
+		// (Infantry_Production_Anim, from BuildingClass::KickOutUnit).
+		site.Type.Factory = AbstractType::BuildingType;
+		site.Building.CurrentMission = Mission::Construction;
+		site.Ask(&site.Unit, Command(12));
+		Check("complete, a building factory, no library: no animation",
+			TypeIn(site.Building, BuildingAnimSlot::Production) == nullptr);
+		Library::Select(Library::Id::Delta6);
+		site.Building.CurrentMission = Mission::Construction;
+		site.Ask(&site.Unit, Command(12));
+		Check("delta6 complete, a building factory: the production animation",
+			TypeIn(site.Building, BuildingAnimSlot::Production) == &types.Beta);
+		site.Building.DestroyNthAnim(BuildingAnimSlot::All);
+		site.Type.Factory = AbstractType::InfantryType;
+		site.Building.Anims[static_cast<int>(BuildingAnimSlot::Idle)] = new Anim;
+		destroyed = 0;
+		Library::Delta6::Infantry_Production_Anim(&site.Building);
+		Check("delta6 barracks: the idle animation stopped, the production one played", destroyed == 1
+			&& site.Building.Anims[static_cast<int>(BuildingAnimSlot::Idle)] == nullptr
+			&& TypeIn(site.Building, BuildingAnimSlot::Production) == &types.Beta);
+		site.Building.DestroyNthAnim(BuildingAnimSlot::All);
+		Library::Clear();
+		Library::Delta6::Infantry_Production_Anim(&site.Building);
+		Check("barracks, no library: none", TypeIn(site.Building, BuildingAnimSlot::Production) == nullptr);
+		site.Type.Factory = AbstractType::None;
 		site.Building.DestroyNthAnim(BuildingAnimSlot::All);
 	}
 	{

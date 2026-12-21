@@ -266,9 +266,17 @@ void UnitClass::DrawAsSHP(Point2D location, RectangleStruct bounds, int brightne
 	// four steps on.
 	int const turretStep = static_cast<int>((((static_cast<unsigned>(SecondaryFacing.Current().Raw) >> 10) + 1) >> 1) & 0x1F);
 	// LIBRARY Gamma7 Facings= (Ares 0.9): after that many walking blocks.
-	int const turretFrame = ((turretStep + 4) & 0x1F) + Type->WalkFrames * (Library::Points ? Library::Gamma7::Shape_Facings(Type) : 8);
+	int turretFrame = ((turretStep + 4) & 0x1F) + Type->WalkFrames * (Library::Points ? Library::Gamma7::Shape_Facings(Type) : 8);
+	SHPStruct * turretImage = image;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5): <image>TUR.SHP's own, from frame 0.
+		if (SHPStruct * const own = Library::Delta6::Turret_Shape(Type)) {
+			turretImage = own;
+			turretFrame = (turretStep + 4) & 0x1F;
+		}
+	}
 	// LIBRARY Delta4 (Phobos 0.4): at the TurretOffset.
-	Draw_A_SHP(image, turretFrame, Library::Points ? Library::Delta4::Shp_Turret_At(this, &center) : &center, &area, 0, 0x100,
+	Draw_A_SHP(turretImage, turretFrame, Library::Points ? Library::Delta4::Shp_Turret_At(this, &center) : &center, &area, 0, 0x100,
 		0, 0, false, brightness, 0, nullptr, 0, 0, 0, 0x2820);
 	if (hasBarrel && barrelAfter) {
 		DrawBarrel(*this, Type->BarrelVoxel, barrel, center, area, brightness, 0x2820);

@@ -14,6 +14,7 @@
 #include "infantry/infantryclass.h"
 #include "library/beta4.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -260,6 +261,11 @@ void Game::DeploySelected()
 			continue;
 		}
 		if (unit != nullptr && unit->Type->IsSimpleDeployer && someDeployed && someNot && unit->IsDeployedOrDeploying()) {
+			continue;
+		}
+		// LIBRARY Delta6 LowDeployPriority=, PriorityDeployFiltering= (Phobos
+		// 0.5): left out beside one of normal priority.
+		if (Library::Points && Library::Delta6::Low_Deploy_Skipped(techno)) {
 			continue;
 		}
 		if (techno->ClickedEvent(EventType::Deploy)) {

@@ -492,7 +492,10 @@ int UnitClass::Mission_Unload()
 		}
 	} else if (docked) {
 		return UnloadHarvester(*this);
-	} else if (Type->Passengers > 0) { // +0x6C4; +0x5E0
+	} else if (Type->Passengers > 0 // +0x6C4; +0x5E0
+		// LIBRARY Delta6 Deploy.SkipPassengerUnload=, Deploy.NoPassenger=
+		// (Phobos 0.5): on to its other deploy.
+		&& !(Library::Points && Library::Delta6::Skips_Passengers(this))) {
 		return UnloadTransport(*this);
 	} else if (Type->DeployFire && !Type->IsSimpleDeployer) { // +0x6AC, +0xE13
 		if constexpr (Library::Points) {
@@ -515,7 +518,10 @@ int UnitClass::Mission_Unload()
 		return ScenarioClass::Instance->Random.RandomRanged(0, 2) + 14;
 	}
 
-	if (Type->Harvester || Type->Weeder) { // +0xE0E, +0xE0F
+	if ((Type->Harvester || Type->Weeder) // +0xE0E, +0xE0F
+		// LIBRARY Delta6 (Phobos 0.5): a harvester's IsSimpleDeployer= or
+		// DeploysInto=; Deploy.NoTiberium=.
+		&& !(Library::Points && Library::Delta6::Harvester_Deploys(this))) {
 		return UnloadHarvester(*this);
 	}
 	if (Type->DeploysInto == nullptr) { // +0x404

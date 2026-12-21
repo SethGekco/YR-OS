@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma3.h"
 #include "library/gamma9.h"
 #include "library/library.h"
@@ -221,7 +222,10 @@ int UnitClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) con
 				}
 			} else if (Type->IsSimpleDeployer) { // +0xE13
 				// Straight on to CanDeploySlashUnload.
-			} else if (Type->Passengers > 0 && BunkerLinkedItem == nullptr) { // +0x5E0; +0x2E4
+			} else if (Type->Passengers > 0 && BunkerLinkedItem == nullptr // +0x5E0; +0x2E4
+				// LIBRARY Delta6 Deploy.SkipPassengerUnload=, Deploy.NoPassenger=
+				// (Phobos 0.5): its other deploy's cursor.
+				&& !(Library::Points && Library::Delta6::Skips_Passengers(this))) {
 				if (Passengers.NumPassengers == 0) { // +0x114
 					action = 0x1E;
 					askDeploy = false;

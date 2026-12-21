@@ -279,6 +279,10 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 		--Unsorted::ScenarioInit;
 		return 0;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5): a barracks' ProductionAnim=.
+		Library::Delta6::Infantry_Production_Anim(&self);
+	}
 	FootClass * const foot = static_cast<FootClass *>(techno);
 	if (foot->Destination != nullptr && !techno->GetTechnoType()->JumpJet // +0x5A4; +0xD94
 		&& !techno->GetTechnoType()->Teleporter) { // +0xCD4

@@ -65,6 +65,10 @@ void Reset()
 	Reset_Extra_Range();
 	Reset_Friendlies();
 	Reset_No_Threat();
+	Reset_Per_Target();
+	Reset_Low_Deploy();
+	Reset_Vehicle_Deploy();
+	Reset_Turret_Shape();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

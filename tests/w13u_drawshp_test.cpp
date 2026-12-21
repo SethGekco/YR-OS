@@ -42,9 +42,16 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 using namespace W12n;
+
+namespace Library {
+namespace Delta6 {
+extern void * (*Turret_Lookup)(char const * name);
+} // namespace Delta6
+} // namespace Library
 
 namespace {
 
@@ -91,6 +98,17 @@ struct TestShape
 
 TestShape shape;
 BSurface * screen = nullptr;
+
+// LIBRARY Delta6 (Phobos 0.5): the turret file's lookup, D6TSTUR.SHP found.
+TestShape turretFile;
+std::string lookedUp;
+int lookups = 0;
+void * Look_Up(char const * name)
+{
+	lookedUp = name;
+	++lookups;
+	return lookedUp == "D6TSTUR.SHP" ? turretFile.Shape() : nullptr;
+}
 
 struct Recorder final : Blitter
 {
@@ -557,6 +575,41 @@ void TestTurret(UnitTypeClass & type)
 	unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
 	Check("turret: the frame wraps", draws.size() == 3 && draws[1].Frame == 51);
 	Face(unit.SecondaryFacing, 0x2000);
+
+	// LIBRARY Delta6 (Phobos 0.5): <image>TUR.SHP's own frames from 0.
+	{
+		void * (*const saved)(char const *) = Library::Delta6::Turret_Lookup;
+		Library::Delta6::Turret_Lookup = &Look_Up;
+		std::strcpy(type.ImageFile, "D6TS");
+		lookups = 0;
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("delta5 tur.shp: the body's 56, no lookup", draws.size() == 3 && draws[1].Shape == shape.Shape()
+			&& draws[1].Frame == 56 && lookups == 0);
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("delta6 tur.shp: D6TSTUR.SHP's frame 8", draws.size() == 3 && draws[1].Shape == turretFile.Shape()
+			&& draws[1].Frame == 8 && lookedUp == "D6TSTUR.SHP" && lookups == 1);
+		Check("delta6 tur.shp: the body and its shadow its own", draws.size() == 3 && draws[0].Shape == shape.Shape()
+			&& draws[0].Frame == 8);
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("delta6 tur.shp: looked up once", lookups == 1 && draws.size() == 3 && draws[1].Shape == turretFile.Shape());
+		std::strcpy(type.ImageFile, "D6NONE");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		draws.clear();
+		unit.UnitClass::DrawAsSHP(location, bounds, 900, 4);
+		Check("delta6 tur.shp: none: the body's 56", draws.size() == 3 && draws[1].Shape == shape.Shape()
+			&& draws[1].Frame == 56 && lookedUp == "D6NONETUR.SHP");
+		Library::Clear();
+		type.ImageFile[0] = '\0';
+		Library::Delta6::Turret_Lookup = saved;
+	}
 
 	// On a carryall the shadow is 14 higher.
 	unit.IsOnCarryall = true;

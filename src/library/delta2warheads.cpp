@@ -290,6 +290,59 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 	return reached;
 }
 
+// Delta 3 (Phobos 0.3): RemoveDisguise=, RemoveMindControl= and 0.3's
+// critical hit on one techno the effects reach (Detonated_3, Damage_Effects);
+// whether it was a critical hit. `perTarget` rolls its own chance, else
+// `rolled` is the detonation's roll.
+bool Effects_On_3(WarheadKeys const & keys, WarheadTypeClass * warhead, TechnoClass * techno, TechnoClass * firer,
+	HouseClass const * house, double chance, bool crits, bool perTarget, bool rolled)
+{
+	// Delta 4 (Phobos 0.4): only through a non-zero Verses=.
+	if (!Delta4::Effects_Reach(warhead, techno)) {
+		return false;
+	}
+	if (keys.RemoveDisguise && techno->IsDisguised()) {
+		techno->ClearDisguise();
+		// A PermaDisguise soldier's ClearDisguise puts the side's
+		// disguise back on; 0.3 takes it off all the same.
+		techno->Disguised = false;
+		// Delta 4 (Phobos 0.4): a vehicle's kept off.
+		Delta4::Disguise_Removed(techno);
+	}
+	if (keys.RemoveMindControl && techno->MindControlledBy != nullptr
+		&& techno->MindControlledBy->CaptureManager != nullptr) {
+		techno->MindControlledBy->CaptureManager->FreeUnit(techno);
+	}
+	if (!crits || (keys.CritAffects & Kind_Of(techno)) == 0 || CritImmune.count(techno->GetTechnoType()) != 0) {
+		return false;
+	}
+	// Delta 4 (Phobos 0.4): Crit.AffectsHouses=, a shield's ImmuneToCrit=.
+	if (!Delta4::Crit_House_Affected(warhead, house, techno) || Delta4::Crit_Immune_Shield(techno)) {
+		return false;
+	}
+	if (keys.CritBelow < 1.0 && techno->GetHealthPercentage() > keys.CritBelow) {
+		return false;
+	}
+	if (perTarget ? !Roll(chance) : !rolled) {
+		return false;
+	}
+	if (keys.CritAnimOnTargets && !keys.CritAnims.empty()) {
+		CoordStruct at;
+		techno->GetCoords(&at);
+		Play_Crit_Anims(keys, warhead, at, firer, true);
+	}
+	if (keys.CritWarhead != nullptr) {
+		// Delta 4: Crit.Warhead.FullDetonation= (yes by default).
+		if (!Delta4::Crit_Full_Detonation(warhead, keys.CritWarhead, keys.CritExtraDamage, techno, firer)) {
+			Delta3::Detonate_On(keys.CritWarhead, keys.CritExtraDamage, techno, firer);
+		}
+	} else if (keys.CritExtraDamage != 0) {
+		int damage = keys.CritExtraDamage;
+		techno->ReceiveDamage(&damage, 0, warhead, firer, false, false, firer != nullptr ? firer->Owner : nullptr);
+	}
+	return true;
+}
+
 // Delta 3 (Phobos 0.3): Detonated's work with 0.3's critical hits.
 void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer,
 	AbstractClass * target, BulletClass const * bullet)
@@ -312,49 +365,8 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 		if (!Present(techno) || !Hit(techno)) {
 			continue; // gone with an earlier one's damage
 		}
-		// Delta 4 (Phobos 0.4): only through a non-zero Verses=.
-		if (!Delta4::Effects_Reach(warhead, techno)) {
-			continue;
-		}
-		if (keys.RemoveDisguise && techno->IsDisguised()) {
-			techno->ClearDisguise();
-			// A PermaDisguise soldier's ClearDisguise puts the side's
-			// disguise back on; 0.3 takes it off all the same.
-			techno->Disguised = false;
-			// Delta 4 (Phobos 0.4): a vehicle's kept off.
-			Delta4::Disguise_Removed(techno);
-		}
-		if (keys.RemoveMindControl && techno->MindControlledBy != nullptr
-			&& techno->MindControlledBy->CaptureManager != nullptr) {
-			techno->MindControlledBy->CaptureManager->FreeUnit(techno);
-		}
-		if (!crits || (keys.CritAffects & Kind_Of(techno)) == 0 || CritImmune.count(techno->GetTechnoType()) != 0) {
-			continue;
-		}
-		// Delta 4 (Phobos 0.4): Crit.AffectsHouses=, a shield's ImmuneToCrit=.
-		if (!Delta4::Crit_House_Affected(warhead, house, techno) || Delta4::Crit_Immune_Shield(techno)) {
-			continue;
-		}
-		if (keys.CritBelow < 1.0 && techno->GetHealthPercentage() > keys.CritBelow) {
-			continue;
-		}
-		if (keys.CritPerTarget ? !Roll(chance) : !rolled) {
-			continue;
-		}
-		any = true;
-		if (keys.CritAnimOnTargets && !keys.CritAnims.empty()) {
-			CoordStruct at;
-			techno->GetCoords(&at);
-			Play_Crit_Anims(keys, warhead, at, firer, true);
-		}
-		if (keys.CritWarhead != nullptr) {
-			// Delta 4: Crit.Warhead.FullDetonation= (yes by default).
-			if (!Delta4::Crit_Full_Detonation(warhead, keys.CritWarhead, keys.CritExtraDamage, techno, firer)) {
-				Delta3::Detonate_On(keys.CritWarhead, keys.CritExtraDamage, techno, firer);
-			}
-		} else if (keys.CritExtraDamage != 0) {
-			int damage = keys.CritExtraDamage;
-			techno->ReceiveDamage(&damage, 0, warhead, firer, false, false, firer != nullptr ? firer->Owner : nullptr);
+		if (Effects_On_3(keys, warhead, techno, firer, house, chance, crits, keys.CritPerTarget, rolled)) {
+			any = true;
 		}
 	}
 	// No animation without a critical hit (0.3's fix).
@@ -456,7 +468,11 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		// Delta 4: its damage area applies them no second time.
 		Delta4::Effects_Applied(warhead, coords);
 	}
-	if (Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
+	// Delta 6 ApplyPerTargetEffectsOnDetonate=no (Phobos 0.5): the
+	// per-target ones go on each techno the warhead hurts instead
+	// (Damage_Effects); ReturnWarhead= stays here.
+	bool const onDamage = Delta_Series() >= 6 && Delta6::Effects_On_Damage(warhead);
+	if (!onDamage && Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
 		// Delta 3 shields (Phobos 0.3): Shield.AttachTypes= and the rest on
 		// each techno the warhead reaches.
 		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
@@ -465,7 +481,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
-	if (Delta_Series() >= 4 && Delta4::Warhead_Converts(warhead)) {
+	if (!onDamage && Delta_Series() >= 4 && Delta4::Warhead_Converts(warhead)) {
 		// Delta 4 (Phobos 0.4): ConvertN.*= on each techno the effects
 		// reach, by the firer's houses.
 		HouseClass const * const house = firer != nullptr ? firer->Owner : nullptr;
@@ -475,7 +491,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
-	if (Delta_Series() >= 4 && Delta4::Warhead_Effects(warhead)) {
+	if (!onDamage && Delta_Series() >= 4 && Delta4::Warhead_Effects(warhead)) {
 		// Delta 4 (Phobos 0.4): AttachEffect.RemoveTypes= and
 		// AttachEffect.AttachTypes= on each techno the effects reach.
 		HouseClass * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
@@ -486,7 +502,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
-	if (Delta_Series() >= 6 && Delta6::Sells_Buildings(warhead)) {
+	if (!onDamage && Delta_Series() >= 6 && Delta6::Sells_Buildings(warhead)) {
 		// Delta 6 (Phobos 0.5): BuildingSell= and BuildingUndeploy= on each
 		// building the effects reach.
 		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
@@ -506,7 +522,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		}
 	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
-	if (keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl
+	if (onDamage || keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl
 			&& (Delta_Series() >= 4 ? Delta4::Attached_Crit(firer, warhead, keys->CritChance) : keys->CritChance) <= 0.0)) {
 		return;
 	}
@@ -545,6 +561,47 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			int damage = keys->CritExtraDamage;
 			techno->ReceiveDamage(&damage, 0, warhead, firer, false, false, firer != nullptr ? firer->Owner : nullptr);
 		}
+	}
+}
+
+void Damage_Effects(WarheadTypeClass * warhead, TechnoClass * techno, TechnoClass * firer, HouseClass * house)
+{
+	if (warhead == nullptr || !Hit(techno)) {
+		return;
+	}
+	if (Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
+		Shield_Warhead_Hit(warhead, techno);
+	}
+	if (Delta_Series() >= 4 && Delta4::Warhead_Converts(warhead) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+		Delta4::Warhead_Convert(warhead, house, techno);
+	}
+	if (Delta_Series() >= 4 && Delta4::Warhead_Effects(warhead) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+		Delta4::Warhead_Effect_Hit(warhead, firer, house, techno);
+	}
+	if (Delta_Series() >= 6 && Delta6::Sells_Buildings(warhead) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+		Delta6::Building_Hit(warhead, techno);
+	}
+	WarheadKeys const * const keys = Keys_Of(warhead);
+	if (keys == nullptr || !Hit(techno)) {
+		return;
+	}
+	// Each techno rolls its own chance and an intercepted projectile
+	// does not count (Crit.ApplyChancePerTarget=yes and
+	// Crit.SuppressWhenIntercepted=no, as Phobos forces them here).
+	double const chance = Delta4::Attached_Crit(firer, warhead, keys->CritChance);
+	if (!keys->RemoveDisguise && !keys->RemoveMindControl && chance <= 0.0) {
+		return;
+	}
+	CoordStruct at;
+	techno->GetCoords(&at);
+	// Modelled: the chance animations and a critical hit's (not on the
+	// targets) where the techno was hurt, with no detonation to play at.
+	if (chance > 0.0) {
+		Delta4::Active_Chance_Anim(warhead, at, firer);
+	}
+	if (Effects_On_3(*keys, warhead, techno, firer, house, chance, chance > 0.0, true, false)
+		&& !keys->CritAnimOnTargets && !keys->CritAnims.empty()) {
+		Play_Crit_Anims(*keys, warhead, at, firer, false);
 	}
 }
 

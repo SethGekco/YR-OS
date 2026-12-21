@@ -9,6 +9,7 @@
 #include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
 #include "types/technotypeclass.h"
@@ -50,6 +51,11 @@ bool TechnoClass::CanDeploySlashUnload() const
 			if (Library::Beta4::Falling_No_Deploy(unit)) {
 				return false;
 			}
+			// LIBRARY Delta6 Deploy.* (Phobos 0.5): a harvester that may not
+			// deploy now; a building's deploy with passengers aboard.
+			if (Library::Delta6::Vehicle_Deploy_Refused(unit)) {
+				return false;
+			}
 		}
 		UnitTypeClass const * const type = unit->Type; // +0x6C4
 		if (type->DeploysInto == nullptr && type->Passengers == 0 && !type->IsSimpleDeployer // +0x404, +0x5E0, +0xE13
@@ -64,7 +70,10 @@ bool TechnoClass::CanDeploySlashUnload() const
 				return false;
 			}
 		}
-		if (unit->Type->Passengers <= 0) {
+		if (unit->Type->Passengers <= 0
+			// LIBRARY Delta6 Deploy.SkipPassengerUnload=, Deploy.NoPassenger=
+			// (Phobos 0.5): no unload, no bridge to mind.
+			|| (Library::Points && Library::Delta6::Skips_Passengers(unit))) {
 			return true;
 		}
 

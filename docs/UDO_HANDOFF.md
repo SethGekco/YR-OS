@@ -5292,3 +5292,102 @@ AnimClass::Update and ~AnimClass, GetFireError's range test, the three
 AttackFriendlies reads in technoautotarget.cpp and the cursor's in
 technomouse.cpp, the unarmed-building test's "a human's house" in
 CanAutoTargetObject (Skips_No_Threat); Friendly_Kept's call.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) per-target timing, deploys, ProductionAnim, tur.shp, miner counter
+
+**Files:** src/library/delta6pertarget.cpp (new: Read_Per_Target_Rules,
+Read_Per_Target_Warhead, Effects_On_Damage, Damage_Effects),
+src/library/delta2warheads.cpp (Effects_On_3 out of Detonated_3, the
+per-target effects gated in Detonated, Delta2::Damage_Effects),
+src/library/delta2.h, src/library/delta6lowdeploy.cpp (new:
+Read_Low_Deploy_Rules, Read_Low_Deploy_Techno, Low_Type,
+Low_Deploy_Skipped), src/library/delta6vehicledeploy.cpp (new:
+Read_Vehicle_Deploy_Techno, Skips_Passengers, Harvester_Deploys,
+Vehicle_Deploy_Refused), src/library/delta6productionanim.cpp (new:
+Builds_Production_Anim, Infantry_Production_Anim),
+src/library/delta6turretshape.cpp (new: Turret_Shape, the Turret_Lookup
+seam), src/library/delta2ui.cpp and delta2.h (the counter's ColorGreen=,
+HideMaxValue=, OnlyMaxValue=; Counter_Numbers), src/library/delta6.h, src/library/delta6.cpp
+(resets), src/library/library.cpp (readers); src/techno/technodeath.cpp
+(ReceiveDamage: when a shield takes the hit, and after the object's own
+damage), src/game/uicommands.cpp (Game::DeploySelected),
+src/unit/unitunload.cpp (Mission_Unload: the passengers' and the
+harvester's branches), src/unit/unitmouse.cpp (the self-deploy cursor's
+transport branch), src/techno/technodeploy.cpp (CanDeploySlashUnload),
+src/building/buildingreceive.cpp (RequestEndProduction),
+src/building/buildingkickout.cpp (KickOutUnit's soldier exit),
+src/unit/unitdrawshp.cpp (DrawAsSHP's turret); tests/w12u_receivedamage_test.cpp, w17u_uicommands_test.cpp,
+w17a_unload_test.cpp, w13a_mouseover_test.cpp, w11l_receive_test.cpp,
+w13u_drawshp_test.cpp, delta2ui_test.cpp. Game files only under
+Library::Points.
+
+**What:** ApplyPerTargetEffectsOnDetonate= ([CombatDamage] yes, [Warhead]
+the rule's): no moves the per-target Phobos warhead effects (the shield
+keys, ConvertN.*=, AttachEffect.*=, BuildingSell=, BuildingUndeploy=,
+RemoveDisguise=, RemoveMindControl=, Crit.*; ReturnWarhead= stays) from
+the detonation to each techno the warhead hurts, in
+TechnoClass::ReceiveDamage, so particles, radiation and generic warheads
+apply them, and anything that turns the damage away keeps them off; the
+crits roll per target and ignore interception. LowDeployPriority=
+([TechnoType]) with RA2MD.INI [Phobos] PriorityDeployFiltering= (yes):
+the deploy command leaves low priority technos out beside one of normal
+priority it deploys. Deploy.SkipPassengerUnload=, Deploy.NoPassenger=,
+Deploy.NoTiberium= ([VehicleType]): a transport's other deploy
+(DeployFire=, IsSimpleDeployer=, DeploysInto=) instead of the unload,
+always or once empty; a harvester or weeder with IsSimpleDeployer= or
+DeploysInto= deploys as such, not while unloading, and with NoTiberium
+only when it carries no ore. ProductionAnim=: any Factory=BuildingType
+building plays it when a building it made is put down, as a construction
+yard does; a Factory=InfantryType one as each soldier walks out, its
+IdleAnim= stopped. <image>TUR.SHP: an SHP vehicle's turret from that
+shape's frames, from 0, instead of the body's after the walking frames. Harvester counter:
+[Side] Sidebar.HarvesterCounter.ColorGreen= above ConditionYellow,
+.HideMaxValue= (the working count only), .OnlyMaxValue= (the total only).
+
+**Judgement calls (modelled):** the per-target effects go on once the
+hit reaches ObjectClass::ReceiveDamage (not an Immune= type's; a heal or
+a 0 too) or a shield takes it, while the techno lives; the crit
+animations play where it is; a crit that kills ends the hit as
+PostMortem; the same warhead's crit damage on the same techno applies
+them no second time. Low priority: "another it deploys" is one the
+command's own tests pass. Vehicle deploy: the transport's bridge tests
+go with the unload; a DeploysInto= transport with passengers aboard does
+not deploy (UnInit would kill them). ProductionAnim: a running one goes
+on from its frame; the cloning vats' copies play none. tur.shp: looked
+up once per type; no turret shadow, as gamemd draws none for an SHP
+turret.
+
+**Checked:** w12u_receivedamage_test (the crit on the damage, Delta 5's
+none, the warhead's yes and [CombatDamage]'s no and yes, an ally's hit
+with AffectsAllies=no and an Immune= type keep it off, none at the
+detonation and the warhead's yes there, a killing crit's PostMortem),
+w17u_uicommands_test (low priority beside a normal one, only low ones,
+the normal one berserk, the switch off, Delta 5), w17a_unload_test (skip
+unload deploys and undeploys, the bridge, NoPassenger empty and with one
+aboard, into a building with one aboard, a harvester simple deployer in
+Delta 5 and 6, unloading, NoTiberium with and without ore),
+w13a_mouseover_test (an empty DeployFire transport's cursor),
+w11l_receive_test (a building factory's placement with and without the
+library, a barracks' soldier: idle stopped, production played, none
+without it), plus w18l_kickout_test, w19m_houseplace_test,
+w12l_buildinganimate_test, w13u_drawshp_test (Delta 5's body frame
+with no lookup, the file's frame 8, the body its own, looked up once,
+none found: the body's), gamma7_facings_test, w21a_unitdraw_test,
+delta2ui_test (Delta 5 keeps the text's colour and both numbers, Delta 6
+the green, the total only, the working count only, an empty green the
+text's own), w13u_sidebar_test, delta3sidebar_test,
+delta2warheads_test, delta3warheads_test, delta4_test, delta6small_test,
+delta3shields_test, w15u_trydeploy_test, w13f_unload_test, native and
+win32. The VC6 objects of technodeath, uicommands, unitunload,
+unitmouse, technodeploy, buildingreceive, buildingkickout and
+unitdrawshp are function for function the same as HEAD's.
+Not in a game.
+
+**Port:** the five new files, the Delta 2 split and the counter's three
+side keys; the Library::Points
+checks in TechnoClass::ReceiveDamage (two calls), Game::DeploySelected
+(before the Deploy event), UnitClass::Mission_Unload (two conditions),
+the self-deploy cursor's transport branch and CanDeploySlashUnload (a
+refusal and the transport's early yes), RequestEndProduction's yard test
+the barracks' exit and DrawAsSHP's turret shape and frame.
+

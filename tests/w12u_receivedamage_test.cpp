@@ -23,6 +23,7 @@
 #include "ini/cciniclass.h"
 #include "library/alpha5.h"
 #include "library/library.h"
+#include "library/delta2.h"
 #include "library/delta6.h"
 #include "radar/radareventclass.h"
 #include "scenario/scenarioclass.h"
@@ -1268,6 +1269,123 @@ void TestPenetrateTransport()
 	ScenarioClass::Instance = oldScenario;
 }
 
+// LIBRARY Delta6 ApplyPerTargetEffectsOnDetonate= (Phobos 0.5): no puts a
+// warhead's per-target effects (here a sure critical hit of 8) on the
+// techno it hurts, through TechnoClass::ReceiveDamage, and not where it
+// goes off (Delta 2's Detonated).
+void TestPerTargetEffects()
+{
+	ScenarioClass scenario;
+	ScenarioClass * const oldScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	// The crit's damage goes back through the real ReceiveDamage; one it
+	// kills is gone, as UnInit leaves it.
+	class Forwarder : public Tank
+	{
+	public:
+		DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+			bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override
+		{
+			++Nested;
+			DamageState const result = TechnoClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
+				preventPassengerEscape, attackingHouse);
+			if (result == DamageState::NowDead) {
+				IsAlive = false;
+			}
+			return result;
+		}
+		int Nested = 0;
+	};
+	WarheadTypeClass * const crit = new WarheadTypeClass("D6PTCRIT"); // kept
+	WarheadTypeClass * const rule = new WarheadTypeClass("D6PTRULE"); // kept
+	WarheadTypeClass * const keep = new WarheadTypeClass("D6PTKEEP"); // kept
+	for (WarheadTypeClass * const warhead : {crit, rule, keep}) {
+		for (double & verses : warhead->Verses) {
+			verses = 1.0;
+		}
+		warhead->AffectsAllies = true;
+	}
+	CCINIClass ini;
+	for (char const * section : {"D6PTCRIT", "D6PTRULE", "D6PTKEEP"}) {
+		ini.WriteString(section, "Crit.Chance", "100%");
+		ini.WriteString(section, "Crit.ExtraDamage", "8");
+	}
+	ini.WriteString("D6PTCRIT", "ApplyPerTargetEffectsOnDetonate", "no");
+	ini.WriteString("D6PTKEEP", "ApplyPerTargetEffectsOnDetonate", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (WarheadTypeClass * const warhead : {crit, rule, keep}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	// 40 and the crit's 8 through the house's armour of 2: 20 and 4.
+	auto hit = [&](Forwarder & victim, WarheadTypeClass * warhead, ObjectClass * attacker = nullptr) {
+		Ready(victim, 200);
+		victim.IsOnMap = true; // Delta 2's effects are for technos on the map
+		victim.Nested = 0;
+		int damage = 40;
+		return Hit(victim, damage, false, attacker, warhead);
+	};
+
+	read(Library::Id::Delta5);
+	{
+		Forwarder victim;
+		hit(victim, crit);
+		Check("delta5 per target: no crit on the damage", victim.Health == 180 && victim.Nested == 0);
+	}
+	read(Library::Id::Delta6);
+	{
+		Forwarder victim;
+		DamageState const state = hit(victim, crit);
+		Check("delta6 per target: the crit on the damage", victim.Health == 176 && victim.Nested == 1);
+		Check("delta6 per target: the hit's own answer", state == DamageState::Unchanged);
+		hit(victim, keep);
+		Check("delta6 per target: the warhead's yes: none", victim.Health == 180 && victim.Nested == 0);
+		hit(victim, rule);
+		Check("delta6 per target: [CombatDamage]'s yes: none", victim.Health == 180 && victim.Nested == 0);
+	}
+	ini.WriteString("CombatDamage", "ApplyPerTargetEffectsOnDetonate", "no");
+	read(Library::Id::Delta6);
+	{
+		Forwarder victim;
+		hit(victim, rule);
+		Check("delta6 per target: [CombatDamage]'s no", victim.Health == 176 && victim.Nested == 1);
+		hit(victim, keep);
+		Check("delta6 per target: the warhead's yes over [CombatDamage]'s no", victim.Health == 180 && victim.Nested == 0);
+		// Turned away: an ally's hit with AffectsAllies=no, an Immune= type.
+		Tank friendly;
+		Ready(friendly, &fx->me);
+		crit->AffectsAllies = false;
+		hit(victim, crit, &friendly);
+		Check("delta6 per target: an ally's, AffectsAllies=no: none", victim.Health == 200 && victim.Nested == 0);
+		crit->AffectsAllies = true;
+		fx->tank->Immune = true;
+		hit(victim, crit);
+		Check("delta6 per target: Immune=yes: none", victim.Health == 200 && victim.Nested == 0);
+		fx->tank->Immune = false;
+		// Not where it goes off.
+		Ready(victim, 200);
+		victim.IsOnMap = true;
+		victim.Nested = 0;
+		Library::Delta2::Detonated(crit, victim.Location, nullptr, &victim);
+		Check("delta6 per target: none at the detonation", victim.Health == 200 && victim.Nested == 0);
+		Library::Delta2::Detonated(keep, victim.Location, nullptr, &victim);
+		Check("delta6 per target: the warhead's yes at the detonation", victim.Health == 196 && victim.Nested == 1);
+		// A crit that kills ends the hit.
+		Ready(victim, 22);
+		victim.IsOnMap = true;
+		victim.Nested = 0;
+		int damage = 40;
+		DamageState const state = Hit(victim, damage, false, nullptr, crit);
+		Check("delta6 per target: killed by the crit: PostMortem", state == DamageState::PostMortem && !victim.IsAlive
+			&& victim.Nested == 1);
+	}
+	Library::Clear();
+	ScenarioClass::Instance = oldScenario;
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1291,6 +1409,7 @@ int main()
 	TestBaseCall();
 	TestLibraryImmunityAndBounty();
 	TestPenetrateTransport();
+	TestPerTargetEffects();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -133,7 +133,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		// Delta4 (Phobos 0.4): not one Immune= or TypeImmune= turns.
 		if (!Library::Delta4::Shield_Spared(this, attacker, *damage, ignoreDefenses)
 			&& Library::Delta2::Shield_Takes(this, damage, distance, warhead, ignoreDefenses)) {
-			return DamageState::Unaffected;
+			// LIBRARY Delta6 ApplyPerTargetEffectsOnDetonate=no (Phobos
+			// 0.5): the warhead's per-target effects all the same.
+			return Library::Delta6::Damage_Effects(this, warhead, attacker, attackingHouse, ignoreDefenses,
+				DamageState::Unaffected);
 		}
 	}
 	if constexpr (Library::Points) {
@@ -354,6 +357,14 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		// LIBRARY Delta6 PenetratesTransport.* (Phobos 0.5): on into the
 		// passengers of a transport the hit hurt and left alive.
 		Library::Delta6::Penetrate_Transport(this, incoming, distance, warhead, attacker, result);
+		// LIBRARY Delta6 ApplyPerTargetEffectsOnDetonate=no (Phobos 0.5):
+		// the warhead's per-target effects on the techno it hurt; those that
+		// killed it end the hit.
+		DamageState const effects = Library::Delta6::Damage_Effects(this, warhead, attacker, attackingHouse,
+			ignoreDefenses, result);
+		if (effects != result) {
+			return effects;
+		}
 	}
 	if (attacker != nullptr) {
 		// The owner's anger at the attacker's house: the share of Strength

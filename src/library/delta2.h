@@ -172,6 +172,15 @@ void Read_Techno_Keys(TechnoTypeClass const * type, INIClass * ini);
 // any of these. `bullet` is the detonating one (BulletClass::Detonate).
 void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoClass * firer, AbstractClass * target,
 	BulletClass const * bullet = nullptr);
+
+// Delta 6 ApplyPerTargetEffectsOnDetonate=no (Phobos 0.5; Delta6::
+// Damage_Effects from TechnoClass::ReceiveDamage): Detonated's per-target
+// effects (the shield keys, ConvertN.*=, AttachEffect.*=, BuildingSell=
+// and BuildingUndeploy=, RemoveDisguise=, RemoveMindControl=, Crit.*) on
+// the one techno the warhead hurt, by `firer` and `house`, in Detonated's
+// order; each techno rolls its own crit chance, an interception does not
+// count, and the animations play where it is.
+void Damage_Effects(WarheadTypeClass * warhead, TechnoClass * techno, TechnoClass * firer, HouseClass * house);
 // The bullet's damage animation (`stock`, MapClass::SelectDamageAnimation's)
 // after its detonation's critical hit: one of Crit.AnimList= when `stock`
 // is the AnimList= pick or none (a splash stays). Once per bullet.
@@ -502,7 +511,9 @@ void Reset_Interception();
 // change (Counter_Changed). Modelled: placed 50 pixels right of the
 // credits' centre; a counted building is active while working (no EMP,
 // not deactivated, powered when Powered=), a unit while harvesting or
-// unloading.
+// unloading. Delta 6 (Phobos 0.5): [Side] .ColorGreen= above
+// ConditionYellow (unset: the text's own), .HideMaxValue= (only the
+// working count) and .OnlyMaxValue= (only the total; Counter_Numbers).
 // Producing progress: uimd.ini [Sidebar] ProducingProgress.Show=, [Side]
 // Sidebar.ProducingProgress.Offset=; ShapeButtonClass::Draw puts a frame
 // of TAB0xPP.SHP over tab x (Draw_Tab_Progress) for the furthest primary
@@ -521,6 +532,7 @@ void Read_UI_Rules(CCINIClass * ini);
 bool Harvesters(int * active, int * total);
 bool Counter_Changed();
 unsigned Counter_Color(unsigned normalColor);
+int Counter_Numbers(); // 0 active/total, 1 active only, 2 total only
 void Draw_Harvester_Counter(unsigned normalColor);
 int Tab_Progress_Frame(int tab, int frames);
 void Draw_Tab_Progress(ShapeButtonClass const * button, Surface * surface, Point2D const & where,

@@ -132,7 +132,9 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 	case static_cast<int>(RadioCommand::RequestEndProduction):
 		if (GetCurrentMission() != Mission::Selling) { // slot 97
 			QueueMission(Mission::Guard, false);
-			if (Type->ConstructionYard) { // +0x16B9
+			if (Type->ConstructionYard // +0x16B9
+				// LIBRARY Delta6 (Phobos 0.5): any Factory=BuildingType one.
+				|| (Library::Points && Library::Delta6::Builds_Production_Anim(this))) {
 				DestroyNthAnim(BuildingAnimSlot::PreProduction);
 				DestroyNthAnim(BuildingAnimSlot::Idle);
 				bool const damaged = Damaged(this);

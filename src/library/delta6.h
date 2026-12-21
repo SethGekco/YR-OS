@@ -19,6 +19,7 @@ class CCINIClass;
 class CaptureManagerClass;
 class ParticleSystemTypeClass;
 struct ColorStruct;
+struct SHPStruct;
 class FootClass;
 class AirstrikeClass;
 class ObjectClass;
@@ -37,6 +38,7 @@ class TechnoTypeClass;
 class TerrainTypeClass;
 class WeaponTypeClass;
 class UnitClass;
+class UnitTypeClass;
 class VoxelAnimTypeClass;
 class WarheadTypeClass;
 template <typename T> struct Vector3D;
@@ -771,6 +773,59 @@ void Read_No_Threat_Rules(CCINIClass * ini);
 void Read_No_Threat_Weapon(WeaponTypeClass * weapon, INIClass * ini);
 bool Skips_No_Threat(TechnoClass const * techno, AbstractClass * target, bool human);
 void Reset_No_Threat();
+
+// Per-target warhead effects timing (delta6pertarget.cpp): [CombatDamage]
+// ApplyPerTargetEffectsOnDetonate= (yes), [Warhead] the same. No: Delta 2's
+// Detonated leaves the per-target effects to each techno the warhead hurts
+// (Effects_On_Damage); Damage_Effects (TechnoClass::ReceiveDamage, once the
+// hit got through or a shield took it) applies them and answers `result`,
+// or PostMortem when they killed the techno.
+void Read_Per_Target_Rules(CCINIClass * ini);
+void Read_Per_Target_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Effects_On_Damage(WarheadTypeClass const * warhead);
+DamageState Damage_Effects(TechnoClass * techno, WarheadTypeClass * warhead, ObjectClass * attacker, HouseClass * house,
+	bool ignoreDefenses, DamageState result);
+void Reset_Per_Target();
+
+// Low priority for deploy (delta6lowdeploy.cpp): [TechnoType]
+// LowDeployPriority=, RA2MD.INI [Phobos] PriorityDeployFiltering= (yes).
+// Low_Deploy_Skipped (Game::DeploySelected, before a techno's Deploy
+// event): whether the deploy command leaves `techno` out, another selected
+// one it deploys being of normal priority.
+void Read_Low_Deploy_Rules(CCINIClass * ini);
+void Read_Low_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Low_Type(TechnoTypeClass const * type);
+bool Low_Deploy_Skipped(TechnoClass const * techno);
+void Reset_Low_Deploy();
+
+// Deployment Enhancement (delta6vehicledeploy.cpp): [VehicleType]
+// Deploy.SkipPassengerUnload=, Deploy.NoPassenger=, Deploy.NoTiberium=.
+// Skips_Passengers (UnitClass::Mission_Unload, the deploy cursor,
+// CanDeploySlashUnload): whether a transport's deploy passes its
+// passengers' unload over for its other deploy; Harvester_Deploys
+// (Mission_Unload): whether a harvester deploys as its IsSimpleDeployer= or
+// DeploysInto= says instead of unloading; Vehicle_Deploy_Refused
+// (CanDeploySlashUnload): one that may not deploy now.
+void Read_Vehicle_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Skips_Passengers(UnitClass const * unit);
+bool Harvester_Deploys(UnitClass const * unit);
+bool Vehicle_Deploy_Refused(UnitClass const * unit);
+void Reset_Vehicle_Deploy();
+
+// ProductionAnim for more factories (delta6productionanim.cpp):
+// Builds_Production_Anim (BuildingClass::ReceiveCommand's
+// RequestEndProduction, beside gamemd's construction yards): any
+// Factory=BuildingType building; Infantry_Production_Anim
+// (BuildingClass::KickOutUnit, once a soldier is out): a
+// Factory=InfantryType building's, its IdleAnim= stopped.
+bool Builds_Production_Anim(BuildingClass const * building);
+void Infantry_Production_Anim(BuildingClass * building);
+
+// SHP turret files (delta6turretshape.cpp): Turret_Shape (UnitClass::
+// DrawAsSHP): the type's <image>TUR.SHP when there is one (its turret
+// frames from 0), else null (the body's, after the walking frames).
+SHPStruct * Turret_Shape(UnitTypeClass const * type);
+void Reset_Turret_Shape();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

@@ -21,6 +21,7 @@
 #include "library/delta4.h"
 #include "library/delta6.h"
 #include "library/library.h"
+#include "side/sideclass.h"
 #include "mission/missioncontrolclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -197,6 +198,46 @@ void TestCounter()
 	Check("delta4 ShowHarvesterCounter=no: no counter", !Library::Delta2::Harvesters(&active, &total));
 	CCINIClass::INI_RA2MD.Clear("Phobos", "ShowHarvesterCounter");
 	Library::Delta4::Read_User_Toggles();
+
+	// Delta 6 (Phobos 0.5): the side's ColorGreen=, HideMaxValue= and
+	// OnlyMaxValue=; Delta 5 reads none of them.
+	SideClass & d6side = *new SideClass("D2HSIDE6"); // kept
+	country.SideIndex = SideClass::Array.FindItemIndex(&d6side);
+	CCINIClass sides;
+	sides.WriteString("D2HSIDE6", "Sidebar.HarvesterCounter.ColorGreen", "0,200,10");
+	sides.WriteString("D2HSIDE6", "Sidebar.HarvesterCounter.OnlyMaxValue", "yes");
+	moving.CurrentMission = Mission::Harvest;
+	master.CurrentMission = Mission::Harvest;
+	idle.CurrentMission = Mission::Harvest;
+	uncounted.CurrentMission = Mission::Harvest;
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		bool const six = id == Library::Id::Delta6;
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta2::Read_UI_Keys(&ui);
+		Library::Delta2::Read_UI_Rules(&sides);
+		Next_Frame();
+		Library::Delta2::Harvesters(&active, &total);
+		Check(six ? "delta6: all at work" : "delta5: all at work", active == total && total > 0);
+		Check(six ? "delta6 ColorGreen: above yellow" : "delta5: the text's own above yellow",
+			Library::Delta2::Counter_Color(7) == (six ? Drawing::RGB_To_Int(0, 200, 10) : 7u));
+		Check(six ? "delta6 OnlyMaxValue: the total only" : "delta5: active/total",
+			Library::Delta2::Counter_Numbers() == (six ? 2 : 0));
+	}
+	sides.WriteString("D2HSIDE6", "Sidebar.HarvesterCounter.HideMaxValue", "yes");
+	Library::Delta2::Read_UI_Rules(&sides);
+	Check("delta6 HideMaxValue: the working count only", Library::Delta2::Counter_Numbers() == 1);
+	CCINIClass plain;
+	plain.WriteString("D2HSIDE6", "Sidebar.HarvesterCounter.ColorGreen", "");
+	plain.WriteString("D2HSIDE6", "Sidebar.HarvesterCounter.ColorYellow", "1,2,3");
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Delta2::Read_UI_Keys(&ui);
+	Library::Delta2::Read_UI_Rules(&plain);
+	Next_Frame();
+	Check("delta6 empty ColorGreen=: the text's own", Library::Delta2::Counter_Color(7) == 7);
+	Check("delta6 no max keys: active/total", Library::Delta2::Counter_Numbers() == 0);
+	country.SideIndex = -1;
 
 	HouseClass::CurrentPlayer = savedPlayer;
 	Library::Clear();
