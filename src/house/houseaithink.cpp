@@ -349,7 +349,10 @@ bool HouseClass::AI_RaiseMoney(int urgency)
 			// node still to build. Without one, the second place, when the
 			// list's capacity (not its count, +0x570C: a quirk kept) is at
 			// least 2; a node there may lie past the count and stay unseen.
-			int place = Base.NextBuildableIndex(-1); // 0x42EB50
+			// LIBRARY Delta6 AI.BasePlan.Rebuild= (Phobos 0.6): the lost
+			// yard is seen as gamemd sees it.
+			int place = Library::Points ? Library::Delta6::Plain_Next_Buildable_Index(Base)
+				: Base.NextBuildableIndex(-1); // 0x42EB50
 			if (place == 0) {
 				All_To_Hunt(); // IHouse slot 14
 				return false;

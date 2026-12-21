@@ -9,6 +9,8 @@
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "session/sessionclass.h"
@@ -103,6 +105,13 @@ int BaseClass::NextBuildableIndex(int type)
 			if (IsBuilt(i)) {
 				continue;
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 AI.BasePlan.Rebuild= (Phobos 0.6): a node
+				// placed before is not built again.
+				if (!Library::Delta6::Node_Rebuilds(node)) {
+					continue;
+				}
+			}
 			if (SessionClass::Instance.GameMode == 0 || !node.Placed) { // 0xA8B238; +0x08
 				return i;
 			}
@@ -111,6 +120,12 @@ int BaseClass::NextBuildableIndex(int type)
 				return i;
 			}
 		} else if (node.BuildingTypeIndex == type && !IsBuilt(i)) {
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 AI.BasePlan.Rebuild= (the same, by type).
+				if (!Library::Delta6::Node_Rebuilds(node)) {
+					continue;
+				}
+			}
 			return i;
 		}
 	}

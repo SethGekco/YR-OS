@@ -18,6 +18,8 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "session/sessionclass.h"
@@ -160,6 +162,34 @@ void Run(World & world)
 	CheckIs("no upgrade planned", base.NextBuildableIndex(1), -1);
 	Check("next: the node", base.NextBuildable(-1) == &base.BaseNodes.Items[1]);
 	Check("none: null", base.NextBuildable(1) == nullptr);
+
+	// LIBRARY Delta6 AI.BasePlan.Rebuild=no (Phobos 0.6): a node placed
+	// before is passed over, for any type and by type ([AI]'s for every
+	// type, or a type's own); a node never placed is built as before.
+	{
+		CCINIClass rules;
+		rules.WriteString("AI", "AI.BasePlan.Rebuild", "no");
+		CCINIClass own;
+		own.WriteString("W17LPLNT", "AI.BasePlan.Rebuild", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_General(&rules);
+		CheckIs("delta6 AI.BasePlan.Rebuild=no: placed nodes passed over", base.NextBuildableIndex(-1), -1);
+		CheckIs("delta6 AI.BasePlan.Rebuild=no, by type: the placed plant passed over", base.NextBuildableIndex(0), -1);
+		CheckIs("delta6 AI.BasePlan.Rebuild=no, the lost-yard look: gamemd's node", Library::Delta6::Plain_Next_Buildable_Index(base), 1);
+		CheckIs("delta6 AI.BasePlan.Rebuild=no: passed over again after that look", base.NextBuildableIndex(-1), -1);
+		base.BaseNodes.AddItem(Node(0, 10, 10));
+		CheckIs("delta6 AI.BasePlan.Rebuild=no: a node never placed", base.NextBuildableIndex(-1), 3);
+		CheckIs("delta6 AI.BasePlan.Rebuild=no, by type: the node never placed", base.NextBuildableIndex(0), 3);
+		Library::Read_Techno_Type(&plant, &own);
+		CheckIs("delta6, the plant's own AI.BasePlan.Rebuild=yes: the placed plant again", base.NextBuildableIndex(-1), 2);
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&rules);
+		CheckIs("delta5 AI.BasePlan.Rebuild=no: not read", base.NextBuildableIndex(-1), 1);
+		Library::Clear();
+		base.BaseNodes.Count = 3;
+	}
 
 	// Outside the campaign a node placed before must be ready again: the
 	// wall has no building of the house beside it (no), the plant makes

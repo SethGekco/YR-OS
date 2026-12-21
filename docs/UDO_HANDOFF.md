@@ -6680,3 +6680,21 @@ object with its own theater's palette) and then an images plugin (PNG
 and a high-quality animated format instead of palette SHPs, with an
 optional second image per sprite as its lighting). A 64-bit build is
 under the owner's consideration. Nothing is built. **Port:** nothing yet.
+
+## 2026-12-21: Phobos 0.6 AI.BasePlan.Rebuild=
+
+**Files:** src/library/delta6rebuild.cpp (new), delta6.h/.cpp,
+library.cpp, src/base/basenodes.cpp (BaseClass::NextBuildableIndex),
+src/house/houseaithink.cpp (HouseClass::AI_RaiseMoney),
+tests/w17l_basenodes_test.cpp. **What:** `[AI] AI.BasePlan.Rebuild=`
+(yes) and a BuildingType's own key: no, a computer's base plan node whose
+building was put down once (BaseNodeClass::Placed) is not built again once
+that building is gone. NextBuildableIndex passes such a node over, for
+the next node to build and for the node a finished building goes to. The
+house's lost-yard check (the first node next to build, units sent to
+hunt) keeps gamemd's view through Plain_Next_Buildable_Index, so a lost
+yard still sends the computer's units hunting. **Checked:** w17l_basenodes,
+w19a_raisemoney, w18m_housebase, delta4 and w11m_house tests native and
+win32; basenodes.cpp and houseaithink.cpp byte-match HEAD (14 and 5
+functions the same). Not checked in a game. **Port:** the same skip in
+NextBuildableIndex with a flag for the lost-yard caller.

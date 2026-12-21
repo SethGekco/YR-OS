@@ -11,6 +11,8 @@ class AbstractClass;
 class AircraftClass;
 struct ClassID;
 class BeaconClass;
+class BaseClass;
+struct BaseNodeClass;
 class BuildingClass;
 class BuildingTypeClass;
 class AnimClass;
@@ -724,6 +726,16 @@ bool Yard_Refused(HouseClass const * house, BuildingTypeClass const * type);
 bool Wall_Refused(HouseClass const * house, BuildingTypeClass const * type, Vector2D<short> const & cell);
 bool Wall_Piece_Allowed(HouseClass const * house, BuildingTypeClass const * type, Vector2D<short> const & cell);
 void Reset_AI_Base();
+// [AI] AI.BasePlan.Rebuild= and a BuildingType's own (delta6rebuild.cpp,
+// Phobos 0.6): Node_Rebuilds (BaseClass::NextBuildableIndex) false for a
+// node placed before (BaseNodeClass::Placed) whose type is not rebuilt;
+// Plain_Next_Buildable_Index: NextBuildableIndex(-1) with every node as
+// gamemd sees it (the house's lost-yard check).
+void Read_Rebuild_Rules(CCINIClass * ini);
+void Read_Rebuild_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Node_Rebuilds(BaseNodeClass const & node);
+int Plain_Next_Buildable_Index(BaseClass & base);
+void Reset_Rebuild();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

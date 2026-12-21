@@ -1089,6 +1089,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Reveal_Techno(type, ini);
 			Delta6::Read_Reload_Techno(type, ini);
 			Delta6::Read_Start_Facing_Techno(type, ini);
+			Delta6::Read_Rebuild_Techno(type, ini);
 			Delta6::Read_Loaner_Techno(type, ini);
 			Delta6::Read_Crash_Spin_Techno(type, ini);
 			Delta6::Read_Guard_Retry_Techno(type, ini);
@@ -1359,6 +1360,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Liberate_Rules(ini);
 			Delta6::Read_Single_Player_Rules(ini);
 			Delta6::Read_AI_Base_Rules(ini);
+			Delta6::Read_Rebuild_Rules(ini);
 			Delta6::Read_Firing_Anim_Rules(ini);
 			Delta6::Read_Extra_Range_Rules(ini);
 			Delta6::Read_No_Threat_Rules(ini);

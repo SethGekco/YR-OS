@@ -2836,7 +2836,7 @@ missed were added to Delta 4's table.
 | Power plant enhancers can affect infantry, vehicles and aircraft (0.6) | tags | planned |
 | Global default value for `Wake.Grapple`, `Wake.Sinking` and `FallingDownDamage.Water` (0.6) | tags | planned |
 | Techno power overrides for AI budgeting (0.6) | tags | planned |
-| Control of AI base plan rebuilding (0.6) | tags | planned |
+| Control of AI base plan rebuilding (0.6) | tags | built 12-21 (delta6rebuild.cpp; BaseClass::NextBuildableIndex: `[AI] AI.BasePlan.Rebuild=` (yes) and a BuildingType's own (the [AI] one when not given): no, a computer's base plan node whose building was put down once (BaseNodeClass::Placed, a preplaced one too) is passed over once that building is gone, both for the next node to build (HouseClass::AI_BaseConstructionUpdate) and for the node a finished building goes to (the base plan kick-out); the first building of a node, repairs and the power and economy nodes the computer adds are as before; the house's lost-yard check (HouseClass::AI_RaiseMoney, its units sent to hunt) sees the plan as gamemd does. Modelled: in a campaign and in other games alike; tests/w17l_basenodes_test.cpp) |
 | AI script action to `10105 Reapir Building at Waypoint` (0.6) | tags | planned |
 | Refine the drawing of the health bar with pip transparency fade (0.6) | tags | planned |
 | Strafing weapon range check customization (0.6) | tags | planned |
