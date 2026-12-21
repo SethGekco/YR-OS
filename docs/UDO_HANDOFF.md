@@ -6098,3 +6098,31 @@ function for function the same as HEAD's. Not in a game.
 **Port:** the two RA2MD.INI reads; Shake_Hidden beside ShakeIsLocal= in
 Detonate; Trail_Hidden in the trail's draw test.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) AutoDeath.AllowLimboed
+
+**Files:** src/library/delta6autodeath.cpp (Read_Owner_Death_Rules,
+Read_Owner_Death_Techno, Limbo_Death_Held), src/library/delta6.h,
+src/library/delta3transports.cpp (Death_Comes);
+tests/delta3transports_test.cpp. Also docs/LIBRARIES.md marks the
+IgnoreRevertOnExit= row, built earlier today with AutoDeath.OnOwnerChange=.
+
+**What:** [CombatDamage] AutoDeath.AllowLimboed= (yes) and a TechnoType's
+own (over it): with no an object in limbo (InLimbo) does not die by
+AutoDeath= while it is there. The places that ask for an object in limbo
+here are LimboDelivery='s buildings (Delta 3's Limbo_Update, which are
+always in limbo, so with no they never auto-die) and any update of an
+object out of the map.
+
+**Judgement calls:** the conditions are still worked out while held, so
+AfterDelay='s countdown starts and runs and an owner-change mark stays: the
+object dies at its first update out of limbo. Delta 4's
+TechnosExist.AllowLimboed= (which counts others) is separate and unchanged.
+
+**Checked:** delta3transports_test: not given, in limbo: due; [CombatDamage]
+no: held in limbo, due on the map; the type's yes over it: due; the type's
+no: held; held in limbo then due once out. Native and win32. No gamemd
+file changed. Not in a game.
+
+**Port:** the readers; `due && !Limbo_Death_Held(techno)` at the end of
+Death_Comes.
+

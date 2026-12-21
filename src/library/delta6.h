@@ -576,6 +576,9 @@ void Owner_Changing(TechnoClass const * techno, HouseClass const * from, HouseCl
 void Reverting_Owner(bool on);
 bool Owner_Change_Due(TechnoClass const * techno);
 void Forget_Owner_Change(TechnoClass const * techno);
+// AutoDeath.AllowLimboed= ([CombatDamage]'s, yes): true when the techno is
+// in limbo and may not die there by AutoDeath= (Delta 3's Death_Comes).
+bool Limbo_Death_Held(TechnoClass const * techno);
 void Reset_Owner_Death();
 
 // Open-topped keys (delta6opentopped.cpp): Locomotor_Holds_Fire (TechnoClass::

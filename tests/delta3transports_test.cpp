@@ -618,6 +618,53 @@ void TestOwnerDeath(HouseClass & house, HouseClass & enemy)
 
 // Library Delta 6 (Phobos 0.5): OpenTopped.AllowFiringIfAttackedByLocomotor=,
 // OpenTransport.RangeBonus=, OpenTransport.DamageMultiplier=.
+// Delta 6 (Phobos 0.5) AutoDeath.AllowLimboed= ([CombatDamage]'s, yes): no
+// death by AutoDeath= while in limbo.
+void TestLimboDeath(HouseClass & house, HouseClass & enemy)
+{
+	InfantryTypeClass & ghost = *new InfantryTypeClass("D6XGHOST"); // kept
+	CCINIClass ini;
+	ini.WriteString("D6XGHOST", "AutoDeath.Behavior", "kill");
+	ini.WriteString("D6XGHOST", "AutoDeath.OnOwnerChange", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&ini);
+		Read(ini, {&ghost});
+	};
+	Defector & man = *new Defector; // kept
+	man.Type = &ghost;
+	man.Owner = &house;
+	Place(man, 12, 10);
+	auto due = [&](Library::Id id, bool inLimbo) {
+		read(id);
+		man.Owner = &house;
+		man.SetOwningHouse(&enemy, false);
+		man.InLimbo = inLimbo;
+		bool const answer = Library::Delta3::Death_Due(&man);
+		man.InLimbo = false;
+		Library::Delta3::Forget_Transport(&man);
+		return answer;
+	};
+	Check("delta6 not given, in limbo: due (yes)", due(Library::Id::Delta6, true));
+	ini.WriteString("CombatDamage", "AutoDeath.AllowLimboed", "no");
+	Check("delta6 [CombatDamage] =no, in limbo: held", !due(Library::Id::Delta6, true));
+	Check("delta6 [CombatDamage] =no, on the map: due", due(Library::Id::Delta6, false));
+	ini.WriteString("D6XGHOST", "AutoDeath.AllowLimboed", "yes");
+	Check("delta6 the type's =yes over it, in limbo: due", due(Library::Id::Delta6, true));
+	ini.WriteString("D6XGHOST", "AutoDeath.AllowLimboed", "no");
+	ini.WriteString("CombatDamage", "AutoDeath.AllowLimboed", "yes");
+	Check("delta6 the type's =no, in limbo: held", !due(Library::Id::Delta6, true));
+	// The mark stays: out of limbo it dies.
+	read(Library::Id::Delta6);
+	man.Owner = &house;
+	man.SetOwningHouse(&enemy, false);
+	man.InLimbo = true;
+	Check("delta6 held while in limbo", !Library::Delta3::Death_Due(&man));
+	man.InLimbo = false;
+	Check("delta6 out of limbo: due", Library::Delta3::Death_Due(&man));
+	Library::Clear();
+}
+
 void TestOpenTopped6()
 {
 	UnitTypeClass & open = *new UnitTypeClass("D6XOPEN");   // kept
@@ -795,6 +842,7 @@ int main()
 	TestAutoFire(house);
 	TestAutoDeath(house);
 	TestOwnerDeath(house, enemy);
+	TestLimboDeath(house, enemy);
 	TestOpenTopped();
 	TestOpenTopped6();
 	Library::Clear();

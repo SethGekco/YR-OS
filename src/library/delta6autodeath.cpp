@@ -13,6 +13,13 @@
 // other change OnOwnerChange=. With IgnoreRevertOnExit= the owner a synced
 // passenger gets back on leaving (Passengers.SyncOwner.RevertOnExit=) is
 // not a change. "Human" is HouseClass::IsControlledByHuman.
+//
+// [TechnoType] AutoDeath.AllowLimboed= ([CombatDamage]'s, yes): with no an
+// object in limbo (InLimbo: a building delivered by LimboDelivery=, one
+// updated while out of the map) does not die by AutoDeath= while it is
+// there (Limbo_Death_Held, asked by Delta 3's Death_Comes); its
+// AfterDelay= still counts down and its other conditions still hold, so it
+// dies once it is out of limbo and updated.
 
 #include "library/delta6.h"
 
@@ -41,6 +48,8 @@ struct Keys
 
 std::unordered_map<TechnoTypeClass const *, Keys> types;
 bool ignoreRevertGeneral = false; // [CombatDamage] AutoDeath.OnOwnerChange.IgnoreRevertOnExit=
+std::unordered_map<TechnoTypeClass const *, bool> limboed; // AutoDeath.AllowLimboed= when given
+bool limboedGeneral = true;       // [CombatDamage] AutoDeath.AllowLimboed=
 std::unordered_set<TechnoClass const *> changed; // owners changed, death due
 bool reverting = false; // Delta 3 giving a synced passenger its owner back
 
@@ -61,6 +70,7 @@ void Read_Owner_Death_Rules(CCINIClass * ini)
 	}
 	ignoreRevertGeneral = ini->ReadBool("CombatDamage", "AutoDeath.OnOwnerChange.IgnoreRevertOnExit",
 		ignoreRevertGeneral);
+	limboedGeneral = ini->ReadBool("CombatDamage", "AutoDeath.AllowLimboed", limboedGeneral);
 }
 
 void Read_Owner_Death_Techno(TechnoTypeClass * type, INIClass * ini)
@@ -69,6 +79,11 @@ void Read_Owner_Death_Techno(TechnoTypeClass * type, INIClass * ini)
 		return;
 	}
 	char const * const section = type->ID;
+	if (Given(ini, section, "AutoDeath.AllowLimboed")) {
+		auto const found = limboed.find(type);
+		limboed[type] = ini->ReadBool(section, "AutoDeath.AllowLimboed",
+			found != limboed.end() ? found->second : limboedGeneral);
+	}
 	if (!Given(ini, section, "AutoDeath.OnOwnerChange") && !Given(ini, section, "AutoDeath.OnOwnerChange.HumanToComputer")
 		&& !Given(ini, section, "AutoDeath.OnOwnerChange.ComputerToHuman")
 		&& !Given(ini, section, "AutoDeath.OnOwnerChange.IgnoreRevertOnExit") && types.find(type) == types.end()) {
@@ -124,10 +139,26 @@ void Forget_Owner_Change(TechnoClass const * techno)
 	}
 }
 
+bool Limbo_Death_Held(TechnoClass const * techno)
+{
+	if (!In_Series() || techno == nullptr || !techno->InLimbo) {
+		return false;
+	}
+	if (!limboed.empty()) {
+		auto const found = limboed.find(techno->GetTechnoType());
+		if (found != limboed.end()) {
+			return !found->second;
+		}
+	}
+	return !limboedGeneral;
+}
+
 void Reset_Owner_Death()
 {
 	types.clear();
 	ignoreRevertGeneral = false;
+	limboed.clear();
+	limboedGeneral = true;
 	changed.clear();
 	reverting = false;
 }

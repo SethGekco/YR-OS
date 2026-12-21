@@ -389,7 +389,8 @@ bool Death_Comes(TechnoClass * techno, Keys const & keys)
 		auto const made = deathDue.try_emplace(techno, Unsorted::CurrentFrame + keys.DeathDelay);
 		due = due || Unsorted::CurrentFrame >= made.first->second;
 	}
-	return due;
+	// Delta 6 (Phobos 0.5): AutoDeath.AllowLimboed=.
+	return due && !Delta6::Limbo_Death_Held(techno);
 }
 
 // A parasite inside its victim lets go as gamemd's ParasiteClass::ExitUnit
