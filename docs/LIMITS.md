@@ -112,8 +112,9 @@ for the community libraries where an extension raised a limit
 
 | Limit | Value | Where | Impact | Raising touches |
 |---|---|---|---|---|
-| Selectable objects on screen | 500 (`TacticalSelectables[500]`) | `tactical/tacticalclass.h` | high: band-box selection in large battles | buffer |
-| Outgoing events | 128 per frame (`EventClass::OutList`) | `event/eventclass.h` | high: big selections' orders get dropped | buffer, format (network) |
+| Selectable objects on screen | 500 (`TacticalSelectables[500]`), filled as the map is drawn (top to bottom); library Performance `UnitLimit=` (YR OS's own; skirmish and campaign): up to 8,192 (`library/performanceunits.cpp`) | `tactical/tacticalclass.h` | high: band-box selection in large battles | buffer |
+| Outgoing events | 128 per frame (`EventClass::OutList`), the rest dropped silently; library Performance `UnitLimit=` (skirmish and campaign): a full OutList handed to DoList (16,384) at once, as each frame does | `event/eventclass.h` | high: big selections' orders get dropped | buffer, format (network) |
+| MegaMission orders carried out | 256 per house per frame (`EventClass::MegaMissionList`), the rest dropped; library Performance `UnitLimit=` (skirmish and campaign): up to 8,192 | `event/eventclass.h`, `event/eventdolist.cpp` | high: once more than 128 orders get through | buffer |
 | Mega-mission targets | 64 x 128 | `event/eventclass.h` | low | buffer |
 | Sync log | 256 frames | `game/synclog.h` | low | buffer |
 | Screen resolutions offered | 640x480, 800x600 and 1024x768 unless `AllowHiResModes` (or the HIRES cheat): then every mode from 640x480 to 4096x4096. Library Gamma 1 (Ares 0.1): always the latter (`library/gamma1tools.cpp`). | `game/optionsdialog.cpp`, `game/videomode.cpp` (Get_Display_Modes) | medium: modern screens (beyond 4096 for very large displays) | logic |

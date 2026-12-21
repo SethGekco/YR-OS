@@ -33,11 +33,15 @@
 // The initializer as OutList's (Count, Head, Tail and each event's first
 // byte zeroed).
 // gamemd 0x4E7F00 EventClass::MegaMissionList initializer (?)
-EventQueue<256> EventClass::MegaMissionList;
+EventQueue<Library::Points ? 0x2000 : 0x100> EventClass::MegaMissionList;
 unsigned EventClass::MegaMissionTargetNum[8 * 8] = {};
 EventTarget EventClass::MegaMissionTargets[8 * 8][128] = {};
 
 namespace {
+
+// MegaMissionList's ring (0xFF: 256 slots; LIBRARY Performance: 8,192 in
+// YR OS's own build).
+int const MegaMask = Library::Points ? 0x1FFF : 0xFF;
 
 // The source file name the string table lookups pass (0x8374A0).
 char const QueueSource[] = "D:\\ra2mdpost\\Queue.CPP";
@@ -256,8 +260,11 @@ int EventClass::Execute_DoList(int players, int houseIndex, void * connections, 
 				Game::Network::LastEventAge = Platform_TimeGetTime() - DoList.Timings[slot]; // 0x8373A0; 0xA70204
 				if (type == EventType::MegaMission) {
 					// Kept for the grouping below (dropped when the queue
-					// holds 256).
-					MegaMissionList.Add(event); // 0xA83ED0, inlined
+					// holds 256). LIBRARY Performance UnitLimit= (YR OS):
+					// as many as the plugin allows.
+					if (!(Library::Points && MegaMissionList.Count >= Library::Performance::Mega_Mission_Limit())) {
+						MegaMissionList.Add(event); // 0xA83ED0, inlined
+					}
 				} else {
 					event.Execute(); // 0x4C6CB0
 				}
@@ -306,7 +313,7 @@ int EventClass::Execute_DoList(int players, int houseIndex, void * connections, 
 		int lastDestination = 0;
 		unsigned char lastDestinationKind = 0;
 		for (int i = 0; i < MegaMissionList.Count; ++i) { // 0xA83ED0, read each time
-			EventClass const & order = MegaMissionList[(MegaMissionList.Head + i) & 0xFF]; // 0xA83ED4
+			EventClass const & order = MegaMissionList[(MegaMissionList.Head + i) & MegaMask]; // 0xA83ED4
 			bool changed = false;
 			if (lastMission != -1) {
 				changed = order.MegaMission.Mission != static_cast<unsigned char>(lastMission) // +0x0C
@@ -335,7 +342,7 @@ int EventClass::Execute_DoList(int players, int houseIndex, void * connections, 
 			if (MegaMissionList.Count == 0) {
 				break;
 			}
-			MegaMissionList.Head = (MegaMissionList.Head + 1) & 0xFF;
+			MegaMissionList.Head = (MegaMissionList.Head + 1) & MegaMask;
 			--MegaMissionList.Count;
 		}
 	}
@@ -355,7 +362,7 @@ unsigned const Taken = 0x8000;
 // The order `index` places behind MegaMissionList's Head.
 EventClass & Order(int index)
 {
-	return At(EventClass::MegaMissionList, (EventClass::MegaMissionList.Head + index) & 0xFF); // 0xA83ED4
+	return At(EventClass::MegaMissionList, (EventClass::MegaMissionList.Head + index) & MegaMask); // 0xA83ED4
 }
 
 // The first order from `first` to `last` (both counted) given by `whom`

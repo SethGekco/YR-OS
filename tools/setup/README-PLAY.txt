@@ -127,6 +127,13 @@ under [Performance] (a full screen game; -WIN keeps DirectDraw):
     Effects=Vibrance:40, Sharpen:30, Bloom:25, FXAA:50
     WorldEffects=60       ; smoke, dust, sparks, weather, ... 1 to 100
     Weather=Auto          ; None, Auto, Rain, Snow, Hail or Storm
+    UnitLimit=4096        ; units selected and ordered at once, 500 to 8192
+
+UnitLimit= raises the original's limits on how many units can be
+selected at once (500 on screen), how many orders one frame sends (128;
+with more units selected the rest did not move) and how many a frame
+carries out (256), in skirmish and campaign games. 0 keeps the
+original's; online games always keep them.
 
 Effects are run by the graphics card on the finished picture, in the
 order written; each may have a strength from 0 to 100 after a colon.

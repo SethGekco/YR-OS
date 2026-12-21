@@ -7,6 +7,7 @@
 // main loop's (Game::MainLoop: the frame timer, the draws, Frame_Wait)
 // and the speed sliders' (GameControlsDialog, the skirmish dialog) are
 // checked by reading the code, not run.
+#include "event/eventclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
@@ -15,6 +16,7 @@
 #include "library/library.h"
 #include "library/performance.h"
 #include "session/sessionclass.h"
+#include "tactical/tacticalclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -225,6 +227,102 @@ void TestHooks()
 	Game::IsActive = savedActive;
 }
 
+// UnitLimit= (performanceunits.cpp): the three limits raised in a
+// skirmish or campaign, the original's in a network game, without the
+// plugin and with UnitLimit=0.
+void TestUnits()
+{
+	Library::Clear();
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	Check("units unchosen: the original's", P::Selectable_Limit() == 500 && P::Mega_Mission_Limit() == 256);
+	Library::Select(Library::Id::Performance);
+	INIClass ini;
+	P::Load_Settings(ini, 3);
+	Check("units: 4,096 by default", P::Unit_Limit() == 4096 && P::Selectable_Limit() == 4096
+		&& P::Mega_Mission_Limit() == 4096);
+	ini.WriteInteger("Performance", "UnitLimit", 100, false);
+	P::Load_Settings(ini, 3);
+	Check("units: at least 500", P::Unit_Limit() == 500 && P::Selectable_Limit() == 500 && P::Mega_Mission_Limit() == 500);
+	ini.WriteInteger("Performance", "UnitLimit", 20000, false);
+	P::Load_Settings(ini, 3);
+	Check("units: at most 8,192", P::Unit_Limit() == 8192 && P::Selectable_Limit() == 8192
+		&& P::Mega_Mission_Limit() == 8192);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::LAN);
+	Check("units, a network game: the original's", P::Selectable_Limit() == 500 && P::Mega_Mission_Limit() == 256);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Campaign);
+	Check("units, a campaign: raised", P::Selectable_Limit() == 8192);
+	ini.WriteInteger("Performance", "UnitLimit", 0, false);
+	P::Load_Settings(ini, 3);
+	Check("units: 0 is the original's", P::Unit_Limit() == 0 && P::Selectable_Limit() == 500
+		&& P::Mega_Mission_Limit() == 256);
+	ini.WriteInteger("Performance", "UnitLimit", 1000, false);
+	P::Load_Settings(ini, 3);
+
+	// The objects on screen: 1,000 kept, then none; 500 in a network game.
+	static TacticalClass tactical{};
+	alignas(16) static unsigned char dummy[64] = {};
+	ObjectClass * const object = reinterpret_cast<ObjectClass *>(dummy);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	tactical.SelectableCount = 0;
+	int kept = 0;
+	for (int i = 0; i < 1200; ++i) {
+		kept += tactical.AddSelectable(object, 0, 0) ? 1 : 0;
+	}
+	Check("selectable: 1,000 on screen", kept == 1000 && tactical.SelectableCount == 1000);
+	// Its death clears every entry in use, past the 500th too.
+	tactical.PointerExpired(reinterpret_cast<AbstractClass *>(dummy), true);
+	bool cleared = true;
+	for (int i = 0; i < 1000; ++i) {
+		cleared = cleared && TacticalClass::TacticalSelectables[i].Object == nullptr;
+	}
+	Check("selectable: a death clears all 1,000", cleared);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::LAN);
+	tactical.SelectableCount = 0;
+	kept = 0;
+	for (int i = 0; i < 600; ++i) {
+		kept += tactical.AddSelectable(object, 0, 0) ? 1 : 0;
+	}
+	Check("selectable, a network game: 500", kept == 500 && tactical.SelectableCount == 500);
+	tactical.SelectableCount = 0;
+
+	// Orders: OutList hands its events to DoList when full (the executed
+	// bit cleared), none dropped; in a network game, or while a recording
+	// plays back, the 128 and no more.
+	auto empty = [] {
+		EventClass::OutList.Count = EventClass::OutList.Head = EventClass::OutList.Tail = 0;
+		EventClass::DoList.Count = EventClass::DoList.Head = EventClass::DoList.Tail = 0;
+	};
+	EventClass order(0, EventType::MegaMission);
+	std::memset(order.DataBuffer, 0, sizeof(order.DataBuffer));
+	reinterpret_cast<unsigned char *>(&order)[1] |= 1; // marked executed
+	auto send = [&order](int count) {
+		int queued = 0;
+		for (int i = 0; i < count; ++i) {
+			queued += EventClass::OutList.Add(order) ? 1 : 0;
+		}
+		return queued;
+	};
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	empty();
+	Check("orders: 300 queued", send(300) == 300);
+	Check("orders: 256 handed to DoList, 44 left", EventClass::DoList.Count == 256 && EventClass::OutList.Count == 44
+		&& (EventClass::DoList[0].DataBuffer[0] == order.DataBuffer[0])
+		&& (reinterpret_cast<unsigned char const *>(&EventClass::DoList[0])[1] & 1) == 0);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::LAN);
+	empty();
+	Check("orders, a network game: 128", send(300) == 128 && EventClass::DoList.Count == 0);
+	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
+	Unsorted::RecordingFlag = 2;
+	empty();
+	Check("orders, a recording played back: 128", send(300) == 128 && EventClass::DoList.Count == 0);
+	Unsorted::RecordingFlag = 0;
+	Library::Clear();
+	empty();
+	Check("orders unchosen: 128", send(300) == 128 && EventClass::DoList.Count == 0);
+	empty();
+	SessionClass::Instance.GameMode = 0;
+}
+
 } // namespace
 
 int main()
@@ -234,6 +332,7 @@ int main()
 	TestDraws();
 	TestFill();
 	TestHooks();
+	TestUnits();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -258,6 +258,40 @@ game's own formats (maps, saves, the network protocol), not of memory or
 the processor. [docs/LIMITS.md](LIMITS.md) lists them for engines that
 change the formats; this plugin does not.
 
+**More units at once.** The original game has three limits that bite
+in big battles, and in a skirmish or campaign this plugin raises all
+three to `UnitLimit=` (4,096 by default; at most 8,192; 0 keeps the
+original's):
+
+- **Selecting.** Only the first 500 objects drawn on screen can be
+  picked, by a band box, a type selection or a click. The map is drawn
+  top to bottom, so with more on screen the lower part could not be
+  selected.
+- **Giving orders.** One frame sends at most 128 orders, and the rest
+  are dropped without a word: with 300 units selected, a move order
+  reached only the first 128 (the ones highest on screen), and the
+  others stayed put. With the plugin a full order queue is handed on at
+  once (the game's own event list holds 16,384), so every selected unit
+  gets the order.
+- **Carrying them out.** A player's move and attack orders are carried
+  out at most 256 a frame, the rest dropped. With the plugin up to
+  `UnitLimit=` are, and they still move as one group, each unit
+  given its own cell around the destination.
+
+The engine has no other limit on how many units move or follow orders
+at the same time. A very large group takes longer to sort into its
+cells in the frame the order arrives (each unit is compared with the
+others).
+
+Network games keep the original's 500, 128 and 256: every player's
+computer must carry out the same orders, and a player on the original
+game would drop what this one keeps.
+
+```ini
+[Performance]
+UnitLimit=4096    ; 500 to 8192; 0: the original's limits
+```
+
 **Archives in memory.** `PreloadArchives=` is how many megabytes of the
 game's archives (its `.mix` files) the plugin reads into memory as the
 game opens them, so that what the game reads later comes from memory,

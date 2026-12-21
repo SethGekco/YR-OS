@@ -66,14 +66,20 @@ struct Member : Vehicle
 int const KindCell = 11;
 int const KindAbstract = 52;
 
-// MegaMissionList from slot 250 (the ring wraps): one order per unit, to
+// MegaMissionList's ring: 256 slots as in the executable, 8,192 in YR OS's
+// own build (library Performance UnitLimit=); the orders start 6 short of
+// its end so that they wrap.
+constexpr int Ring = static_cast<int>(sizeof(EventClass::MegaMissionList.Timings) / sizeof(unsigned));
+constexpr int Start = Ring - 6;
+
+// MegaMissionList from slot Start (the ring wraps): one order per unit, to
 // `destination`.
 void Orders(std::vector<EventTarget> const & whom, EventTarget destination)
 {
-	EventQueue<256> & list = EventClass::MegaMissionList;
-	list.Head = 250;
+	auto & list = EventClass::MegaMissionList;
+	list.Head = Start;
 	list.Count = static_cast<int>(whom.size());
-	list.Tail = (250 + list.Count) & 0xFF;
+	list.Tail = (Start + list.Count) & (Ring - 1);
 	for (std::size_t i = 0; i < whom.size(); ++i) {
 		EventClass event(0, EventType::MegaMission);
 		std::memset(event.DataBuffer, 0, sizeof(event.DataBuffer));
@@ -81,7 +87,7 @@ void Orders(std::vector<EventTarget> const & whom, EventTarget destination)
 		event.MegaMission.Mission = 2;
 		event.MegaMission.Target = EventTarget{0, 0};
 		event.MegaMission.Destination = destination;
-		std::memcpy(list.List[(250 + i) & 0xFF], &event, sizeof(event));
+		std::memcpy(list.List[(Start + static_cast<int>(i)) & (Ring - 1)], &event, sizeof(event));
 	}
 }
 
@@ -97,7 +103,7 @@ EventTarget Of(AbstractClass const & object)
 
 EventClass const & Order(int index)
 {
-	return EventClass::MegaMissionList[(250 + index) & 0xFF];
+	return EventClass::MegaMissionList[(Start + index) & (Ring - 1)];
 }
 
 bool GoesTo(int index, int x, int y)

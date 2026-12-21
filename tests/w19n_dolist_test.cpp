@@ -33,6 +33,9 @@
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "event/eventclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
+#include "library/performance.h"
 #include "game/game.h"
 #include "game/gametime.h"
 #include "game/globals.h"
@@ -324,8 +327,11 @@ void TestMegaMissions()
 	Fresh();
 	Fill({Mega(0, 50, 5, 1, Here, 0), Mega(0, 50, 5, 1, Here, 1), Mega(0, 50, 5, 2, Here, 2), Mega(0, 50, 1, 2, Here, 3),
 		Mega(0, 50, 1, 2, Here, 4), Mega(0, 50, 1, 2, Here, 5), Make(0, EventType::Options, 50)});
-	EventClass::MegaMissionList.Head = 250;
-	EventClass::MegaMissionList.Tail = 250;
+	// Six short of the ring's end (256 slots; 8,192 in YR OS's own build,
+	// library Performance), so that the orders wrap.
+	int const ring = static_cast<int>(sizeof(EventClass::MegaMissionList.Timings) / sizeof(unsigned));
+	EventClass::MegaMissionList.Head = ring - 6;
+	EventClass::MegaMissionList.Tail = ring - 6;
 	Check("megamission: answered 1", Run() == 1);
 	Check("megamission: the groups", Asked == (std::vector<int>{0, 1, 3, 4, 5}));
 	Check("megamission: all six in the queue then", GroupQueueCount == 6);
@@ -351,6 +357,34 @@ void TestMegaMissions()
 	Fill({Mega(0, 50, 5, 1, Here, 0)});
 	Run();
 	Check("megamission: one order, no group", Asked.empty() && EventClass::MegaMissionList.Count == 0);
+
+	// 300 orders of one run: 256 kept for the group (the rest dropped);
+	// LIBRARY Performance UnitLimit= (YR OS): all 300 in a campaign or
+	// skirmish, 256 with UnitLimit=0.
+	std::vector<EventClass> many;
+	for (int i = 0; i < 300; ++i) {
+		many.push_back(Mega(0, 50, 5, 1, Here, i % 6));
+	}
+	Fresh();
+	Fill(many);
+	Run();
+	Check("megamission: 300 orders, 256 kept", GroupQueueCount == 256 && EventClass::MegaMissionList.Count == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Performance);
+	CCINIClass settings;
+	Library::Performance::Load_Settings(settings, 3);
+	Fresh();
+	Fill(many);
+	Run();
+	Check("performance: 300 orders, all kept", GroupQueueCount == 300 && Asked.size() == 300
+		&& EventClass::MegaMissionList.Count == 0);
+	settings.WriteInteger("Performance", "UnitLimit", 0, false);
+	Library::Performance::Load_Settings(settings, 3);
+	Fresh();
+	Fill(many);
+	Run();
+	Check("performance, UnitLimit=0: 256 kept", GroupQueueCount == 256);
+	Library::Clear();
 
 	for (int i = 0; i < 6; ++i) {
 		TargetIndex.Remove_Index(soldiers[i].UniqueID);

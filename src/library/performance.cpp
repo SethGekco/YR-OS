@@ -199,6 +199,7 @@ void Reset()
 	lastY = -1;
 	// The renderer and the helper threads (performancegpu.cpp).
 	Gpu_Shutdown();
+	Reset_Units(); // performanceunits.cpp
 }
 
 bool Chosen()
@@ -257,6 +258,7 @@ void Load_Settings(INIClass & ini, int speed)
 	renderFPS = render == 0 ? 0 : Clamp(render, 30, 1000);
 	int const busy = ini.ReadInteger("Performance", "BusyRenderFPS", DefaultBusyRenderFPS);
 	busyRenderFPS = busy == 0 ? 0 : Clamp(busy, 30, 1000);
+	Read_Unit_Limit(ini); // performanceunits.cpp
 }
 
 void Save_Settings(INIClass & ini)

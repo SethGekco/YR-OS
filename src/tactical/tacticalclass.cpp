@@ -14,6 +14,7 @@
 #include "game/globals.h"
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
+#include "library/performance.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "swizzle/swizzlemanagerclass.h"
@@ -24,7 +25,7 @@
 
 #include <cstring>
 
-TacticalSelectableStruct TacticalClass::TacticalSelectables[500];
+TacticalSelectableStruct TacticalClass::TacticalSelectables[Library::Points ? 8192 : 500];
 RectangleStruct TacticalClass::view_bound = {0, 0, 0, 0};
 TacticalClass * TacticalClass::Instance = nullptr;
 double & TacticalClass::HeightToPixelFactor = InitialValues::g_b0cd48;
@@ -338,9 +339,21 @@ void TacticalClass::RegisterDirtyArea(RectangleStruct rect, bool alpha)
 void TacticalClass::PointerExpired(AbstractClass * object, bool removed)
 {
 	(void)removed; // not read
-	for (TacticalSelectableStruct & entry : TacticalSelectables) {
-		if (static_cast<AbstractClass *>(entry.Object) == object) {
-			entry.Object = nullptr;
+	if constexpr (Library::Points) {
+		// LIBRARY Performance UnitLimit= (YR OS): the entries in use, or
+		// the original's 500, of the larger list (those past them are not
+		// read before they are filled again).
+		int const swept = SelectableCount > 500 ? SelectableCount : 500;
+		for (int i = 0; i < swept; ++i) {
+			if (static_cast<AbstractClass *>(TacticalSelectables[i].Object) == object) {
+				TacticalSelectables[i].Object = nullptr;
+			}
+		}
+	} else {
+		for (TacticalSelectableStruct & entry : TacticalSelectables) {
+			if (static_cast<AbstractClass *>(entry.Object) == object) {
+				entry.Object = nullptr;
+			}
 		}
 	}
 	DisplayClass & display = DisplayClass::Instance;
@@ -955,7 +968,8 @@ ObjectClass * TacticalClass::GetSelectable(int index)
 // gamemd 0x6D9EF0 TacticalClass::AddSelectable(ObjectClass *, int, int)
 bool TacticalClass::AddSelectable(ObjectClass * object, int x, int y)
 {
-	if (SelectableCount == 500) { // +0xDB0
+	// LIBRARY Performance UnitLimit= (YR OS): as many as the plugin allows.
+	if (Library::Points ? SelectableCount >= Library::Performance::Selectable_Limit() : SelectableCount == 500) { // +0xDB0
 		return false;
 	}
 	if (x < -32 || x > DSurface::ViewBounds.Width + 32 || y < -32 || y > DSurface::ViewBounds.Height + 32) { // 0x886FA8, 0x886FAC

@@ -33,6 +33,16 @@ the section of that version into the release's text on GitHub.
   key. Only the picture changes: online games stay in step whatever each
   player sets. See "World effects" in `docs/PLUGINS.md`. Run under Wine
   with software OpenGL only.
+- `Performance` lifts the original's limits on large armies in skirmish
+  and campaign games: `UnitLimit=` (4,096 by default, up to 8,192; 0
+  keeps the original's) in `[Performance]` is how many objects on
+  screen can be selected (the original's 500, so the lower part of a
+  crowded screen could not be picked), and how many units an order
+  reaches (with more than 128 selected the original dropped the rest
+  without a word, and only the units highest on screen moved) and is
+  carried out for in one frame (the original's 256). Online games keep
+  the original's limits. See "More units at once" in
+  `docs/PLUGINS.md`. Tested by the unit tests, not yet in a game.
 - The freeze recorder (`OPENYR_RECORD=`, which the Linux launcher sets)
   also writes a dump when the game crashes: the exception, where it
   happened and every thread's stack. `OPENYR_RECORD_RATE=` (up to 1,000

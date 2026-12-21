@@ -48,7 +48,7 @@ documentation, never from its code. Each change has its own row in
 | `Delta6` | Phobos 0.5 (unfinished) | 115 | 398: 397 of 0.5's changes not built yet, and 1 open | No |
 | Kratos (`Epsilon`) | Kratos | none yet | all; next after Phobos | No |
 | `LiveRules` | YR OS's own: change the mod while playing | built: reloads the rules and art files when they are saved or on a key | network games never reload | No |
-| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, drawing paced apart from the game's ticks | built: the speeds, the clock, the draw cap and the fast fills, in skirmish and campaign; the OpenGL renderer (`Renderer=OpenGL`, full screen) and helper threads; archives kept in memory (`PreloadArchives=`); a glow on laser beams (`LaserGlow=`, OpenGL only) | network games keep the original's speeds; run in a no-input AI skirmish under Wine (over 1,300 ticks a second at speed 21), the sliders not run; the renderer run under Wine with software OpenGL only (movies, menus, a skirmish), not on Windows or a graphics card; the archives read into memory under Wine (690 MB, a skirmish); the glow seen under Wine with test lines only, not on a real beam | No |
+| `Performance` | YR OS's own, from Udo's Revenge: 21 game speeds, drawing paced apart from the game's ticks | built: the speeds, the clock, the draw cap and the fast fills, in skirmish and campaign; the OpenGL renderer (`Renderer=OpenGL`, full screen) and helper threads; archives kept in memory (`PreloadArchives=`); a glow on laser beams (`LaserGlow=`, OpenGL only); picture and world effects (`Effects=`, `WorldEffects=`, OpenGL only); more units selected and ordered at once (`UnitLimit=`: 500 on screen, 128 orders a frame and 256 carried out a frame raised to 4,096 by default) | network games keep the original's speeds and unit limits; `UnitLimit=` by unit tests only, not in a game; run in a no-input AI skirmish under Wine (over 1,300 ticks a second at speed 21), the sliders not run; the renderer run under Wine with software OpenGL only (movies, menus, a skirmish), not on Windows or a graphics card; the archives read into memory under Wine (690 MB, a skirmish); the glow seen under Wine with test lines only, not on a real beam | No |
 
 What "built" means: the change is in the code, a test checks the
 decision it makes (a value read, a target picked, a cursor shown), and
@@ -60,6 +60,19 @@ only a person can judge (how it looks, sounds or plays) are listed in
 Not included:
 
 - **Kratos** (Kratos Lite and KratosPP): planned after Phobos.
+- **Game options plugin** (planned 12-21, to start once Performance and
+  Phobos/Kratos are finished): CnCNet-style toggle boxes and drop-down
+  menus on the skirmish screen, each able to change `rulesmd.ini`,
+  `artmd.ini` and virtually any other INI's entries, with the player
+  choosing whether they override the map's entries; the same on the
+  campaign screen, changing that campaign without touching other saved
+  games. The owner's words (12-21): "Cncnet has really good features for
+  customizing skirmish toggleable boxes and drop down menus. I would like
+  that as a plug-in for the in game skirmish screen. Make it also usable
+  for campaign screen too and actually impact the campaign without
+  impacting other saves. Have the skirmish items all support rulesmd.ini
+  entries, artmd.ini entries, and virtually any other .ini entries. Allow
+  player to define if they override map entries."
 - **YR Dynamic Patcher** mods: they ship C# scripts that patch the
   original program while it runs. YR OS cannot run those. Its own
   `LiveRules` plugin (above) covers the common use, changing a mod's

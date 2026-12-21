@@ -4,7 +4,7 @@
 // EventClass::Print_Late, the late event's report to the compiled-out log
 // (which leaves everything as it was). Expected values by hand from the
 // disassembly: the range is counted from the Head, both ends included,
-// the slots wrap at 256, the queue's Count is not read; RTTI then ID must
+// the slots wrap at the ring's end, the queue's Count is not read; RTTI then ID must
 // match; the first match only gets the destination's five bytes.
 // VERIFIES 0x64CD30
 // VERIFIES 0x652070
@@ -27,29 +27,35 @@ void Check(char const * what, bool ok)
 	}
 }
 
-EventQueue<256> & List()
+// MegaMissionList's ring: 256 slots as in the executable, 8,192 in YR OS's
+// own build (library Performance UnitLimit=); the orders start 6 short of
+// its end so that they wrap.
+constexpr int Ring = static_cast<int>(sizeof(EventClass::MegaMissionList.Timings) / sizeof(unsigned));
+constexpr int Start = Ring - 6;
+
+decltype(EventClass::MegaMissionList) & List()
 {
 	return EventClass::MegaMissionList;
 }
 
 EventClass & Slot(int slot)
 {
-	return *reinterpret_cast<EventClass *>(List().List[slot & 0xFF]);
+	return *reinterpret_cast<EventClass *>(List().List[slot & (Ring - 1)]);
 }
 
-// The order `index` places behind the Head (250).
+// The order `index` places behind the Head (Start).
 EventClass & Order(int index)
 {
-	return Slot(250 + index);
+	return Slot(Start + index);
 }
 
-// Ten orders from slot 250 (so 6 .. 9 wrap to 0 .. 3), each to the cell
+// Ten orders from slot Start (so 6 .. 9 wrap to 0 .. 3), each to the cell
 // target {1000 + index, 11}; whoms 100 + index of kind 52, but 7 and 8 the
 // same object (200) and 9 an ID of another kind (300 of kind 11).
 void Fill()
 {
 	std::memset(List().List, 0, sizeof(List().List));
-	List().Head = 250;
+	List().Head = Start;
 	List().Count = 10;
 	List().Tail = 4;
 	for (int i = 0; i < 10; ++i) {
@@ -136,7 +142,7 @@ void TestRedirect()
 		&& Order(2).Type == EventType::MegaMission);
 	// The start counted from the Head: another Head moves the range.
 	Fill();
-	List().Head = 251;
+	List().Head = Start + 1;
 	EventClass::Redirect_MegaMission(0, 0, Target(100, 52), &to);
 	Check("redirect: from the Head", OthersKept(-1));
 	EventClass::Redirect_MegaMission(0, 0, Target(101, 52), &to);

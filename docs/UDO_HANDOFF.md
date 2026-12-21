@@ -6602,3 +6602,70 @@ gamemd's own decision point, so Udo's Revenge can take them as they are.
 for `WorldEffects=`, `Weather=` and `Wind=` (built 12-20, entry above);
 it now has one, from the 12-20 entry and docs/PLUGINS.md. No code
 changed. **Port:** nothing.
+
+## 2026-12-21: Performance: more units at once (UnitLimit=)
+
+**Files:** src/library/performanceunits.cpp (new), performance.h,
+performance.cpp (Load_Settings reads the key, Reset puts it back);
+src/event/eventclass.h (EventQueue::Add, MegaMissionList's size),
+src/event/eventdolist.cpp (the MegaMission orders kept, the ring's
+mask), src/tactical/tacticalclass.h and .cpp (TacticalSelectables'
+size, AddSelectable, PointerExpired); tests performance_test,
+w19n_dolist_test, w19n_megagroup_test, w25a_f1b_events_test; docs
+PLUGINS.md ("More units at once"), LIMITS.md, LIBRARIES.md,
+tools/setup/README-PLAY.txt.
+
+**What:** the owner asked for more units to be selectable, to take a
+command and to move and follow commands at once. RA2MD.INI
+`[Performance] UnitLimit=` (4,096; 0 or less: the original's; otherwise
+500 to 8,192), in a skirmish or campaign game:
+- AddSelectable keeps up to UnitLimit objects on screen (the original's
+  500, filled top to bottom as the map is drawn: band boxes, type
+  selection and clicks read only that list).
+- EventQueue::Add on a full OutList (128) first hands its events to
+  DoList, exactly as Game::Process_Events does every frame in these
+  games (IsExecuted cleared, appended with the time, taken off), so no
+  order is dropped short of DoList's 16,384. The original drops them
+  silently: with more than 128 units selected only the first 128 (the
+  highest on screen) moved.
+- Execute_DoList keeps up to UnitLimit MegaMission orders a house
+  carries out in a frame (the original's 256), and Group_MegaMissions
+  takes them as one group.
+TacticalSelectables and MegaMissionList hold 8,192 in YR OS's own build
+(`Library::Points ? 8192 : 500`, `? 0x2000 : 0x100`); PointerExpired
+sweeps the entries in use (at least 500), not the whole 8,192. No other
+limit stops units moving or following orders together (path searches
+are per unit; see docs/LIMITS.md).
+
+**Judgement calls:**
+- One key for the three limits, each at least the original's.
+- Network games keep 500, 128 and 256: each computer carries out the
+  orders it receives, and a peer on the original game would drop what
+  this one keeps (a desync). Selection alone would be safe there; it
+  stays with the others so the plugin's rule stays "local games only".
+- A recording played back keeps its own events (OutList is not handed
+  on, as Process_Events does not then).
+- Group_MegaMissions is quadratic in the group's size (Redirect and the
+  same-cell pass); 4,096 as the default keeps one order's frame short.
+
+**Checked:** performance_test, w19n_dolist_test, w19n_megagroup_test,
+w25a_f1b_events_test and 12 tests of events, clicks, selection and the
+main loop (w15g_tacticalscan, w12a_veinhole, w15l_displayaction,
+w16a_clicks, w18u_typeselect, w20a_nav, w27b10_typeselecting,
+w18a_events (native only, as before), w19n_netevents, w17n_mainloop,
+w8u_destructor, w8u_misc), native and win32. VC6 byte-match: eventdolist,
+tacticalclass, gameoptionsdialog (OutList's Add) and eventclass the same;
+netqueue, mainloop, footclick and displayaction differ only in
+renumbered local labels (the bytes are the same). Not run in a game: no
+band box over 500 units, no order to more than 128 tried.
+
+Also in this commit: docs/STATUS.md lists a planned plugin (the owner,
+12-21, to start after Performance and Phobos/Kratos): CnCNet-style
+skirmish toggles and drop-downs changing any INI's entries, optionally
+over the map's, and the same on the campaign screen for that campaign
+only. Nothing of it is built.
+
+**Port:** Udo's Revenge has the same three limits wherever it keeps
+gamemd's 500-entry selectables list, its 128-event OutList and its
+256-order MegaMission list. The hand-over of a full OutList is the
+least invasive part to take: it changes nothing until the list is full.

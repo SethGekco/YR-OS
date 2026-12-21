@@ -105,6 +105,22 @@ char const * Fill_Kind();
 // 20): "1" to "21 MAX".
 char16_t const * Level_Label(int position);
 
+// More units at once (performanceunits.cpp): RA2MD.INI [Performance]
+// UnitLimit= (4,096; 0: the original's) read by Load_Settings, back to
+// its default with Reset. In a skirmish or campaign game Selectable_Limit
+// is the objects on screen TacticalClass::AddSelectable keeps (500
+// otherwise), Mega_Mission_Limit the MegaMission orders a house carries
+// out in one frame (EventClass::Execute_DoList; 256 otherwise), and
+// Out_List_Full (EventQueue::Add finding `queue` full) hands
+// EventClass::OutList's events to DoList, as Game::Process_Events does,
+// and answers whether there is room now (false for another queue, a
+// network game or a recording played back).
+void Read_Unit_Limit(INIClass & ini);
+void Reset_Units();
+int Unit_Limit();
+int Selectable_Limit();
+int Mega_Mission_Limit();
+bool Out_List_Full(void const * queue);
 // Tests: the clock in nanoseconds (null: the system's steady clock).
 extern long long (*ClockHandler)();
 

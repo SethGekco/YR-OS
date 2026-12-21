@@ -2,6 +2,8 @@
 
 #include "abstract/abstractclass.h"
 #include "core/basicstructures.h"
+#include "library/library.h"
+#include "library/performance.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/time.h"
 
@@ -301,8 +303,10 @@ public:
 	// YRpp MegaMissionList (a QueueClass<EventClass, 256>): the MegaMission
 	// events of the house being executed, kept by Execute_DoList for the
 	// grouping. Count at 0xA83ED0, Head 0xA83ED4, Tail 0xA83ED8, the events
-	// from 0xA83EDC, their times from 0xA8ADDC.
-	static EventQueue<256> MegaMissionList;
+	// from 0xA83EDC, their times from 0xA8ADDC. LIBRARY Performance
+	// UnitLimit= (YR OS): 8,192 in YR OS's own build, as many kept as the
+	// plugin allows (256 without it, or in a network game).
+	static EventQueue<Library::Points ? 0x2000 : 0x100> MegaMissionList;
 
 	// YRpp's names (wave 19a): the receiving side of the MegaMission run
 	// cache (NetQueue::Run_Cache is the sending side's), by the sending
@@ -609,7 +613,9 @@ struct EventQueue
 	// gamemd 0x4F1AA0 EventQueue<128>::Add(EventClass const &)
 	bool Add(EventClass const & event)
 	{
-		if (Count >= Size) {
+		// LIBRARY Performance UnitLimit= (YR OS): a full OutList in a
+		// skirmish or campaign hands its events to DoList first.
+		if (Count >= Size && !(Library::Points && Size == 128 && Library::Performance::Out_List_Full(this))) {
 			return false;
 		}
 		std::memcpy(List[Tail], &event, sizeof(EventClass));

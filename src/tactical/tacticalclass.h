@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "graphics/matrix3d.h"
+#include "library/library.h"
 #include "runtime/structures.h"
 #include "runtime/timer.h"
 
@@ -180,8 +181,10 @@ public:
 	void RegisterCellAsVisible(CellClass * cell);
 
 	// The objects drawn this frame and where (YRpp Unsorted.h:
-	// TacticalSelectables, 500 entries at 0xB0CEC8).
-	static TacticalSelectableStruct TacticalSelectables[500]; // 0xB0CEC8
+	// TacticalSelectables, 500 entries at 0xB0CEC8). LIBRARY Performance
+	// UnitLimit= (YR OS): 8,192 in YR OS's own build, as many filled as the
+	// plugin allows (500 without it, or in a network game).
+	static TacticalSelectableStruct TacticalSelectables[Library::Points ? 8192 : 500]; // 0xB0CEC8
 
 	// YRpp SetTacticalPosition: centres the view on `coords`. The map
 	// pixel of the position is X = (x * 60 / 2 + y * -60 / 2) / 256 and
