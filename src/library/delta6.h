@@ -582,12 +582,15 @@ bool Limbo_Death_Held(TechnoClass const * techno);
 void Reset_Owner_Death();
 
 // Open-topped keys (delta6opentopped.cpp): Locomotor_Holds_Fire (TechnoClass::
-// GetFireError) for OpenTopped.AllowFiringIfAttackedByLocomotor=; the
+// GetFireError) for OpenTopped.AllowFiringIfAttackedByLocomotor=;
+// Moving_Holds_Fire (the same) for OpenTopped.FireWhileMoving=,
+// OpenTransport.FireWhileMoving= and the weapon's FireWhileMoving=; the
 // passenger's OpenTransport.RangeBonus= and .DamageMultiplier=, taken by
 // Delta 3's Open_Range_Bonus and Open_Damage_Multiplier.
 void Read_Open_Rules(CCINIClass * ini);
 void Read_Open_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Locomotor_Holds_Fire(TechnoClass const * passenger);
+bool Moving_Holds_Fire(TechnoClass const * passenger, WeaponTypeClass const * weapon);
 int Passenger_Range_Bonus(TechnoClass const * passenger);
 double Passenger_Damage_Multiplier(TechnoClass const * passenger);
 void Reset_Open();

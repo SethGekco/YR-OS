@@ -176,6 +176,56 @@ void TestLocomotorHold(Things & t)
 	Library::Clear();
 }
 
+// Delta 6 (Phobos 0.5): OpenTopped.FireWhileMoving= (the transport's),
+// OpenTransport.FireWhileMoving= (the passenger's) and the weapon's
+// FireWhileMoving= all yes for a passenger to fire out of a moving transport.
+void TestMovingHold(Things & t)
+{
+	Arm(t);
+	WeaponTypeClass & rifle = Weapon(t, "D6XMRIFLE");
+	rifle.FireInTransport = true;
+	t.Type.Weapon[0].WeaponType = &rifle;
+	t.Type.Weapon[1].WeaponType = nullptr;
+	UnitTypeClass & bus = *new UnitTypeClass("D6XMBUS"); // kept
+	bus.OpenTopped = true;
+	FakeUnit & carrier = *new FakeUnit; // kept
+	carrier.Type = &bus;
+	carrier.Owner = &t.House;
+	t.Unit.InOpenToppedTransport = true;
+	t.Unit.Transporter = &carrier;
+	carrier.Destination = &t.Target;
+	CCINIClass ini;
+	auto fire = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(&bus, &ini);
+		Library::Read_Techno_Type(&t.Type, &ini);
+		return t.Unit.TechnoClass::GetFireError(&t.Target, 0, false);
+	};
+	rifle.FireWhileMoving = false;
+	CheckIs("delta5: the weapon's FireWhileMoving=no, moving: fires (gamemd)", fire(Library::Id::Delta5), 0);
+	CheckIs("delta6: the weapon's no, moving: illegal (the fix)", fire(Library::Id::Delta6), 5);
+	rifle.FireWhileMoving = true;
+	CheckIs("delta6: all yes, moving: fires", fire(Library::Id::Delta6), 0);
+	ini.WriteString("D6XMBUS", "OpenTopped.FireWhileMoving", "no");
+	CheckIs("delta6 the transport's no, moving: illegal", fire(Library::Id::Delta6), 5);
+	carrier.Destination = nullptr;
+	CheckIs("delta6 the transport's no, standing: fires", fire(Library::Id::Delta6), 0);
+	carrier.Destination = &t.Target;
+	ini.WriteString("D6XMBUS", "OpenTopped.FireWhileMoving", "");
+	ini.WriteString("General", "OpenTransport.FireWhileMoving", "no");
+	CheckIs("delta6 [General] OpenTransport no: illegal", fire(Library::Id::Delta6), 5);
+	ini.WriteString(t.Type.ID, "OpenTransport.FireWhileMoving", "yes");
+	CheckIs("delta6 the passenger's yes over it: fires", fire(Library::Id::Delta6), 0);
+	ini.WriteString(t.Type.ID, "OpenTransport.FireWhileMoving", "");
+	ini.WriteString("General", "OpenTransport.FireWhileMoving", "");
+	carrier.Destination = nullptr;
+	t.Unit.InOpenToppedTransport = false;
+	t.Unit.Transporter = nullptr;
+	t.Type.Weapon[0].WeaponType = nullptr;
+	Library::Clear();
+}
+
 void TestFilter(World & world, Things & t)
 {
 	Arm(t);
@@ -445,6 +495,7 @@ int main()
 	Things * const things = new Things;
 	TestFilter(world, *things);
 	TestLocomotorHold(*things);
+	TestMovingHold(*things);
 	TestBurst(*things);
 	TestArea(world, *things);
 	TestFeedback(*things);

@@ -6126,3 +6126,32 @@ file changed. Not in a game.
 **Port:** the readers; `due && !Limbo_Death_Held(techno)` at the end of
 Death_Comes.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) passengers firing out of a moving transport
+
+**Files:** src/library/delta6opentopped.cpp (Read_Open_Rules,
+Read_Open_Techno, Moving_Holds_Fire, Reset_Open), src/library/delta6.h;
+src/techno/technofire.cpp (TechnoClass::GetFireError's open-topped block);
+tests/delta3weapons_test.cpp.
+
+**What:** [General] OpenTopped.FireWhileMoving= (yes) with the transport
+type's own over it, [General] OpenTransport.FireWhileMoving= (yes) with the
+passenger type's own over it, and the passenger's weapon's
+FireWhileMoving=: a passenger in an open-topped vehicle, soldier or
+aircraft fires out while that transport moves only when all three are yes,
+else GetFireError answers ILLEGAL. Asking the weapon's key is also the
+Phobos 0.5 fix that passengers respect FireWhileMoving=.
+
+**Judgement calls:** "moving" is the transport (a foot) having a
+Destination, gamemd's own test for vehicles' FireWhileMoving=; a
+BalloonHover transport is not asked its locomotor. No weapon (none to ask)
+counts as allowed.
+
+**Checked:** delta3weapons_test: the weapon's no while moving: Delta 5
+fires (gamemd), Delta 6 illegal; all yes: fires; the transport's no: illegal
+moving, fires standing; [General] OpenTransport no: illegal; the passenger's
+yes over it: fires. Native and win32. The VC6 objects of technofire.cpp
+are function for function the same as HEAD's. Not in a game.
+
+**Port:** the readers; Moving_Holds_Fire(passenger, weapon) beside
+Transport_Holds_Fire and Locomotor_Holds_Fire.
+

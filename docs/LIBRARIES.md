@@ -2561,7 +2561,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Additional reinforcement aircraft (airstrike, paradrop and spy plane) spawn customizations (0.5) | tags | planned |
 | ZAdjust for Projectiles (0.5) | tags | planned |
 | Adjust recruitable status on team member discharge (0.5) | tags | planned |
-| Customize whether or not passenger can fire out when the transport is moving (0.5) | tags | planned |
+| Customize whether or not passenger can fire out when the transport is moving (0.5) | tags | built 12-20 (delta6opentopped.cpp Moving_Holds_Fire in TechnoClass::GetFireError's open-topped block: `[General] OpenTopped.FireWhileMoving=` (yes) and the transport's own, `OpenTransport.FireWhileMoving=` (yes) and the passenger's own, and the weapon's FireWhileMoving= must all be yes for a passenger to fire out of a moving transport; the weapon's key is also Phobos 0.5's fix (gamemd asks it of no passenger). Modelled: moving is the transport having a Destination, as gamemd's vehicles; tests/delta3weapons_test.cpp) |
 | RA1-Style Multi-Turret and Multi-Barrel (0.5) | tags | planned |
 | Allow Laser drawing position update (0.5) | tags | planned |
 | Customize the distance for NoQueueUpToEnter transport units to board passengers (0.5) | tags | planned |

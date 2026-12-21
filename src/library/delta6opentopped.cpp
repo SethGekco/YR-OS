@@ -14,6 +14,14 @@
 // so TechnoClass::InRange and TechnoClass::Fire take both; the passive scan
 // for targets takes neither, as for the transport's).
 //
+// [General] OpenTopped.FireWhileMoving= (yes) and the transport's own,
+// OpenTransport.FireWhileMoving= (yes) and the passenger's own, and the
+// weapon's FireWhileMoving=: a passenger fires out of a moving transport
+// only when all three are yes (TechnoClass::GetFireError, ILLEGAL; the
+// weapon's key is also Phobos 0.5's fix, gamemd asking it of no passenger).
+// Modelled: the transport is moving while it has a Destination, as
+// gamemd's vehicles are for FireWhileMoving=.
+//
 // Before Delta 6 none of the keys is read and gamemd's rules hold.
 
 #include "library/delta6.h"
@@ -25,6 +33,7 @@
 #include "library/library.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
+#include "types/weapontypeclass.h"
 
 #include <climits>
 #include <unordered_map>
@@ -37,6 +46,8 @@ namespace {
 struct Keys
 {
 	int AllowLocomotor = -1;   // OpenTopped.AllowFiringIfAttackedByLocomotor= (-1: [General]'s)
+	int FireMoving = -1;       // OpenTopped.FireWhileMoving= (a transport's; -1: [General]'s)
+	int FireOutMoving = -1;    // OpenTransport.FireWhileMoving= (a passenger's; -1: [General]'s)
 	int RangeBonus = INT_MIN;  // OpenTransport.RangeBonus= (INT_MIN: [CombatDamage]'s)
 	bool HasMultiplier = false;
 	double Multiplier = 1.0;   // OpenTransport.DamageMultiplier=
@@ -44,6 +55,8 @@ struct Keys
 
 std::unordered_map<TechnoTypeClass const *, Keys> types;
 bool allowLocomotorGeneral = true; // [General] OpenTopped.AllowFiringIfAttackedByLocomotor=
+bool fireMovingGeneral = true;     // [General] OpenTopped.FireWhileMoving=
+bool fireOutMovingGeneral = true;  // [General] OpenTransport.FireWhileMoving=
 int rangeGeneral = 0;              // [CombatDamage] OpenTransport.RangeBonus=
 double multiplierGeneral = 1.0;    // [CombatDamage] OpenTransport.DamageMultiplier=
 
@@ -64,6 +77,8 @@ void Read_Open_Rules(CCINIClass * ini)
 		return;
 	}
 	allowLocomotorGeneral = ini->ReadBool("General", "OpenTopped.AllowFiringIfAttackedByLocomotor", allowLocomotorGeneral);
+	fireMovingGeneral = ini->ReadBool("General", "OpenTopped.FireWhileMoving", fireMovingGeneral);
+	fireOutMovingGeneral = ini->ReadBool("General", "OpenTransport.FireWhileMoving", fireOutMovingGeneral);
 	rangeGeneral = ini->ReadInteger("CombatDamage", "OpenTransport.RangeBonus", rangeGeneral);
 	multiplierGeneral = ini->ReadDouble("CombatDamage", "OpenTransport.DamageMultiplier", multiplierGeneral);
 }
@@ -77,13 +92,23 @@ void Read_Open_Techno(TechnoTypeClass * type, INIClass * ini)
 	bool const locomotor = ini->Exists(section, "OpenTopped.AllowFiringIfAttackedByLocomotor");
 	bool const range = ini->Exists(section, "OpenTransport.RangeBonus");
 	bool const multiplier = ini->Exists(section, "OpenTransport.DamageMultiplier");
-	if (!locomotor && !range && !multiplier) {
+	bool const moving = ini->Exists(section, "OpenTopped.FireWhileMoving");
+	bool const movingOut = ini->Exists(section, "OpenTransport.FireWhileMoving");
+	if (!locomotor && !range && !multiplier && !moving && !movingOut) {
 		return;
 	}
 	Keys & keys = types[type];
 	if (locomotor) {
 		keys.AllowLocomotor = ini->ReadBool(section, "OpenTopped.AllowFiringIfAttackedByLocomotor",
 			keys.AllowLocomotor >= 0 ? keys.AllowLocomotor == 1 : allowLocomotorGeneral) ? 1 : 0;
+	}
+	if (moving) {
+		keys.FireMoving = ini->ReadBool(section, "OpenTopped.FireWhileMoving",
+			keys.FireMoving >= 0 ? keys.FireMoving == 1 : fireMovingGeneral) ? 1 : 0;
+	}
+	if (movingOut) {
+		keys.FireOutMoving = ini->ReadBool(section, "OpenTransport.FireWhileMoving",
+			keys.FireOutMoving >= 0 ? keys.FireOutMoving == 1 : fireOutMovingGeneral) ? 1 : 0;
 	}
 	if (range) {
 		keys.RangeBonus = ini->ReadInteger(section, "OpenTransport.RangeBonus",
@@ -115,6 +140,27 @@ bool Locomotor_Holds_Fire(TechnoClass const * passenger)
 	return !allow;
 }
 
+bool Moving_Holds_Fire(TechnoClass const * passenger, WeaponTypeClass const * weapon)
+{
+	if (!In_Series() || passenger == nullptr || !passenger->InOpenToppedTransport) {
+		return false;
+	}
+	TechnoClass const * const transport = passenger->Transporter;
+	if (transport == nullptr) {
+		return false;
+	}
+	AbstractType const kind = transport->WhatAmI();
+	if ((kind != AbstractType::Unit && kind != AbstractType::Infantry && kind != AbstractType::Aircraft)
+		|| static_cast<FootClass const *>(transport)->Destination == nullptr) {
+		return false;
+	}
+	Keys const * const carrier = Keys_Of(transport->GetTechnoType());
+	Keys const * const rider = Keys_Of(passenger->GetTechnoType());
+	bool const carrierAllows = carrier != nullptr && carrier->FireMoving >= 0 ? carrier->FireMoving == 1 : fireMovingGeneral;
+	bool const riderAllows = rider != nullptr && rider->FireOutMoving >= 0 ? rider->FireOutMoving == 1 : fireOutMovingGeneral;
+	return !(carrierAllows && riderAllows && (weapon == nullptr || weapon->FireWhileMoving));
+}
+
 int Passenger_Range_Bonus(TechnoClass const * passenger)
 {
 	if (!In_Series() || passenger == nullptr) {
@@ -137,6 +183,8 @@ void Reset_Open()
 {
 	types.clear();
 	allowLocomotorGeneral = true;
+	fireMovingGeneral = true;
+	fireOutMovingGeneral = true;
 	rangeGeneral = 0;
 	multiplierGeneral = 1.0;
 }

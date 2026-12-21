@@ -273,8 +273,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Delta3 OpenTopped.AllowFiringIfDeactivated= (Phobos 0.3);
-			// Delta6 OpenTopped.AllowFiringIfAttackedByLocomotor= (Phobos 0.5).
-			if (Library::Delta3::Transport_Holds_Fire(this) || Library::Delta6::Locomotor_Holds_Fire(this)) {
+			// Delta6 OpenTopped.AllowFiringIfAttackedByLocomotor=,
+			// OpenTopped.FireWhileMoving=, OpenTransport.FireWhileMoving= (Phobos 0.5).
+			if (Library::Delta3::Transport_Holds_Fire(this) || Library::Delta6::Locomotor_Holds_Fire(this)
+				|| Library::Delta6::Moving_Holds_Fire(this, weapon)) {
 				return ILLEGAL;
 			}
 		}
