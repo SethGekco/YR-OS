@@ -743,6 +743,12 @@ int Plain_Next_Buildable_Index(BaseClass & base);
 // sent first, the same frame); Waiting_Orders (tests); Reset_Orders (a new
 // game's queues, Delta 6's Reset).
 bool Orders_Unlimited();
+// Planning mode's limits (delta6orders.cpp, Phobos 0.6): the nodes of a
+// path (16 before Delta 6, Planning::AddOrder) and the planned units of a
+// house with the selection's new ones (128, IsWithinPlannerMaximum), both
+// 256.
+int Planning_Node_Limit();
+int Planner_Maximum();
 bool Out_List_Full(void const * queue);
 void Send_Waiting_Orders(void * manager, char * buffer, int maxlen);
 int Waiting_Orders();

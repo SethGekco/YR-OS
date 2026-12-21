@@ -22,6 +22,12 @@
 // can have selected (TacticalSelectables) stay. Modelled: the changelog's
 // line alone.
 //
+// "Raised the 16 nodes limit for planning node mode and the 128 total unit
+// limit for a planning order to 256": a path takes 256 nodes
+// (Planning::AddOrder; its warning one node before, as gamemd's at 15) and
+// a house's planned units with the selection's new ones may be 256
+// (Planning::IsWithinPlannerMaximum). The refusals' texts are the mod's.
+//
 // Before Delta 6 nothing changes.
 
 #include "library/delta6.h"
@@ -56,6 +62,16 @@ bool Local_Game()
 bool Orders_Unlimited()
 {
 	return In_Series();
+}
+
+int Planning_Node_Limit()
+{
+	return In_Series() ? 256 : 16;
+}
+
+int Planner_Maximum()
+{
+	return In_Series() ? 256 : 0x80;
 }
 
 bool Out_List_Full(void const * queue)

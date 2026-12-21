@@ -48,6 +48,7 @@
 #include "house/houseclass.h"
 #include "messagelist/messagelistclass.h"
 #include "object/objectclass.h"
+#include "library/library.h"
 #include "planning/planningtokenclass.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
@@ -1154,6 +1155,33 @@ void TestAddOrder()
 	Check("add order: after a cell attack, another house", !Planning::AddOrder(&c.a, &theirs) && Lines::Count() == 0);
 	last->MegaMission.Mission = static_cast<unsigned char>(Mission::Move);
 	Check("add order: nothing added by the refusals", ta->PlanningNodes.Count == 2 && PlanningNodeClass::Unknown1.Count == 2);
+	Planning::WarningShown = false;
+	Lines::Clear();
+
+	// LIBRARY Delta6 (Phobos 0.6): 256 nodes a path; the refusal of the
+	// frame at 255.
+	Library::Select(Library::Id::Delta6);
+	Planning::PendingRefusal = -1;
+	while (ta->PlanningNodes.Count < 16) {
+		ta->PlanningNodes.AddItem(n2);
+	}
+	EventClass const toEight = Order(2, 8, 8);
+	Check("delta6 add order: a 17th node", Planning::AddOrder(&c.a, &toEight) && ta->PlanningNodes.Count == 17
+		&& Planning::PendingRefusal == -1 && Lines::Count() == 0);
+	while (ta->PlanningNodes.Count < 255) {
+		ta->PlanningNodes.AddItem(n2);
+	}
+	EventClass const toNine = Order(2, 9, 9);
+	Check("delta6 add order: 255 nodes, taken, refusal 2", Planning::AddOrder(&c.a, &toNine)
+		&& Planning::PendingRefusal == 2 && ta->PlanningNodes.Count == 256);
+	Planning::PendingRefusal = -1;
+	Planning::WarningShown = false;
+	Lines::Clear();
+	EventClass const toTen = Order(2, 10, 10);
+	Check("delta6 add order: 256 nodes, refused", !Planning::AddOrder(&c.a, &toTen)
+		&& Lines::Newest("MISSING:'MSG:NodeMaximum'"));
+	Library::Clear();
+	Planning::PendingRefusal = -1;
 	Planning::WarningShown = false;
 	Lines::Clear();
 	ClearPlans();

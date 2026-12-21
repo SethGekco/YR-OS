@@ -6,6 +6,8 @@
 #include "event/eventclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
 #include "techno/technoclass.h"
@@ -256,7 +258,8 @@ bool IsWithinPlannerMaximum()
 			++fresh;
 		}
 	}
-	if (planned + fresh > 0x80) {
+	// LIBRARY Delta6 (Phobos 0.6): 256 units in a planning order, not 128.
+	if (planned + fresh > (Library::Points ? Library::Delta6::Planner_Maximum() : 0x80)) {
 		return Refuse("MSG:PlannerMaximum"); // 0x836C6C
 	}
 	return true;

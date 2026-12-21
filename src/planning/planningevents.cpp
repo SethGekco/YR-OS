@@ -7,6 +7,7 @@
 #include "event/eventclass.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/objectclass.h"
@@ -156,7 +157,8 @@ bool AddOrder(TechnoClass * techno, EventClass const * event)
 		if (mission == Mission::Enter || mission == Mission::Capture || mission == Mission::Eaten
 			|| IsCellOrder(mission, HeldTarget(mega.Target))) { // +0x0E; 0x638C40
 			PendingRefusal = 0; // 0xAC4C90
-		} else if (token->PlanningNodes.Count == 15) { // +0x14
+		} else if (token->PlanningNodes.Count
+			== (Library::Points ? Library::Delta6::Planning_Node_Limit() - 1 : 15)) { // +0x14; LIBRARY Delta6 (below)
 			PendingRefusal = 2;
 		}
 	}
@@ -173,7 +175,8 @@ bool AddOrder(TechnoClass * techno, EventClass const * event)
 		if (house >= 0 && house < 24) {
 			++PlanningTokenClass::PlannedCount[house]; // 0xAC4B84
 		}
-	} else if (length == 16) {
+	} else if (length == (Library::Points ? Library::Delta6::Planning_Node_Limit() : 16)) {
+		// LIBRARY Delta6 (Phobos 0.6): 256 nodes a path, not 16.
 		if (players) {
 			WarnOnce("MSG:NodeMaximum"); // 0x836B8C; in line
 		}

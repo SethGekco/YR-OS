@@ -634,6 +634,18 @@ void TestPlanningRefusals()
 	PlanningTokenClass::PlannedCount[2] = 0x7F;
 	Check("maximum: house 24 reads no count", Planning::IsWithinPlannerMaximum());
 	s.player->ArrayIndex = 2;
+	// LIBRARY Delta6 (Phobos 0.6): at most 256.
+	Library::Select(Library::Id::Delta6);
+	Planning::WarningShown = false;
+	Lines::Clear();
+	PlanningTokenClass::PlannedCount[3] = 0;
+	PlanningTokenClass::PlannedCount[2] = 0xFE;
+	Check("delta6 maximum: 254 and 2", Planning::IsWithinPlannerMaximum() && Lines::Count() == 0);
+	PlanningTokenClass::PlannedCount[2] = 0xFF;
+	Check("delta6 maximum: 255 and 2, refused", !Planning::IsWithinPlannerMaximum() && Lines::Count() == 1);
+	Library::Clear();
+	Planning::WarningShown = false;
+	Lines::Clear();
 
 	PlanningTokenClass::PlannedCount[2] = 0;
 	PlanningTokenClass::PlannedCount[3] = 0;

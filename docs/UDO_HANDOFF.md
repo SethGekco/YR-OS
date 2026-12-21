@@ -6732,3 +6732,18 @@ win32 (w18a native); mainloop.cpp, selectgame.cpp, mpcooperativeslots.cpp
 and netqueue.cpp byte-match HEAD (label numbers only). Not checked in a
 game, nor in a real network game. **Port:** an overflow queue drained
 before the frame's send; MegaMissionList's cap lifted.
+
+## 2026-12-21: Phobos 0.6 planning mode limits raised to 256
+
+**Files:** src/library/delta6orders.cpp, delta6.h,
+src/planning/planningevents.cpp (Planning::AddOrder),
+src/planning/planningtokenclass.cpp (Planning::IsWithinPlannerMaximum),
+tests/w17u_planning_test.cpp, tests/w16a_clicks_test.cpp, docs/LIMITS.md.
+**What:** "Raised the 16 nodes limit for planning node mode and the 128
+total unit limit for a planning order to 256". A path takes 256 nodes
+(the frame's MSG:NodeMaximum warning at 255, where gamemd's is at 15);
+a house's planned units plus the selection's new ones may be 256. The
+planning code has no buffers sized by either number (vectors only).
+**Checked:** w17u_planning and w16a_clicks tests native and win32;
+planningevents.cpp (label numbers only) and planningtokenclass.cpp
+byte-match HEAD. Not checked in a game. **Port:** the two numbers.
