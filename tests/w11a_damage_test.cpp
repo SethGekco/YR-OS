@@ -832,6 +832,36 @@ void TestOverlays()
 		Check("wall: the destroyer removes the wall", cell.OverlayTypeIndex == -1);
 		shooter.Target = nullptr;
 	}
+	// LIBRARY Delta6 (Phobos 0.6): a wall that goes another way (a direct
+	// DamageWall: crushed, a wave, the hit from the wall beside it) lets
+	// go too; before Delta 6 only the blast's own cell does.
+	{
+		setWall();
+		FakeTechno shooter(AbstractType::Infantry);
+		shooter.Target = &cell;
+		cell.DamageWall(-1);
+		Check("wall: knocked down directly, before Delta 6 the aim stays", cell.OverlayTypeIndex == -1
+			&& shooter.TargetsSet == 0 && shooter.Target == &cell);
+		Library::Select(Library::Id::Delta6);
+		setWall();
+		shooter.Target = &cell;
+		shooter.TargetsSet = 0;
+		cell.DamageWall(-1);
+		Check("delta6 wall: knocked down directly, who aimed at it lets go", shooter.TargetsSet == 1
+			&& shooter.LastTargetSet == nullptr);
+		setWall();
+		warhead.WallAbsoluteDestroyer = true;
+		shooter.Target = &cell;
+		shooter.TargetsSet = 0;
+		Blast(Centre(5, 5), 150);
+		// Told twice: DamageWall's and DamageArea's own (this stand-in
+		// keeps its Target; a real techno's is cleared by the first, so the
+		// second finds it no longer aiming there).
+		Check("delta6 wall: by a blast, let go", cell.OverlayTypeIndex == -1 && shooter.TargetsSet == 2
+			&& shooter.LastTargetSet == nullptr);
+		Library::Clear();
+		shooter.Target = nullptr;
+	}
 	wall.Wall = false;
 
 	// Ore that reacts: a tenth of the damage, with affectsTiberium; an

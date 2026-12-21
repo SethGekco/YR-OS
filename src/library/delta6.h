@@ -1202,6 +1202,9 @@ int Scan_Delay(TechnoClass const * techno, int stock);
 void Distribute_Targeting(TechnoClass * techno);
 void Reset_Scan_Delay();
 int Adjacent_Wall_Damage();
+// Wall_Gone (Phobos 0.6, CellClass::DamageWall): the technos aiming at a
+// wall's cell let it go whatever knocked the wall down.
+void Wall_Gone(CellClass * cell);
 void Reset_Wall();
 void Read_Low_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Low_Type(TechnoTypeClass const * type);

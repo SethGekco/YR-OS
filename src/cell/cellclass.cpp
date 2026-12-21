@@ -3314,6 +3314,11 @@ bool CellClass::DamageWall(int damage)
 		CellStruct const at{static_cast<short>(MapCoords.X + step.X), static_cast<short>(MapCoords.Y + step.Y)};
 		--map.GetCellAt(at)->BlockedNeighbours; // +0x122
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): whoever aimed at the wall lets go,
+		// however it went.
+		Library::Delta6::Wall_Gone(this);
+	}
 	return true;
 }
 

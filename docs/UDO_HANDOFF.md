@@ -6822,3 +6822,13 @@ tests/footwave5b_test.cpp. **What:** a unit that is crashing
 of gamemd's recruitment checks with Delta 6. **Checked:** see the commit
 (tests native and win32, byte-match of the three files). Not checked in a
 game. **Port:** the same test in the three checks.
+
+## 2026-12-21: Phobos 0.6 no firing at a fallen wall's ground
+
+**Files:** src/library/delta6wall.cpp, delta6.h, src/cell/cellclass.cpp
+(CellClass::DamageWall), tests/w11a_damage_test.cpp. **What:** with
+Delta 6, every wall that goes (DamageWall's last lines) calls
+TechnoClass::BecomeUntargetable for its cell, so units aiming at it stop;
+gamemd does that only for the cell a DamageArea blast struck. **Checked:**
+see the commit (tests native and win32, byte-match of cellclass.cpp). Not
+checked in a game. **Port:** the same call at the end of DamageWall.
