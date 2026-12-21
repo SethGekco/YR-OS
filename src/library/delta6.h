@@ -641,6 +641,16 @@ void Read_Berzerk_Rules(CCINIClass * ini);
 void Read_Berzerk_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 int Berzerk_Stack(WarheadTypeClass const * warhead, bool berzerk, int left, int duration);
 void Reset_Berzerk();
+
+// [General] Terrain.IsPassable=, Tibtree.IsPassable=, Terrain.CanBeBuiltOn=,
+// Tibtree.CanBeBuiltOn= (delta6terraindefaults.cpp): the defaults Delta 3's
+// terrain keys take for a type that does not give IsPassable= or
+// CanBeBuiltOn= (`tree`: SpawnsTiberium=yes).
+void Read_Terrain_Default_Rules(CCINIClass * ini);
+bool Terrain_Passable_Default(bool tree);
+bool Terrain_Buildable_Default(bool tree);
+bool Terrain_Defaults_Given();
+void Reset_Terrain_Defaults();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

@@ -6246,3 +6246,34 @@ are function for function the same as HEAD's. Not in a game.
 **Port:** the readers; BerzerkDurationLeft = Berzerk_Stack(warhead,
 Berzerk, BerzerkDurationLeft, duration).
 
+## 2026-12-20: Delta 6 (Phobos 0.5) terrain IsPassable/CanBeBuiltOn defaults
+
+**Files:** src/library/delta6terraindefaults.cpp (new), src/library/
+delta3terrain.cpp (Passable_Of, Buildable_Of, Any_Terrain_Rules; Terrain_In
+now tests the type; the keys remember whether they were given),
+src/library/delta6.h, delta6.cpp, library.cpp; tests/delta3terrain_test.cpp.
+
+**What:** [General] Terrain.IsPassable=, Tibtree.IsPassable=,
+Terrain.CanBeBuiltOn=, Tibtree.CanBeBuiltOn= (all no): the values a
+TerrainType has when it does not give IsPassable= or CanBeBuiltOn= itself,
+the Tibtree.* ones for SpawnsTiberium=yes types (ore trees), the Terrain.*
+ones for the rest. Everything Delta 3's keys drive follows (no occupation
+bits or passability for a passable one, the move cursor over it, a
+building placed over a buildable one that then goes).
+
+**Judgement calls:** the defaults are asked at every lookup rather than
+copied into each type when it is read, so it does not matter whether
+[General] is read before or after the TerrainTypes. A terrain object
+already on the map keeps the occupation bits it marked when it arrived; the
+defaults are rules read before a game starts.
+
+**Checked:** delta3terrain_test: Delta 5 with the [General] keys: as
+before; Delta 6 Tibtree.IsPassable=yes makes a SpawnsTiberium= tree
+passable (no bits marked) but not the oak; Terrain.CanBeBuiltOn=yes lets a
+building go over the oak (its bits, Clear_Buildable_Terrain) but not the
+tree; a type's own no is kept over the defaults. Native and win32. No
+gamemd file changed. Not in a game.
+
+**Port:** the four [General] reads; a type's own key when given, else the
+default by SpawnsTiberium=, at each IsPassable=/CanBeBuiltOn= lookup.
+

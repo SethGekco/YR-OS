@@ -1350,6 +1350,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Hide_Options();
 			Delta6::Read_Reload_Rules(ini);
 			Delta6::Read_Berzerk_Rules(ini);
+			Delta6::Read_Terrain_Default_Rules(ini);
 			Delta6::Read_Firing_Anim_Rules(ini);
 			Delta6::Read_Extra_Range_Rules(ini);
 			Delta6::Read_No_Threat_Rules(ini);

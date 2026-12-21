@@ -164,6 +164,46 @@ void TestTerrain(World & world)
 	Library::Delta3::Clear_Buildable_Terrain(&building, centre);
 	Check("another stays", !oak.Gone);
 
+	// Delta 6 (Phobos 0.5): the [General] defaults for a type without the
+	// keys, Tibtree.* for a SpawnsTiberium= one, Terrain.* for the others.
+	{
+		TerrainTypeClass & treeType = *new TerrainTypeClass("D6TTREE"); // kept
+		treeType.SpawnsTiberium = true;
+		treeType.TemperateOccupationBits = 7;
+		Tree tree;
+		tree.Type = &treeType;
+		tree.IsAlive = true;
+		CCINIClass rules;
+		rules.WriteString("General", "Tibtree.IsPassable", "yes");
+		rules.WriteString("General", "Terrain.CanBeBuiltOn", "yes");
+		rules.WriteString("D3TSHRUB", "CanBeBuiltOn", "no");
+		rules.WriteString("D3TREEDS", "IsPassable", "no");
+		auto defaults = [&](Library::Id id) {
+			Read({id}, rules, {&reedType, &shrubType, &oakType, &treeType});
+			Library::Read_General(&rules);
+		};
+		defaults(Library::Id::Delta5);
+		Check("delta5 [General] defaults: the tree not passable, the oak not built on",
+			!Library::Delta3::Passable_Terrain(&tree) && !Library::Delta3::Buildable_Terrain(&oak));
+		defaults(Library::Id::Delta6);
+		Check("delta6 Tibtree.IsPassable=yes: the tree passable", Library::Delta3::Passable_Terrain(&tree));
+		Check("delta6 Terrain.IsPassable= (no): the oak not", !Library::Delta3::Passable_Terrain(&oak));
+		Check("delta6 Terrain.CanBeBuiltOn=yes: the oak built on", Library::Delta3::Buildable_Terrain(&oak));
+		Check("delta6 Tibtree.CanBeBuiltOn= (no): the tree not", !Library::Delta3::Buildable_Terrain(&tree));
+		Check("delta6 a type's own no over the defaults", !Library::Delta3::Buildable_Terrain(&shrub)
+			&& !Library::Delta3::Passable_Terrain(&reeds));
+		Stand(cell, &oak);
+		cell.OccupationFlags = 0x1C;
+		CheckIs("delta6 the oak's bits may be built over", static_cast<int>(Library::Delta3::Buildable_Bits(&cell)), 0x1C);
+		Library::Delta3::Clear_Buildable_Terrain(&building, centre);
+		Check("delta6 the oak goes as the building arrives", oak.Gone);
+		cell.OccupationFlags = 0;
+		Stand(cell, &tree);
+		tree.MarkAllOccupationBits(centre);
+		CheckIs("delta6 the passable tree takes no bits", static_cast<int>(cell.OccupationFlags), 0);
+		tree.Type = nullptr;
+	}
+
 	Stand(cell, nullptr);
 	cell.OccupationFlags = 0;
 	Library::Clear();
