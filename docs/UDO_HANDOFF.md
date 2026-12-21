@@ -6407,3 +6407,17 @@ win32. No gamemd file changed. Not in a game.
 **Port:** the reader; Gap_Detonated(warhead, coords, firer) at the top of
 Delta 1's Detonated.
 
+## 2026-12-21: Delta 6 (Phobos 0.5) three rows noted, nothing to change
+
+**Files:** docs/LIBRARIES.md only.
+
+**What:** three 0.5 fixes to Phobos's own code that the rebuild never had:
+the building start facing default (delta6startfacing.cpp asks [General]'s
+keys at placement), Parasite.AllowWaterExit read by non-vehicle parasites
+(delta6parasite.cpp looks up any kind's own type), and Phobos's
+Version.cpp project-file fix (no Phobos DLL here).
+
+**Checked:** read against the code; no build needed.
+
+**Port:** nothing.
+

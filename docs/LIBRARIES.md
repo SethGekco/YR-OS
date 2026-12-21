@@ -2313,7 +2313,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed incorrect multi-turret shot distribution when BurstPerTurret=1 (0.5-alpha3) | Phobos fix | planned |
 | Fixed a bug where a refactor of the fix for building laser weapon parameter reading accidentally caused LaserThickness of IsHouseColor lasers to become ineffective (0.5-alpha3) | Phobos fix | planned |
 | Fixed a bug where an error in Attacking Allies customization at the weapon level broke vanilla behavior that lets weapons with Sonic warheads get an attack cursor on parasitized friendly units (0.5-alpha3) | Phobos fix | planned |
-| Fixed parasites that are not vehicles (e.g. infantry with a Parasite=yes warhead) reading Parasite.AllowWaterExit from invalid memory, which made them randomly survive or die when leaving a destroyed victim and caused desyncs (0.5-alpha3) | Phobos fix | planned |
+| Fixed parasites that are not vehicles (e.g. infantry with a Parasite=yes warhead) reading Parasite.AllowWaterExit from invalid memory, which made them randomly survive or die when leaving a destroyed victim and caused desyncs (0.5-alpha3) | Phobos fix | noted 12-21: nothing to change. delta6parasite.cpp (da3680b3) keeps Parasite.AllowWaterExit= in a table by TechnoType and looks the parasite's own type up there (any kind: infantry, vehicle, aircraft), with [General]'s default or gamemd's Naval= when absent; nothing reads a vehicle's fields from another kind |
 | Fixed a crash caused by incorrect processing order when a Gunner unit fires an Abductor weapon with a Temporal warhead (0.5-alpha3) | Ares interaction | planned |
 | Fixed units approaching target not taking weapon MinimumRange correctly into accord (0.5-alpha2) | vanilla fix | planned |
 | Fixed an issue with ApproachTarget.StopWhenInRange (0.5-alpha2) | Phobos fix | planned |
@@ -2325,7 +2325,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed a bug in recalculating AttachEffect effects during transfer between technos (0.5-alpha2) | Phobos fix | planned |
 | Fixed display of percentage-based superweapon timers for short recharge times (0.5-alpha2) | Phobos fix | built 12-20 (with the SuperWeapon timer percentage row: the share is worked out in frames, not whole seconds, so a recharge under a second still runs 0% to 100%) |
 | Fixed an issue with TypeSelectUseIFVMode not working correctly (0.5-alpha2) | Phobos fix | planned |
-| Fixed a bug in building start facing logic with a variable not using a correct default value (0.5-alpha2) | Phobos fix | planned |
+| Fixed a bug in building start facing logic with a variable not using a correct default value (0.5-alpha2) | Phobos fix | noted 12-21: nothing to change. delta6startfacing.cpp (a0adc6c8) asks [General]'s BuildingStartFacing= and .Random= at placement for a type that does not give its own (tests/w19m_houseplace_test.cpp), so no value starts from a wrong default |
 | Fixed EnemyUIName to work on units disguised as the enemy (0.5-alpha2) | Phobos fix | planned |
 | Fixed fallback of order of damage source house in damage calculations (0.5-alpha2) | Phobos fix | planned |
 | Fixed a bug in sync checks causing freezes in multiplayer games if Next was used to create loop between animation types (0.5-alpha2) | Phobos fix | planned |
@@ -2717,7 +2717,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Fixed the bug where the .SubjectToGround of the Trajectory type did not consider bridges (0.5) | Phobos fix | planned |
 | AttachEffect DisableWeapons=true now makes Gattling=yes rate tick down and stops the sounds from playing (0.5) | Phobos fix | planned |
 | Fixed a bug where stationary vehicles would also block movement caused by external factors (0.5) | Phobos fix | planned |
-| Fixed src/Interop/Version.cpp not being compiled into the project (0.5) | Phobos fix | planned |
+| Fixed src/Interop/Version.cpp not being compiled into the project (0.5) | Phobos fix | noted 12-21: nothing to build: a fix to Phobos's own project file (its interop's version export was left out of the build); the rebuild has no Phobos DLL or exports of its own (see Export interface for external call) |
 | Fixed the issue that NoQueueUpToEnter will clear passenger’s planning tokens when entered transport (0.5) | Phobos fix | planned |
 | Fixed the bug where incorrect calculation of [AudioVisual] -> PoseDir caused the landing direction of aircraft to behave incorrectly under vanilla configuration (0.5) | Phobos fix | built 12-19 (with the PoseDir.Field= migration row above) |
 | Fixed the bug where landing direction cannot be correctly converted when set to a value exceeding 256 (0.5) | Phobos fix | built 12-19 (with the clamp migration row above) |
