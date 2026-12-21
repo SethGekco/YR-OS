@@ -605,7 +605,9 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 		if (bullet->Type->Inviso && targetObject != nullptr && targetObject->OnBridge) { // +0x8C
 			bullet->OnBridge = true;
 		}
-		if (HasTurret() && GetTechnoType()->TurretRecoil) { // slot 255; +0xCA2
+		// LIBRARY Delta6 TurretRecoil.Suppress= (Phobos 0.5).
+		if (HasTurret() && GetTechnoType()->TurretRecoil // slot 255; +0xCA2
+			&& !(Library::Points && Library::Delta6::Recoil_Suppressed(weapon))) {
 			TurretRecoil.Fire(); // +0x3D8; RecoilData::Fire (0x70ECE0) inlined
 			BarrelRecoil.Fire(); // +0x3F8
 		}
@@ -887,6 +889,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			&& target->WhatAmI() == AbstractType::Infantry) {
 			OldTeam = static_cast<FootClass *>(this)->Team; // +0x434
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 UnlimboDetonate.KeepSelected= (Phobos 0.5).
+			Library::Delta6::Limbo_Launch(this, weapon);
+		}
 		Limbo(); // slot 53
 		if (weapon->Warhead->Parasite) { // +0x159
 			if (target != nullptr && IsFoot(target)) {
@@ -954,6 +960,10 @@ int TechnoClass::GetROF(int weaponIndex)
 		// Within a salvo: a vehicle type's BurstDelay for the shot, else 3
 		// to 5 frames.
 		if constexpr (Library::Points) {
+			// LIBRARY Delta6 Burst.NoDelay= (Phobos 0.5): none.
+			if (Library::Delta6::No_Burst_Delay(weapon)) {
+				return 0;
+			}
 			// LIBRARY Delta3 Burst.Delays= (Phobos 0.3): the weapon's delay
 			// for the shot first.
 			int const delay = Library::Delta3::Burst_Delay(this, weapon);

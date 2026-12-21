@@ -18,6 +18,7 @@
 #include "ground/groundtype.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/fpu.h"
@@ -28,6 +29,7 @@
 #include "types/weapontypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -239,6 +241,88 @@ void TestAreaGuard(Things & t)
 	CheckIs("harvester: 2 to 11", unit.FootClass::Mission_AreaGuard(), expected);
 	Check("harvester: harvesting, nothing archived", unit.CurrentMission == Mission::Harvest
 		&& unit.QueuedMission == Mission::None && unit.ArchiveTarget == nullptr && rangeModes.empty());
+
+	// LIBRARY Delta6 (Phobos 0.5): Harvester.CanGuardArea=yes, a human
+	// player's: it guards as any unit (its cell archived, an idle action);
+	// a computer player's, Delta 5 or no key: Harvest as gamemd.
+	{
+		char savedId[sizeof(t.Type.ID)];
+		std::memcpy(savedId, t.Type.ID, sizeof(savedId));
+		std::strcpy(t.Type.ID, "W13LMINER");
+		CCINIClass rules;
+		rules.WriteString("W13LMINER", "Harvester.CanGuardArea", "yes");
+		struct MinerCase
+		{
+			Library::Id Series;
+			bool Human;
+			bool Keys;
+			bool Guards;
+			char const * What;
+		};
+		for (MinerCase const c : {MinerCase{Library::Id::Delta6, true, true, true, "delta6 miner guard: guards"},
+				 MinerCase{Library::Id::Delta6, false, true, false, "delta6 miner guard, computer's: harvests"},
+				 MinerCase{Library::Id::Delta5, true, true, false, "delta5 miner guard: harvests"},
+				 MinerCase{Library::Id::Delta6, true, false, false, "delta6 miner guard, no key: harvests"}}) {
+			Library::Clear();
+			Library::Select(c.Series);
+			if (c.Keys) {
+				Library::Read_Techno_Type(&t.Type, &rules);
+			}
+			Ready(t);
+			t.Type.Harvester = true;
+			t.House.IsHumanPlayer = c.Human;
+			{
+				Randomizer copy = ScenarioClass::Instance->Random;
+				expected = c.Guards ? Delay(false) : copy.RandomRanged(1, 10) + 1;
+			}
+			CheckIs(c.What, unit.FootClass::Mission_AreaGuard(), expected);
+			Check(c.What, c.Guards ? unit.CurrentMission == Mission::Area_Guard && unit.ArchiveTarget == &world->At(5, 5)
+				&& unit.IdleActionUpdates == 1 : unit.CurrentMission == Mission::Harvest);
+		}
+		// RequireTarget=yes, armed: a look that finds nothing sends it to
+		// Harvest; no look yet (its timer running) it guards; one that
+		// cannot look on its own (unarmed) harvests at once.
+		rules.WriteString("W13LMINER", "Harvester.CanGuardArea.RequireTarget", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Techno_Type(&t.Type, &rules);
+		WeaponTypeClass minerGun;
+		BulletTypeClass minerShell;
+		minerGun.Projectile = &minerShell;
+		minerGun.Range = 0x400;
+		Ready(t);
+		t.Type.Harvester = true;
+		t.Type.CanPassiveAquire = true;
+		t.Type.Weapon[0].WeaponType = &minerGun;
+		t.House.IsHumanPlayer = true;
+		// (The look draws from the generator first.)
+		int const lookedAnswer = unit.FootClass::Mission_AreaGuard();
+		Check("delta6 RequireTarget, nothing found: 2 to 11", lookedAnswer >= 2 && lookedAnswer <= 11);
+		Check("delta6 RequireTarget, nothing found: harvesting", unit.CurrentMission == Mission::Harvest
+			&& unit.IdleActionUpdates == 0);
+		Ready(t);
+		t.Type.Harvester = true;
+		t.Type.CanPassiveAquire = true;
+		t.Type.Weapon[0].WeaponType = &minerGun;
+		t.House.IsHumanPlayer = true;
+		unit.TargetingTimer.Start(100);
+		expected = Delay(false);
+		CheckIs("delta6 RequireTarget, no look yet: the delay", unit.FootClass::Mission_AreaGuard(), expected);
+		Check("delta6 RequireTarget, no look yet: guarding", unit.CurrentMission == Mission::Area_Guard
+			&& unit.IdleActionUpdates == 1);
+		Ready(t);
+		t.Type.Harvester = true;
+		t.Type.CanPassiveAquire = true;
+		t.House.IsHumanPlayer = true;
+		unit.FootClass::Mission_AreaGuard();
+		Check("delta6 RequireTarget, unarmed: harvesting", unit.CurrentMission == Mission::Harvest
+			&& unit.ArchiveTarget == nullptr);
+		Library::Clear();
+		std::memcpy(t.Type.ID, savedId, sizeof(savedId));
+		t.Type.CanPassiveAquire = false;
+		t.Type.Harvester = false;
+		t.Type.Weapon[0].WeaponType = nullptr;
+	}
 
 	// A slave miner calls its slaves in, then guards as before.
 	Ready(t);

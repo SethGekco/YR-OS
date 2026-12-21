@@ -346,6 +346,49 @@ void TestVoiceAttack(World & world, Probe & probe, TechnoTypeClass & type)
 	CheckIs("attack voice: no weapon, the primary voice", say(0), 71);
 	type.Weapon[0].WeaponType = &gun;
 
+	// LIBRARY Delta6 VoiceWeaponNAttack=, VoiceEliteWeaponNAttack= (Phobos
+	// 0.5): weapon N's own voice (Weapon1= the first), the elite's or else
+	// the rookie's, ahead of Primary/Secondary; the IFV's repair first.
+	// Without the audio engine every sound is named "Invalid Voc" (as the
+	// IFV case above): one sound stands for all the given voices.
+	{
+		std::strcpy(type.ID, "W15AMULTI");
+		VocClass * const sound = new VocClass("W15AV");
+		int const own = VocClass::FindIndex("Invalid Voc");
+		int const savedCount = type.WeaponCount;
+		type.WeaponCount = 3;
+		type.Weapon[2].WeaponType = &gun;
+		CCINIClass ini;
+		ini.WriteString("W15AMULTI", "VoiceWeapon2Attack", "Invalid Voc");
+		ini.WriteString("W15AMULTI", "VoiceEliteWeapon3Attack", "Invalid Voc");
+		ini.WriteString("W15AMULTI", "VoiceWeapon1Attack", "W15ANOSUCH");
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_Techno_Type(&type, &ini);
+		CheckIs("delta5 VoiceWeapon2Attack: the secondary's", say(1), 72);
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Techno_Type(&type, &ini);
+		Check("delta6: the sound exists", own != -1);
+		CheckIs("delta6 VoiceWeapon2Attack: weapon 2's (index 1)", say(1), own);
+		CheckIs("delta6 weapon 3 without a rookie voice: the secondary's", say(2), 72);
+		CheckIs("delta6 no sound by that name: the primary's", say(0), 71);
+		probe.Veterancy.SetElite(true);
+		CheckIs("delta6 elite without its own: weapon 2's rookie voice", say(1), own);
+		CheckIs("delta6 VoiceEliteWeapon3Attack: the elite's", say(2), own);
+		CheckIs("delta6 elite weapon 1: the elite primary's", say(0), 73);
+		probe.Veterancy = VeterancyStruct(0.0f);
+		std::strcpy(type.ID, "fv");
+		type.Weapon[1].WeaponType = &repair;
+		CheckIs("delta6: the IFV's repair first", say(1), 75);
+		type.Weapon[1].WeaponType = &gun;
+		Library::Clear();
+		type.Weapon[2].WeaponType = nullptr;
+		type.WeaponCount = savedCount;
+		delete sound;
+		std::strcpy(type.ID, "TANK");
+	}
+
 	// No voice for the weapon: one of the type's VoiceAttack list.
 	type.VoicePrimaryWeaponAttack = -1;
 	CheckIs("attack voice: none, no list", say(0), 0);

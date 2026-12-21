@@ -540,6 +540,28 @@ void Expected(Matrix3D const & start, int turretOffset, int turretDir, int bodyD
 	barrel = Camera(b);
 }
 
+// LIBRARY Delta6 turret recoil (Phobos 0.5): Expected with the turret
+// pushed back along its facing and the barrel about the turret's pivot
+// before its pitch (as gamemd draws a building's).
+void Expected_Recoil(Matrix3D const & start, int turretOffset, int turretDir, int bodyDir, int pitchDir, float turretBack,
+	float barrelBack, Matrix3D & turret, Matrix3D & barrel)
+{
+	Matrix3D m = start;
+	Matrix3D_TranslateX(&m, FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(turretOffset), InitialValues::g_b1d008)));
+	Matrix3D_RotateZ(&m, FPU::Chop_To_Float(FPU::Chop_Subtract(FPU::Chop_Multiply(static_cast<double>(turretDir), Step),
+		FPU::Chop_Multiply(static_cast<double>(bodyDir), Step))));
+	Vector3D<float> const pivot(m.row[0][3], m.row[1][3], m.row[2][3]);
+	Matrix3D b = m;
+	Vector3D<float> const back(-pivot.X, -pivot.Y, -pivot.Z);
+	Matrix3D_TranslateVector(&b, &back);
+	Matrix3D_TranslateX(&m, -turretBack);
+	Matrix3D_TranslateX(&b, -barrelBack);
+	Matrix3D_RotateY(&b, FPU::Chop_To_Float(-FPU::Chop_Multiply(static_cast<double>(pitchDir), Step)));
+	Matrix3D_TranslateVector(&b, &pivot);
+	turret = Camera(m);
+	barrel = Camera(b);
+}
+
 void TestTurret(Rig & r)
 {
 	auto arm = [&r] {
@@ -599,6 +621,51 @@ void TestTurret(Rig & r)
 	Check("only the turret cached: both built", draws.size() == 4 && SameMatrix(draws[1].Matrix, turret)
 		&& SameMatrix(draws[2].Matrix, barrel));
 	r.Type.VoxelTurretWeaponCache.Remove_Index(0x302A8);
+
+	// LIBRARY Delta6 turret recoil (Phobos 0.5): TurretRecoil=yes, the
+	// turret 2 back, the barrel 1; not from the caches (key -1). Delta 5:
+	// gamemd's, no recoil drawn.
+	{
+		auto recoil = [&r](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			r.Type.TurretRecoil = true;
+			r.Unit.TurretRecoil.State = RecoilData::Holding;
+			r.Unit.TurretRecoil.TravelSoFar = 2.0f;
+			r.Unit.BarrelRecoil.State = RecoilData::Compressing;
+			r.Unit.BarrelRecoil.TravelSoFar = 1.0f;
+		};
+		arm();
+		recoil(Library::Id::Delta5);
+		Expected(Sample(1.0f), 16, 0, -8, -6, turret, barrel);
+		Draw(r);
+		Check("delta5 TurretRecoil: no recoil drawn", draws.size() == 4 && SameMatrix(draws[1].Matrix, turret)
+			&& SameMatrix(draws[2].Matrix, barrel) && draws[1].Key == 0x302A8);
+		arm();
+		recoil(Library::Id::Delta6);
+		Expected_Recoil(Sample(1.0f), 16, 0, -8, -6, 2.0f, 1.0f, turret, barrel);
+		Draw(r);
+		Check("delta6 TurretRecoil: the turret 2 back, the barrel 1, no cache key", draws.size() == 4
+			&& SameMatrix(draws[1].Matrix, turret) && SameMatrix(draws[2].Matrix, barrel) && draws[1].Key == -1
+			&& draws[2].Key == -1);
+		arm();
+		recoil(Library::Id::Delta6);
+		r.Unit.TurretRecoil.State = RecoilData::Inactive;
+		Expected_Recoil(Sample(1.0f), 16, 0, -8, -6, 0.0f, 1.0f, turret, barrel);
+		Draw(r);
+		Check("delta6 TurretRecoil: the barrel alone", draws.size() == 4 && SameMatrix(draws[1].Matrix, turret)
+			&& SameMatrix(draws[2].Matrix, barrel) && draws[1].Key == -1);
+		arm();
+		recoil(Library::Id::Delta6);
+		r.Type.TurretRecoil = false;
+		Expected(Sample(1.0f), 16, 0, -8, -6, turret, barrel);
+		Draw(r);
+		Check("delta6 TurretRecoil=no: none drawn", draws.size() == 4 && SameMatrix(draws[1].Matrix, turret)
+			&& draws[1].Key == 0x302A8);
+		r.Unit.TurretRecoil = RecoilData{};
+		r.Unit.BarrelRecoil = RecoilData{};
+		Library::Clear();
+	}
 
 	// A multi-turret type: charger turret 2, its number at bit 24.
 	arm();

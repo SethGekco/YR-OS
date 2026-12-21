@@ -3,6 +3,7 @@
 #include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma4.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -174,9 +175,14 @@ bool TechnoClass::TargetAndEstimateDamage(CoordStruct * coords, unsigned threat)
 {
 	unknown_4FC = static_cast<unsigned>(Unsorted::CurrentFrame); // +0x4FC; 0xA8ED84
 	int const extra = ScenarioClass::Instance->Random.RandomRanged(0, 2); // 0xA8B230, +0x218; 0x65C7E0
-	int const delay = CurrentMission == Mission::Area_Guard // +0xAC
+	int delay = CurrentMission == Mission::Area_Guard // +0xAC
 		? RulesClass::Instance->GuardAreaTargetingDelay  // +0xE04
 		: RulesClass::Instance->NormalTargetingDelay;    // +0xE08
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.5): the AI/Player, normal, area guard
+		// and attack move delays of the techno or [General].
+		delay = Library::Delta6::Scan_Delay(this, delay);
+	}
 	// The original also stores a stale stack word into the timer's Clock;
 	// the Clock is left alone here.
 	TargetingTimer.Start(delay + extra); // +0x180

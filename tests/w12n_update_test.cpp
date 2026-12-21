@@ -25,11 +25,14 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/delta4.h"
 #include "library/library.h"
 #include "platform/com.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
+
+#include <cstring>
 
 using namespace W12n;
 
@@ -228,6 +231,46 @@ void TestRotation(Things & t)
 	CheckIs("rotation: a deployed simple deployer", Desired(t.Unit.SecondaryFacing), 0);
 	t.Type.IsSimpleDeployer = false;
 	t.Unit.Deployed = false;
+
+	// LIBRARY Delta6 TurretResponse= (Phobos 0.5): no keeps the idle
+	// turret where it is; unset, a vehicle that moves turns it back and one
+	// with Speed=0 does not; yes turns a Speed=0 one's back too.
+	{
+		char savedId[sizeof(t.Type.ID)];
+		std::memcpy(savedId, t.Type.ID, sizeof(savedId));
+		int const savedSpeed = t.Type.Speed;
+		struct TurretCase
+		{
+			char const * Key;
+			int Speed;
+			int Desired;
+			char const * What;
+		};
+		for (TurretCase const c : {TurretCase{"no", 4, 0, "delta6 TurretResponse=no: stays"},
+				 TurretCase{nullptr, 4, 0x3000, "delta6 TurretResponse unset, moves: back to the body"},
+				 TurretCase{nullptr, 0, 0, "delta6 TurretResponse unset, Speed=0: stays"},
+				 TurretCase{"yes", 0, 0x3000, "delta6 TurretResponse=yes, Speed=0: back to the body"}}) {
+			CCINIClass rules;
+			std::strcpy(t.Type.ID, "W12NTURRET");
+			if (c.Key != nullptr) {
+				rules.WriteString("W12NTURRET", "TurretResponse", c.Key);
+			}
+			t.Type.Speed = c.Speed;
+			Library::Clear();
+			Library::Select(Library::Id::Delta6);
+			Library::Read_Techno_Type(&t.Type, &rules);
+			t.Type.Speed = c.Speed;
+			Arm(t);
+			t.Unit.Target = nullptr;
+			t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+			t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 5;
+			t.Unit.UpdateRotation();
+			CheckIs(c.What, Desired(t.Unit.SecondaryFacing), c.Desired);
+		}
+		Library::Clear();
+		std::memcpy(t.Type.ID, savedId, sizeof(savedId));
+		t.Type.Speed = savedSpeed;
+	}
 }
 
 void TestReload(Things & t)
@@ -501,6 +544,42 @@ void TestFiring(Things & t)
 	t.Unit.TurretAnimFrame = 0;
 	t.Unit.UpdateFiring();
 	CheckIs("firing: no target, nothing", t.Unit.TurretAnimFrame, 0);
+
+	// LIBRARY Delta6 Burst.NoDelay= (Phobos 0.5): a burst of three in one
+	// step, no delay within it (GetROF 0); Delta 5 one shot.
+	{
+		CCINIClass rules;
+		rules.WriteString("W12NBURST", "Burst.NoDelay", "yes");
+		for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+			bool const six = id == Library::Id::Delta6;
+			Arm(t);
+			std::strcpy(t.Weapon.ID, "W12NBURST");
+			t.Weapon.Burst = 3;
+			t.Weapon.ROF = 40;
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Weapon_Type(&t.Weapon, &rules);
+			t.Unit.ErrorScripted = true;
+			t.Unit.FireError = 0;
+			t.Unit.CurrentBurstIndex = 0;
+			fired = 0;
+			t.Unit.UpdateFiring();
+			CheckIs(six ? "delta6 Burst.NoDelay: three shots in one step" : "delta5 Burst.NoDelay: one shot", fired,
+				six ? 3 : 1);
+			CheckIs(six ? "delta6 Burst.NoDelay: the burst done" : "delta5 Burst.NoDelay: the burst under way",
+				t.Unit.CurrentBurstIndex, six ? 0 : 1);
+			t.Unit.CurrentBurstIndex = 1;
+			int const savedDelay = t.Type.BurstDelay[0];
+			t.Type.BurstDelay[0] = 7;
+			CheckIs(six ? "delta6 Burst.NoDelay: no delay within the burst" : "delta5: BurstDelay0 within the burst",
+				t.Unit.GetROF(0), six ? 0 : 7);
+			t.Type.BurstDelay[0] = savedDelay;
+			t.Unit.CurrentBurstIndex = 0;
+		}
+		Library::Clear();
+		t.Weapon.ID[0] = '\0';
+		t.Weapon.Burst = 1;
+	}
 	t.Unit.ErrorScripted = false;	TakeArmor(t);
 }
 

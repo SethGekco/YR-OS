@@ -774,6 +774,36 @@ void TestEmpFire()
 	Check("emp 2 gattling: no draw", std::memcmp(&kept, &Randomizer::Global, sizeof kept) == 0);
 	CheckIs("emp 2 gattling: no turret, no recoil", b.TurretRecoil.State, 0);
 
+	// LIBRARY Delta6 TurretRecoil.Suppress= (Phobos 0.5): the gun's shot
+	// starts no recoil (Delta 5: it does).
+	for (Library::Id const id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Silo & s = Fresh();
+		t.Type.EMPulseCannon = true;
+		t.Type.IsGattling = false;
+		t.Type.TurretRecoil = true;
+		s.FiringSWType = -1;
+		s.MissionStatus = 2;
+		s.PitchScripted = true;
+		s.Turret = true;
+		s.TurretRecoil.Travel = 4;
+		s.TurretRecoil.CompressFrames = 2;
+		char savedId[sizeof(t.Gun.ID)];
+		std::memcpy(savedId, t.Gun.ID, sizeof(savedId));
+		std::strcpy(t.Gun.ID, "W19AGUN");
+		CCINIClass ini;
+		ini.WriteString("W19AGUN", "TurretRecoil.Suppress", "yes");
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Weapon_Type(&t.Gun, &ini);
+		Load();
+		s.Mission_Missile();
+		CheckIs(id == Library::Id::Delta6 ? "emp 2 delta6 TurretRecoil.Suppress: no recoil"
+			: "emp 2 delta5 TurretRecoil.Suppress: the turret recoils",
+			s.TurretRecoil.State, id == Library::Id::Delta6 ? 0 : RecoilData::Compressing);
+		Library::Clear();
+		std::memcpy(t.Gun.ID, savedId, sizeof(savedId));
+	}
+
 	if constexpr (Fixes::Enabled) {
 		// No Report sounds: the executable divides by the zero count (not
 		// run in the default build); with FIX BuildingMissileNoReport the

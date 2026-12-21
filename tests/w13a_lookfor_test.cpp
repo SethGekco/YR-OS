@@ -18,9 +18,13 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "spawn/spawnmanagerclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
+
+#include <cstring>
 
 using namespace W12n;
 
@@ -155,6 +159,50 @@ void TestTimer(Rig & r)
 	int const extra2 = copy.RandomRanged(0, 2); // model
 	r.Unit.TechnoClass::TargetAndEstimateDamage(&r.Where, 0);
 	CheckIs("timer: NormalTargetingDelay on another mission (model)", r.Unit.TargetingTimer.TimeLeft, 27 + extra2);
+
+	// LIBRARY Delta6 (Phobos 0.5): the AI/Player delays, the techno's over
+	// [General]'s over gamemd's; an attack move's (default the normal).
+	CCINIClass rules;
+	rules.WriteString("General", "AINormalTargetingDelay", "50");
+	rules.WriteString("General", "PlayerGuardAreaTargetingDelay", "60");
+	rules.WriteString("General", "AIAttackMoveTargetingDelay", "70");
+	char savedId[sizeof(r.Type.ID)];
+	std::memcpy(savedId, r.Type.ID, sizeof(savedId));
+	std::strcpy(r.Type.ID, "W13ASCAN");
+	rules.WriteString("W13ASCAN", "PlayerNormalTargetingDelay", "15");
+	struct ScanCase
+	{
+		Library::Id Series;
+		Mission Now;
+		bool AttackMove;
+		bool Human;
+		int Delay;
+		char const * What;
+	};
+	for (ScanCase const c : {ScanCase{Library::Id::Delta5, Mission::Guard, false, false, 27, "delta5 scan delay: gamemd's"},
+			 ScanCase{Library::Id::Delta6, Mission::Guard, false, false, 50, "delta6 scan delay: [General] AI normal"},
+			 ScanCase{Library::Id::Delta6, Mission::Guard, false, true, 15, "delta6 scan delay: the type's player normal"},
+			 ScanCase{Library::Id::Delta6, Mission::Area_Guard, false, true, 60, "delta6 scan delay: [General] player guard"},
+			 ScanCase{Library::Id::Delta6, Mission::Area_Guard, false, false, 36, "delta6 scan delay: AI guard, gamemd's"},
+			 ScanCase{Library::Id::Delta6, Mission::Move, true, false, 70, "delta6 scan delay: [General] AI attack move"},
+			 ScanCase{Library::Id::Delta6, Mission::Move, true, true, 27, "delta6 scan delay: player attack move, the normal"}}) {
+		Library::Clear();
+		Library::Select(c.Series);
+		Library::Read_General(&rules);
+		Library::Read_Techno_Type(&r.Type, &rules);
+		Arm(r);
+		r.Unit.CurrentMission = c.Now;
+		r.Unit.MegaMission = c.AttackMove ? Mission::AttackMove : Mission::None;
+		r.House.IsHumanPlayer = c.Human;
+		Randomizer draw = world->Scenario.Random;
+		int const more = draw.RandomRanged(0, 2);
+		r.Unit.TechnoClass::TargetAndEstimateDamage(&r.Where, 0);
+		CheckIs(c.What, r.Unit.TargetingTimer.TimeLeft, c.Delay + more);
+	}
+	Library::Clear();
+	r.Unit.MegaMission = Mission::None;
+	r.House.IsHumanPlayer = false;
+	std::memcpy(r.Type.ID, savedId, sizeof(savedId));
 }
 
 void TestKeep(Rig & r)

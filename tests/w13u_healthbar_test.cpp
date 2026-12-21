@@ -29,6 +29,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -537,6 +538,122 @@ void TestDelta4(HouseClass & house, HouseClass & other)
 
 } // namespace
 
+// Library Delta 6 (Phobos 0.5): passenger-based insignias
+// (InsigniaFrame.PassengersN= and the rest, by the passengers' sizes added
+// up) and InsigniaTypes (InsigniaType=, InsigniaType.PassengersN=) over
+// the type's own keys, key by key.
+void TestDelta6Insignia(HouseClass & house)
+{
+	RectangleStruct const bounds{0, 0, Side, Side};
+	Point2D const at{30, 30};
+	static UnitTypeClass * const type = new UnitTypeClass("D6INSIG");
+	static InfantryTypeClass * const riderType = new InfantryTypeClass("D6INSIGR");
+	type->Passengers = 2;
+	riderType->TechnoTypeClass::Size = 1.0;
+	FakeUnit tank;
+	tank.Type = type;
+	tank.Owner = &house;
+	tank.Health = 100;
+	FakeInfantry first;
+	first.Type = riderType;
+	FakeInfantry second;
+	second.Type = riderType;
+	HouseClass::CurrentPlayer = &house;
+	auto carry = [&](int count) {
+		first.NextObject = count > 1 ? &second : nullptr;
+		second.NextObject = nullptr;
+		tank.Passengers.FirstPassenger = count > 0 ? &first : nullptr;
+		tank.Passengers.NumPassengers = count;
+	};
+	auto frame = [&](int count, float veterancy) {
+		carry(count);
+		tank.Veterancy = VeterancyStruct(veterancy);
+		pips.clear();
+		tank.TechnoClass::DrawVeterancyPips(&at, &bounds);
+		return pips.size() == 1 ? pips[0].Frame : pips.empty() ? -1 : -2;
+	};
+	CCINIClass ini;
+	ini.WriteString("D6INSIG", "InsigniaFrame.Passengers0", "3");
+	ini.WriteString("D6INSIG", "InsigniaFrame.Passengers2.Veteran", "5");
+	ini.WriteString("D6INSIG", "InsigniaType.Passengers1", "D6ITYPE");
+	ini.WriteString("D6INSIG", "InsigniaType", "D6IBASE");
+	ini.WriteString("InsigniaTypes", "0", "D6ITYPE");
+	ini.WriteString("InsigniaTypes", "1", "D6IBASE");
+	ini.WriteString("D6ITYPE", "InsigniaFrame.Veteran", "4"); // (6 is the occupant mark)
+	ini.WriteString("D6IBASE", "InsigniaFrame.Elite", "11");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(type, &ini);
+	};
+	read(Library::Id::Delta5);
+	CheckIs("delta5 Passengers0: gamemd's veteran", frame(0, 1.0f), 14);
+	CheckIs("delta5 InsigniaType: gamemd's elite", frame(2, 2.0f), 15);
+	read(Library::Id::Delta6);
+	CheckIs("delta6 empty: Passengers0's frame", frame(0, 1.0f), 3);
+	CheckIs("delta6 empty, elite: Passengers0's InsigniaFrame= for every level", frame(0, 2.0f), 3);
+	CheckIs("delta6 two aboard: Passengers2.Veteran", frame(2, 1.0f), 5);
+	CheckIs("delta6 two aboard, elite: the InsigniaType's elite", frame(2, 2.0f), 11);
+	CheckIs("delta6 one aboard: InsigniaType.Passengers1's veteran", frame(1, 1.0f), 4);
+	CheckIs("delta6 one aboard, rookie: none given, gamemd's none", frame(1, 0.0f), -1);
+	carry(0);
+	Library::Clear();
+	type->Passengers = 0;
+}
+
+// Library Delta 6 (Phobos 0.5): HealthBar.HidePips= leaves out the
+// health pips (the pip-scale pips stay); HealthBar.Permanent= and
+// .PipScale= draw the bar of one neither selected nor hovered
+// (Draw_Permanent_Bar, from DrawExtras): the health with Permanent=, the
+// pip-scale pips with PipScale=.
+void TestDelta6(HouseClass & house)
+{
+	RectangleStruct const bounds{0, 0, Side, Side};
+	Point2D const location{20, 40};
+	static UnitTypeClass * const type = new UnitTypeClass("D6BAR");
+	type->Strength = 170;
+	type->PixelSelectionBracketDelta = 4;
+	FakeUnit unit;
+	unit.Type = type;
+	unit.Owner = &house;
+	unit.Health = 170;
+	unit.IsSelected = false;
+	HouseClass::CurrentPlayer = &house;
+	auto keys = [&](Library::Id id, char const * key) {
+		CCINIClass ini;
+		if (key != nullptr) {
+			ini.WriteString("D6BAR", key, "yes");
+		}
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Techno_Type(type, &ini);
+		pips.clear();
+		marks = 0;
+	};
+	keys(Library::Id::Delta5, "HealthBar.HidePips");
+	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
+	Check("delta5 HidePips: 17 pips", pips.size() == 17 && marks == 1);
+	keys(Library::Id::Delta6, "HealthBar.HidePips");
+	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
+	Check("delta6 HidePips: no health pips, the pip-scale pips", pips.empty() && marks == 1);
+	keys(Library::Id::Delta6, nullptr);
+	Library::Delta6::Draw_Permanent_Bar(&unit, &location, &bounds);
+	Check("delta6 no keys: no permanent bar", !Library::Delta6::Permanent_Bar(&unit) && pips.empty() && marks == 0);
+	keys(Library::Id::Delta5, "HealthBar.Permanent");
+	Check("delta5 Permanent: not read", !Library::Delta6::Permanent_Bar(&unit));
+	keys(Library::Id::Delta6, "HealthBar.Permanent");
+	Library::Delta6::Draw_Permanent_Bar(&unit, &location, &bounds);
+	Check("delta6 Permanent: 17 pips, no pip-scale pips", pips.size() == 17 && Is(pips[0], 0, 16, 5, 19) && marks == 0);
+	pips.clear();
+	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
+	Check("delta6 Permanent: the selected bar as before", pips.size() == 17 && marks == 1);
+	keys(Library::Id::Delta6, "HealthBar.Permanent.PipScale");
+	Library::Delta6::Draw_Permanent_Bar(&unit, &location, &bounds);
+	Check("delta6 PipScale: the pip-scale pips alone", pips.empty() && marks == 1);
+	Library::Clear();
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -570,6 +687,8 @@ int main()
 	TestBuilding(house, other);
 	TestOthers(house, other);
 	TestDelta4(house, other);
+	TestDelta6(house);
+	TestDelta6Insignia(house);
 	house.UnitsSelfHeal = 0;
 
 	HouseClass::CurrentPlayer = nullptr;

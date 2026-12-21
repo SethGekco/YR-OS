@@ -691,13 +691,15 @@ bool Drive_Along_Track(L & loco, bool again, TrackGlobals const & g)
 				speed = SlowestSinking > slower ? SlowestSinking : slower;
 				braking = true;
 			}
-			if (foot->IsCrushingSomething) { // +0x6B5
+			// LIBRARY Delta6 SkipCrushSlowdown= (Phobos 0.5): as when not
+			// crushing.
+			if (foot->IsCrushingSomething && !(Library::Points && Library::Delta6::Skip_Crush_Slowdown(foot))) { // +0x6B5
 				// At most 0.2 while crushing (a NaN stays), kept as the speed
 				// to reach as well. LIBRARY Delta4 CrushSlowdownMultiplier=
-				// (Phobos 0.4).
-				double const crawl = !(loco.movementspeed_50 >= (Library::Points ? Library::Delta4::Crush_Slowdown(foot, CrushingSpeed) : CrushingSpeed))
+				// (Phobos 0.4; Delta 6 its [General] default).
+				double const crawl = !(loco.movementspeed_50 >= (Library::Points ? Library::Delta6::Crush_Slowdown(foot, CrushingSpeed) : CrushingSpeed))
 					? loco.movementspeed_50
-					: (Library::Points ? Library::Delta4::Crush_Slowdown(foot, CrushingSpeed) : CrushingSpeed);
+					: (Library::Points ? Library::Delta6::Crush_Slowdown(foot, CrushingSpeed) : CrushingSpeed);
 				loco.movementspeed_50 = crawl; // +0x50
 				foot->SetSpeedPercentage(crawl); // slot 337
 			} else if (braking) {

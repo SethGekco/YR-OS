@@ -16,6 +16,7 @@
 #include "library/alpha2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma6.h"
 #include "library/library.h"
 #include "map/mapclass.h"
@@ -542,7 +543,9 @@ int BuildingClass::Mission_Missile()
 				QueueMission(Mission::Guard, false);
 				return 60;
 			}
-			if (HasTurret() && GetTechnoType()->TurretRecoil) { // slot 255; slot 33; +0xCA2
+			// LIBRARY Delta6 TurretRecoil.Suppress= (Phobos 0.5).
+			if (HasTurret() && GetTechnoType()->TurretRecoil // slot 255; slot 33; +0xCA2
+				&& !(Library::Points && Library::Delta6::Recoil_Suppressed(weapon))) {
 				TurretRecoil.Fire(); // +0x3D8; 0x70ECE0
 				BarrelRecoil.Fire(); // +0x3F8
 			}

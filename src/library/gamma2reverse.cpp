@@ -50,6 +50,39 @@ void Say(char const * name)
 	VoxClass::Play(name, -1, -1);
 }
 
+// The house learns the victim's type (its ReversedAs=) when it could not
+// build it, `building` the UniqueID it is undone by (-1: none); the type
+// put in, or null when nothing was learned.
+TechnoTypeClass * Teach(HouseClass * house, TechnoClass * victim, int building)
+{
+	TechnoTypeClass * type = victim->GetTechnoType();
+	if (type == nullptr) {
+		return nullptr;
+	}
+	AbstractType const kind = type->WhatAmI();
+	if (kind != AbstractType::InfantryType && kind != AbstractType::UnitType) {
+		return nullptr;
+	}
+	auto const reversible = Reversible.find(type);
+	if (reversible != Reversible.end() && !reversible->second) {
+		return nullptr;
+	}
+	TechnoTypeClass * const original = type;
+	// Gamma 11 (Ares 2.0): ReversedAs=.
+	type = Gamma11::Reversed_As(type);
+	// Only what the house could not build.
+	if (Reverse_Engineered(house, type) || house->CanBuild(type, false, false) != CanBuildResult::Unbuildable) {
+		return nullptr;
+	}
+	Known[house].push_back(Reversed{type, building});
+	house->RecheckTechTree = true;
+	if (house->IsControlledByCurrentPlayer()) {
+		Say(kind == AbstractType::InfantryType ? "EVA_ReverseEngineeredInfantry" : "EVA_ReverseEngineeredVehicle");
+		Say("EVA_NewTechnologyAcquired");
+	}
+	return original;
+}
+
 } // namespace
 
 void Read_Reverse_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -97,34 +130,20 @@ void Reverse_Engineer(BuildingClass * building, TechnoClass * victim)
 		return;
 	}
 	ReverserKeys const * const keys = Keys_Of(building->Type);
-	TechnoTypeClass * type = victim->GetTechnoType();
-	if (keys == nullptr || !keys->Reverses || type == nullptr) {
+	if (keys == nullptr || !keys->Reverses) {
 		return;
 	}
-	AbstractType const kind = type->WhatAmI();
-	if (kind != AbstractType::InfantryType && kind != AbstractType::UnitType) {
+	TechnoTypeClass const * const original = Teach(building->Owner, victim, building->UniqueID);
+	if (original == nullptr) {
 		return;
-	}
-	auto const reversible = Reversible.find(type);
-	if (reversible != Reversible.end() && !reversible->second) {
-		return;
-	}
-	HouseClass * const house = building->Owner;
-	TechnoTypeClass const * const original = type;
-	// Gamma 11 (Ares 2.0): ReversedAs=.
-	type = Gamma11::Reversed_As(type);
-	// Only what the house could not build.
-	if (Reverse_Engineered(house, type) || house->CanBuild(type, false, false) != CanBuildResult::Unbuildable) {
-		return;
-	}
-	Known[house].push_back(Reversed{type, building->UniqueID});
-	house->RecheckTechTree = true;
-	if (house->IsControlledByCurrentPlayer()) {
-		Say(kind == AbstractType::InfantryType ? "EVA_ReverseEngineeredInfantry" : "EVA_ReverseEngineeredVehicle");
-		Say("EVA_NewTechnologyAcquired");
 	}
 	// Gamma 12 (Ares 3.0): trigger events 80 (the type put in) and 79.
 	Gamma12::Raise_Reversed(building, original);
+}
+
+bool Reverse_Engineer_By(HouseClass * house, TechnoClass * victim)
+{
+	return In_Series() && house != nullptr && victim != nullptr && Teach(house, victim, -1) != nullptr;
 }
 
 void Undo_Reverse_Engineer(BuildingClass * building, HouseClass * spyHouse, bool evented)

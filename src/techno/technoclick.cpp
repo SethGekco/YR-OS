@@ -6,6 +6,7 @@
 #include "library/beta4.h"
 #include "library/alpha2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -91,6 +92,8 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 		// The voice is the library's.
 	} else if (weaponType != nullptr && weaponType->Damage < 0 && ifv) { // +0xA4
 		voice = repair;
+	} else if (Library::Points && Library::Delta6::Weapon_Attack_Voice(this, weaponIndex, Veterancy.IsElite(), &voice)) {
+		// LIBRARY Delta6 VoiceWeaponNAttack= (Phobos 0.5): the weapon's own.
 	} else if (Veterancy.IsElite()) { // +0x150; 0x750010
 		voice = weaponIndex == 0 ? GetTechnoType()->VoicePrimaryEliteWeaponAttack     // +0x584
 		                         : GetTechnoType()->VoiceSecondaryEliteWeaponAttack;  // +0x58C

@@ -32,6 +32,7 @@
 #include "planning/planningtokenclass.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "scenario/scenarioclass.h"
 #include "runtime/fixes.h"
 #include "spawn/slavemanagerclass.h"
 #include "spawn/spawnmanagerclass.h"
@@ -42,6 +43,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -607,6 +609,60 @@ void TestConstructors()
 		Check("unit: not a veteran, no weapon picked", !unit.Veterancy.IsVeteran() && unit.CurrentTurretNumber != 4);
 		Check("unit: entered in the target index", TargetIndex.IndexCount == indexed + 1);
 		TargetIndex.Remove_Index(unit.Fetch_ID());
+	}
+	{
+		// LIBRARY Delta6 (Phobos 0.5) DistributeTargetingFrame=: the
+		// targeting timer at 0 to 15 from the scenario's generator (after
+		// TechnoClass's own draw) instead of TechnoClass's 45; AIOnly=yes
+		// (the default) skips a human player's; the type's key over
+		// [General]'s; Delta 5 none.
+		static ScenarioClass scenario;
+		ScenarioClass * const savedScenario = ScenarioClass::Instance;
+		ScenarioClass::Instance = &scenario;
+		char savedId[sizeof(type.ID)];
+		std::memcpy(savedId, type.ID, sizeof(savedId));
+		std::strcpy(type.ID, "W9ADIST");
+		struct DistCase
+		{
+			Library::Id Series;
+			bool Human;
+			char const * TypeKey;
+			bool Spread;
+			char const * What;
+		};
+		for (DistCase const c : {DistCase{Library::Id::Delta5, false, nullptr, false, "delta5 distribute: none"},
+				 DistCase{Library::Id::Delta6, false, nullptr, true, "delta6 distribute: 0 to 15"},
+				 DistCase{Library::Id::Delta6, true, nullptr, false, "delta6 distribute, AIOnly, a human's: none"},
+				 DistCase{Library::Id::Delta6, false, "no", false, "delta6 distribute, the type's no: none"}}) {
+			CCINIClass rules;
+			rules.WriteString("General", "DistributeTargetingFrame", "yes");
+			if (c.TypeKey != nullptr) {
+				rules.WriteString("W9ADIST", "DistributeTargetingFrame", c.TypeKey);
+			}
+			Library::Clear();
+			Library::Select(c.Series);
+			Library::Read_General(&rules);
+			Library::Read_Techno_Type(&type, &rules);
+			house.IsHumanPlayer = c.Human;
+			scenario.Random = Randomizer(77u);
+			Randomizer copy(77u);
+			copy.Random(); // TechnoClass's
+			int const expected = copy.RandomRanged(0, 15);
+			{
+				FakeUnit made(&type, &house);
+				if (c.Spread) {
+					Check(c.What, made.TargetingTimer.StartTime == 640 && made.TargetingTimer.TimeLeft == expected
+						&& expected >= 0 && expected <= 15);
+				} else {
+					Check(c.What, made.TargetingTimer.TimeLeft == 45);
+				}
+				TargetIndex.Remove_Index(made.Fetch_ID());
+			}
+		}
+		Library::Clear();
+		house.IsHumanPlayer = false;
+		std::memcpy(type.ID, savedId, sizeof(savedId));
+		ScenarioClass::Instance = savedScenario;
 	}
 	{
 		// InitialAmmo given; a veteran by the country's list; a gunner

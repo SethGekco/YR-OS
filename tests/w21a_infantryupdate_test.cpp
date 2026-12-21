@@ -610,6 +610,17 @@ void TestBurstWithin(Rig & r)
 	s.IsFiring = true;
 	Check("stopped mid-burst: the count stays, no shot on FireUp's frame", s.CurrentBurstIndex == 1 && at(3) == 1);
 	Check("stopped mid-burst: the shot on its own frame", at(7) == 2);
+
+	// LIBRARY Delta6 Burst.NoDelay= (Phobos 0.5): the whole burst on
+	// FireUp's frame; stopped by a fire error after the first shot.
+	gun.Burst = 3;
+	ini.WriteString("W21ABURST", "Burst.NoDelay", "yes");
+	start(Library::Id::Delta6);
+	Library::Read_Weapon_Type(&gun, &ini);
+	Check("burst, delta6 Burst.NoDelay: all three on FireUp's frame", at(3) == 3 && s.CurrentBurstIndex == 0);
+	start(Library::Id::Delta5);
+	Library::Read_Weapon_Type(&gun, &ini);
+	Check("burst, delta5 Burst.NoDelay: one", at(3) == 1);
 	s.BurstDelay = 0;
 	gun.Burst = 1;
 	r.Type.Weapon[0].WeaponType = nullptr;

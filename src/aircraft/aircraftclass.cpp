@@ -2,6 +2,7 @@
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/gamma6.h"
 #include "library/gamma9.h"
@@ -310,6 +311,11 @@ AircraftClass::AircraftClass(AircraftTypeClass * type, HouseClass * owner)
 	// IndexClass::Add_Index inlined on the table at 0xB0E840; a table that
 	// cannot grow leaves the aircraft out.
 	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 DistributeTargetingFrame= (Phobos 0.5): the first
+		// look for a target 0 to 15 frames on.
+		Library::Delta6::Distribute_Targeting(this);
+	}
 }
 
 #include "rules/rulesclass.h"

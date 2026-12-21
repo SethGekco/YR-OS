@@ -19,6 +19,9 @@ class CCINIClass;
 class CaptureManagerClass;
 class ParticleSystemTypeClass;
 struct ColorStruct;
+struct RectangleStruct;
+template <typename T> struct Vector2D;
+template <typename T> struct Vector3D;
 struct SHPStruct;
 class FootClass;
 class AirstrikeClass;
@@ -555,6 +558,13 @@ void Reset_Kill();
 // delta6sell.cpp: a warhead's BuildingSell=, BuildingSell.IgnoreUnsellable=
 // and BuildingUndeploy=.
 void Read_Sell_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+// ReverseEngineer= (delta6reverse.cpp; with Gamma 12 chosen): Reverse_Hit
+// on each techno the per-target effects reach (Delta 2's Detonated,
+// Damage_Effects) teaches the attacking house its type (Gamma 2).
+void Read_Reverse_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+bool Reverses(WarheadTypeClass const * warhead);
+void Reverse_Hit(WarheadTypeClass const * warhead, TechnoClass * techno, HouseClass * house);
+void Reset_Reverse();
 bool Sells_Buildings(WarheadTypeClass const * warhead);
 // Delta 2's Detonated: a building the effects reach sold or packed up.
 void Building_Hit(WarheadTypeClass const * warhead, TechnoClass * techno);
@@ -793,6 +803,103 @@ void Reset_Per_Target();
 // event): whether the deploy command leaves `techno` out, another selected
 // one it deploys being of normal priority.
 void Read_Low_Deploy_Rules(CCINIClass * ini);
+
+// The wall's chained damage (delta6wall.cpp; CellClass::DamageWall):
+// [CombatDamage] AdjacentWallDamage= (200).
+void Read_Wall_Rules(CCINIClass * ini);
+
+// Target scanning delays (delta6scandelay.cpp; TechnoClass::
+// TargetAndEstimateDamage): [General] and [TechnoType]
+// AI/PlayerNormalTargetingDelay=, AI/PlayerGuardAreaTargetingDelay=,
+// AI/PlayerAttackMoveTargetingDelay=; Scan_Delay: the techno's, else
+// [General]'s, else `stock` (gamemd's).
+// Burst.NoDelay= (delta6burst.cpp): No_Burst_Delay (TechnoClass::GetROF:
+// 0 within the burst); Fire_Burst (after a vehicle's or soldier's shot:
+// the rest of the burst this frame).
+// VoiceWeaponNAttack=, VoiceEliteWeaponNAttack= (delta6voices.cpp;
+// TechnoClass::VoiceAttack): Weapon_Attack_Voice sets `voice` for the
+// weapon index (N - 1) and answers true when the type gives one.
+void Read_Voices_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Weapon_Attack_Voice(TechnoClass const * techno, int weaponIndex, bool elite, int * voice);
+void Reset_Voices();
+
+// Turret recoil (delta6recoil.cpp): [Weapon] TurretRecoil.Suppress=
+// (Recoil_Suppressed: no recoil started; TechnoClass::Fire, BuildingClass's
+// missile) and Recoil_Drawn (UnitClass's voxel drawing: the type's
+// TurretRecoil=, from Delta 6).
+void Read_Recoil_Weapon(WeaponTypeClass const * weapon, INIClass * ini);
+bool Recoil_Suppressed(WeaponTypeClass const * weapon);
+bool Recoil_Drawn(TechnoClass const * techno);
+void Reset_Recoil();
+
+// UnlimboDetonate= (delta6unlimbo.cpp): Limbo_Launch (TechnoClass::Fire,
+// a LimboLaunch= weapon's firer as it leaves the map: whether it was
+// selected) and Unlimbo_Hit (the detonation: the firer back on the map).
+void Read_Unlimbo_Warhead(WarheadTypeClass const * warhead, INIClass * ini);
+bool Unlimbos(WarheadTypeClass const * warhead);
+void Limbo_Launch(TechnoClass const * firer, WeaponTypeClass const * weapon);
+void Unlimbo_Hit(WarheadTypeClass const * warhead, Vector3D<int> const & coords, TechnoClass * firer, AbstractClass * target);
+void Reset_Unlimbo();
+
+// Debris (delta6debris.cpp; TechnoClass's death): [TechnoType]
+// DebrisMinimums= (Debris_Count: a type's pieces from the one draw,
+// `magnitude` being gamemd's positive random number) and
+// DebrisTypes.Limit= (Debris_Limited: one pass over the types; unset
+// Delta 2's).
+void Read_Debris_Techno(TechnoTypeClass * type, INIClass * ini);
+int Debris_Count(TechnoTypeClass const * type, int index, int maximum, int magnitude);
+bool Debris_Limited(TechnoTypeClass const * type);
+void Reset_Debris();
+
+// Crushing (delta6crush.cpp; the drive and ship movement): [General] and
+// [VehicleType] SkipCrushSlowdown= (Skip_Crush_Slowdown: no slowdown at
+// all), [General] CrushSlowdownMultiplier= (the default of Delta 4's;
+// Crush_Slowdown answers Delta 4's otherwise, `stock` before Delta 4).
+void Read_Crush_Rules(CCINIClass * ini);
+void Read_Crush_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Skip_Crush_Slowdown(TechnoClass const * techno);
+double Crush_Slowdown(TechnoClass const * techno, double stock);
+void Reset_Crush();
+
+// Health bars (delta6healthbar.cpp): [TechnoType] HealthBar.HidePips=,
+// HealthBar.Permanent=, HealthBar.Permanent.PipScale=. Permanent_Bar and
+// Draw_Permanent_Bar (TechnoClass::DrawExtras, neither selected nor
+// hovered); within DrawHealthBar Bar_Pips_Hidden (the health pips),
+// Bar_Health_Off (the shield bar, the digits) and Bar_Scale_Off (the
+// pip-scale pips and the group number).
+void Read_Health_Bar_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Permanent_Bar(TechnoClass const * techno);
+void Draw_Permanent_Bar(TechnoClass const * techno, Vector2D<int> const * location, RectangleStruct const * bounds);
+bool Bar_Pips_Hidden(TechnoClass const * techno);
+bool Bar_Health_Off(TechnoClass const * techno);
+bool Bar_Scale_Off(TechnoClass const * techno);
+void Reset_Health_Bar();
+
+// TurretResponse= (delta6turretresponse.cpp; UnitClass's turret update):
+// Turret_Stays: the idle turret is not turned back (TurretResponse=no;
+// unset: the vehicle cannot move); Turret_Responds: TurretResponse=yes
+// (a Speed=0 vehicle's turns back too).
+void Read_Turret_Response_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Turret_Responds(UnitClass const * unit);
+bool Turret_Stays(UnitClass const * unit);
+void Reset_Turret_Response();
+
+void Read_Burst_Weapon(WeaponTypeClass const * weapon, INIClass * ini);
+bool No_Burst_Delay(WeaponTypeClass const * weapon);
+void Fire_Burst(TechnoClass * techno, int weaponIndex);
+void Reset_Burst();
+
+void Read_Scan_Delay_Rules(CCINIClass * ini);
+void Read_Scan_Delay_Techno(TechnoTypeClass * type, INIClass * ini);
+int Scan_Delay(TechnoClass const * techno, int stock);
+// [General] DistributeTargetingFrame=, .AIOnly=, [TechnoType]
+// DistributeTargetingFrame=: a new techno's targeting timer at 0 to 15,
+// not TechnoClass's 45 (the Unit, Infantry, Building and Aircraft
+// constructors).
+void Distribute_Targeting(TechnoClass * techno);
+void Reset_Scan_Delay();
+int Adjacent_Wall_Damage();
+void Reset_Wall();
 void Read_Low_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Low_Type(TechnoTypeClass const * type);
 bool Low_Deploy_Skipped(TechnoClass const * techno);
@@ -807,6 +914,15 @@ void Reset_Low_Deploy();
 // DeploysInto= says instead of unloading; Vehicle_Deploy_Refused
 // (CanDeploySlashUnload): one that may not deploy now.
 void Read_Vehicle_Deploy_Techno(TechnoTypeClass * type, INIClass * ini);
+
+// Miners' area guard (delta6minerguard.cpp; FootClass::Mission_AreaGuard):
+// [VehicleType] Harvester.CanGuardArea=, .RequireTarget=. Miner_Guards: a
+// human player's such miner keeps guarding (gamemd sends harvesters to
+// Harvest); Miner_Lacks_Target: its scan found nothing and it needs one.
+void Read_Miner_Guard_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Miner_Guards(FootClass const * foot);
+bool Miner_Lacks_Target(FootClass const * foot);
+void Reset_Miner_Guard();
 bool Skips_Passengers(UnitClass const * unit);
 bool Harvester_Deploys(UnitClass const * unit);
 bool Vehicle_Deploy_Refused(UnitClass const * unit);
@@ -820,6 +936,9 @@ void Reset_Vehicle_Deploy();
 // Factory=InfantryType building's, its IdleAnim= stopped.
 bool Builds_Production_Anim(BuildingClass const * building);
 void Infantry_Production_Anim(BuildingClass * building);
+// (Pre)ProductionAnim power flags (BuildingTypeClass's art): artmd.ini
+// <slot>Powered=, PoweredLight=, PoweredEffect=, PoweredSpecial=.
+void Read_Production_Art(BuildingTypeClass * type, INIClass * art, char const * image);
 
 // SHP turret files (delta6turretshape.cpp): Turret_Shape (UnitClass::
 // DrawAsSHP): the type's <image>TUR.SHP when there is one (its turret

@@ -10,8 +10,10 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/library.h"
+#include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -107,6 +109,50 @@ void TestReverse()
 	Library::Clear();
 	Library::Select(Library::Id::Gamma2);
 	Check("cleared: nothing learnt", !buildable(&soldier));
+	Library::Clear();
+
+	// LIBRARY Delta6 (Phobos 0.5): a ReverseEngineer=yes warhead teaches
+	// the attacking house as a grinder does, only with Gamma 12 (Ares 3.0)
+	// chosen too; no spy undoes it.
+	WarheadTypeClass & reverser = *new WarheadTypeClass("G2RWARHEAD"); // kept
+	WarheadTypeClass & plainWarhead = *new WarheadTypeClass("G2RPLAINWH"); // kept
+	ini.WriteString("G2RWARHEAD", "ReverseEngineer", "yes");
+	auto const readWarheads = [&]() {
+		read();
+		Library::Read_Warhead_Type(&reverser, &ini);
+		Library::Read_Warhead_Type(&plainWarhead, &ini);
+	};
+	victim.Type = &soldier;
+	Library::Select(Library::Id::Gamma12);
+	Library::Select(Library::Id::Delta5);
+	readWarheads();
+	Library::Delta6::Reverse_Hit(&reverser, &victim, &house);
+	Check("delta5 ReverseEngineer=: nothing", !buildable(&soldier));
+	Library::Clear();
+	Library::Select(Library::Id::Gamma11);
+	Library::Select(Library::Id::Delta6);
+	readWarheads();
+	Library::Delta6::Reverse_Hit(&reverser, &victim, &house);
+	Check("delta6 with Gamma 11 (before Ares 3.0): nothing", !Library::Delta6::Reverses(&reverser) && !buildable(&soldier));
+	Library::Clear();
+	Library::Select(Library::Id::Gamma12);
+	Library::Select(Library::Id::Delta6);
+	readWarheads();
+	Check("delta6 + gamma12: the key", Library::Delta6::Reverses(&reverser) && !Library::Delta6::Reverses(&plainWarhead));
+	Library::Delta6::Reverse_Hit(&plainWarhead, &victim, &house);
+	Check("delta6, no key: nothing", !buildable(&soldier));
+	house.RecheckTechTree = false;
+	Library::Delta6::Reverse_Hit(&reverser, &victim, &house);
+	Check("delta6 ReverseEngineer=yes: learnt", buildable(&soldier) && house.RecheckTechTree);
+	Check("delta6: not for the victim's side", !Library::Gamma2::Reverse_Engineered(&spy, &soldier));
+	victim.Type = &locked;
+	Library::Delta6::Reverse_Hit(&reverser, &victim, &house);
+	Check("delta6: CanBeReversed=no kept", !buildable(&locked));
+	Library::Delta6::Reverse_Hit(&reverser, &vehicle, &house);
+	Check("delta6: a vehicle too", buildable(&tank));
+	Library::Gamma2::Undo_Reverse_Engineer(&grinder, &spy, true);
+	Check("delta6: a spy in the grinder takes none of it", buildable(&soldier) && buildable(&tank));
+	Library::Delta6::Reverse_Hit(&reverser, &victim, nullptr);
 	Library::Clear();
 	victim.Type = nullptr;
 }

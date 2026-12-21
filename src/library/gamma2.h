@@ -493,6 +493,10 @@ void Reset_Abductors();
 void Read_Reverse_Keys(TechnoTypeClass const * type, INIClass * ini);
 bool Reverse_Engineered(HouseClass const * house, TechnoTypeClass const * type);
 void Reverse_Engineer(BuildingClass * building, TechnoClass * victim);
+// Reverse_Engineer_By (Delta 6's ReverseEngineer= warhead): the house
+// learns the victim's type as a grinder's owner does, with no building
+// (no spy undoes it, no trigger events); whether it learned it.
+bool Reverse_Engineer_By(HouseClass * house, TechnoClass * victim);
 void Undo_Reverse_Engineer(BuildingClass * building, HouseClass * spyHouse, bool evented);
 void Reset_Reverse();
 

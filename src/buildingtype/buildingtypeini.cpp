@@ -544,6 +544,8 @@ bool BuildingTypeClass::LoadFromINI(INIClass * ini)
 	if constexpr (Library::Points) {
 		// LIBRARY Delta4 PowerUpNPowered= and the rest (Phobos 0.4).
 		Library::Delta4::Read_Power_Up_Art(this, &art, image);
+		// LIBRARY Delta6 (Phobos 0.5): the production pair's.
+		Library::Delta6::Read_Production_Art(this, &art, image);
 	}
 
 	// The docks: the count from the rules; when the offsets' vector is too

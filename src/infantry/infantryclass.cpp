@@ -580,6 +580,11 @@ InfantryClass::InfantryClass(InfantryTypeClass * type, HouseClass * owner)
 	// IndexClass::Add_Index inlined on the table at 0xB0E840; a table that
 	// cannot grow leaves the soldier out.
 	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 DistributeTargetingFrame= (Phobos 0.5): the first
+		// look for a target 0 to 15 frames on.
+		Library::Delta6::Distribute_Targeting(this);
+	}
 }
 
 // gamemd 0x517D90 InfantryClass::~InfantryClass()

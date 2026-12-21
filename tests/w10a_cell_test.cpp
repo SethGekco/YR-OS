@@ -20,6 +20,8 @@
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
 #include "graphics/shpstruct.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "runtime/fixes.h"
 #include "runtime/priorityqueue.h"
 #include "tube/tubeclass.h"
@@ -1061,6 +1063,38 @@ void TestWalls()
 	Check("damage: a two-stage wall at its last stage", cell.DamageWall(100) && cell.OverlayTypeIndex == -1);
 	Check("damage: two stages pass nothing on", (world.At(5, 4).OverlayData & 0xF0) == 0);
 	overlays[1].DamageLevels = 3;
+
+	// LIBRARY Delta6 (Phobos 0.5): [CombatDamage] AdjacentWallDamage= is
+	// the neighbours' hit: 0 (under Strength=100, never by chance) leaves
+	// the north wall whole, -1 knocks it down; Delta 5 reads none (200).
+	struct WallCase
+	{
+		Library::Id Series;
+		char const * Value;
+		int NorthData;
+		int NorthType;
+		char const * What;
+	};
+	for (WallCase const c : {WallCase{Library::Id::Delta5, "0", 0x10, 1, "delta5 AdjacentWallDamage=0: 200 still"},
+			 WallCase{Library::Id::Delta6, "0", 0x00, 1, "delta6 AdjacentWallDamage=0: the north wall whole"},
+			 WallCase{Library::Id::Delta6, "-1", 0x00, -1, "delta6 AdjacentWallDamage=-1: the north wall down"}}) {
+		CCINIClass rules;
+		rules.WriteString("CombatDamage", "AdjacentWallDamage", c.Value);
+		Library::Clear();
+		Library::Select(c.Series);
+		Library::Read_General(&rules);
+		world.Reset();
+		PutWall(5, 5, 1, 0x10);
+		PutWall(5, 4, 1, 0);
+		// (With -1 the north wall's going works out this one's joins,
+		// which takes overlay 1 at stage 2 away first: gamemd's
+		// UpdateWallConnections, so DamageWall answers no; the wall is
+		// gone either way.)
+		cell.DamageWall(100);
+		Check(c.What, cell.OverlayTypeIndex == -1 && (world.At(5, 4).OverlayData & 0xF0) == c.NorthData
+			&& world.At(5, 4).OverlayTypeIndex == c.NorthType);
+	}
+	Library::Clear();
 }
 
 // --- 0x586990, 0x5868A0 ----------------------------------------------------

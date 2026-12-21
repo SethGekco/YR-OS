@@ -16,8 +16,11 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta2.h"
+#include "library/delta6.h"
+#include "library/gamma2.h"
 #include "library/library.h"
 #include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -190,6 +193,37 @@ void TestDetonation()
 	Library::Delta2::Detonated(&none, CoordStruct{1000, 1000, 0}, nullptr, &near);
 	Check("a kind not named: none", blows.empty());
 
+	// LIBRARY Delta6 (Phobos 0.5) ReverseEngineer= with Gamma 12: the
+	// firer's house learns the type of each techno in the spread (not
+	// one outside it).
+	{
+		WarheadTypeClass & reverse = *new WarheadTypeClass("D2CREVERSE"); // kept
+		UnitTypeClass & lone = *new UnitTypeClass("D2CLONE");             // kept
+		reverse.CellSpread = 1.0f;
+		lone.TechLevel = -1;
+		lone.BuildLimit = 10;
+		int const savedLevel = tank.TechLevel;
+		int const savedLimit = tank.BuildLimit;
+		tank.TechLevel = -1;
+		tank.BuildLimit = 10;
+		far.Type = &lone;
+		ini.WriteString("D2CREVERSE", "ReverseEngineer", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Gamma12);
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Warhead_Type(&reverse, &ini);
+		Library::Delta2::Detonated(&reverse, CoordStruct{1000, 1000, 0}, &master, nullptr);
+		Check("delta6 ReverseEngineer=: the firer's house learns the tank",
+			Library::Gamma2::Reverse_Engineered(controllers.get(), &tank));
+		Check("delta6 ReverseEngineer=: not the type outside the spread",
+			!Library::Gamma2::Reverse_Engineered(controllers.get(), &lone));
+		Library::Clear();
+		Library::Select(Library::Id::Delta2);
+		far.Type = &tank;
+		tank.TechLevel = savedLevel;
+		tank.BuildLimit = savedLimit;
+	}
+
 	// Not chosen: nothing.
 	Library::Clear();
 	near.Disguised = true;
@@ -203,12 +237,144 @@ void TestDetonation()
 
 } // namespace
 
+// LIBRARY Delta6 UnlimboDetonate= (Phobos 0.5): a LimboLaunch= firer back
+// on the map where its warhead goes off; it is not put anywhere (Unlimbo
+// recorded), its target, selection and idling seen through its slots.
+struct Rider : FakeUnit
+{
+	bool Unlimbo(CoordStruct const & coords, DirType) override
+	{
+		PlacedAt = coords;
+		InLimbo = false;
+		IsOnMap = true;
+		return true;
+	}
+	bool Select() override
+	{
+		++Selects;
+		return true;
+	}
+	void SetTarget(AbstractClass * target) override { Target = target; }
+	void SetDestination(AbstractClass *, bool) override {}
+	bool EnterIdleMode(bool, bool) override
+	{
+		++Idles;
+		return true;
+	}
+	void UpdateSight(bool, bool, bool, HouseClass *, int) override { ++Sights; }
+	CoordStruct PlacedAt{-1, -1, -1};
+	int Selects = 0;
+	int Idles = 0;
+	int Sights = 0;
+};
+
+void TestUnlimbo()
+{
+	static UnitTypeClass & type = *new UnitTypeClass("D2URIDER"); // kept
+	static WarheadTypeClass & warhead = *new WarheadTypeClass("D2UBACK"); // kept
+	static WeaponTypeClass & weapon = *new WeaponTypeClass("D2URIDE"); // kept
+	weapon.Warhead = &warhead;
+	weapon.LimboLaunch = true;
+	static HouseClass house;
+	house.IsInPlayerControl = true; // a campaign game: the player's
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &house;
+	Struck aim;
+	Place(aim, type, 3000, 3000);
+	CoordStruct const there{1000, 1100, 0};
+	auto ready = [&](Rider & rider) {
+		rider.Type = &type;
+		rider.Owner = &house;
+		rider.IsAlive = true;
+		rider.Health = 100;
+		rider.IsSelected = true;
+		Library::Delta6::Limbo_Launch(&rider, &weapon);
+		rider.IsSelected = false;
+		rider.InLimbo = true;
+		rider.IsOnMap = false;
+		rider.Target = nullptr;
+	};
+	auto read = [&](Library::Id id, CCINIClass & ini) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Warhead_Type(&warhead, &ini);
+	};
+	CCINIClass ini;
+	ini.WriteString("D2UBACK", "UnlimboDetonate", "yes");
+	ini.WriteString("D2UBACK", "UnlimboDetonate.ForceLocation", "yes");
+	{
+		read(Library::Id::Delta5, ini);
+		Rider rider;
+		ready(rider);
+		Library::Delta2::Detonated(&warhead, there, &rider, &aim);
+		Check("delta5 UnlimboDetonate: stays off the map", rider.InLimbo && rider.PlacedAt.X == -1);
+	}
+	{
+		read(Library::Id::Delta6, ini);
+		Rider rider;
+		ready(rider);
+		Library::Delta2::Detonated(&warhead, there, &rider, &aim);
+		Check("delta6 ForceLocation: at the detonation point", !rider.InLimbo && rider.PlacedAt == there);
+		Check("delta6 KeepTarget (default): the projectile's target", rider.Target == &aim && rider.Idles == 0);
+		Check("delta6 KeepSelected (default): selected again", rider.Selects == 1);
+		Check("delta6: the map revealed around it", rider.Sights == 1);
+	}
+	{
+		read(Library::Id::Delta6, ini);
+		Rider rider;
+		ready(rider);
+		rider.InLimbo = false;
+		rider.IsOnMap = true;
+		Library::Delta2::Detonated(&warhead, there, &rider, &aim);
+		Check("delta6: a firer on the map is left alone", rider.PlacedAt.X == -1 && rider.Selects == 0);
+	}
+	{
+		CCINIClass off;
+		off.WriteString("D2UBACK", "UnlimboDetonate", "yes");
+		off.WriteString("D2UBACK", "UnlimboDetonate.ForceLocation", "yes");
+		off.WriteString("D2UBACK", "UnlimboDetonate.KeepTarget", "no");
+		off.WriteString("D2UBACK", "UnlimboDetonate.KeepSelected", "no");
+		read(Library::Id::Delta6, off);
+		Rider rider;
+		ready(rider);
+		Library::Delta2::Detonated(&warhead, there, &rider, &aim);
+		Check("delta6 KeepTarget=no: no target, idle", !rider.InLimbo && rider.Target == nullptr && rider.Idles == 1);
+		Check("delta6 KeepSelected=no: not selected", rider.Selects == 0);
+	}
+	{
+		CCINIClass near;
+		near.WriteString("D2UBACK", "UnlimboDetonate", "yes");
+		read(Library::Id::Delta6, near);
+		Rider rider;
+		ready(rider);
+		auto const savedZone = type.MovementZone;
+		type.MovementZone = static_cast<decltype(type.MovementZone)>(-1);
+		Library::Delta2::Detonated(&warhead, there, &rider, &aim);
+		type.MovementZone = savedZone;
+		// The test map has no passability or zones: NearbyLocation finds
+		// no place, and the firer comes out at the point itself.
+		Check("delta6 not forced, no free place found: at the point", !rider.InLimbo && rider.PlacedAt == there);
+	}
+	{
+		read(Library::Id::Delta6, ini);
+		Rider rider;
+		ready(rider);
+		Library::Delta6::Limbo_Launch(&rider, &weapon); // not selected now
+		Library::Delta2::Detonated(&warhead, there, &rider, &aim);
+		Check("delta6: not selected as it fired: not selected", rider.Selects == 0);
+	}
+	Library::Clear();
+	aim.Type = nullptr;
+	HouseClass::CurrentPlayer = savedPlayer;
+}
+
 int main()
 {
 	static World world;
 	world.Reset();
 	TestRead();
 	TestDetonation();
+	TestUnlimbo();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

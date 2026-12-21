@@ -699,6 +699,8 @@ void Read_Weapon_Type(WeaponTypeClass * weapon, INIClass * ini)
 			Delta6::Read_Targeting_Weapon(weapon, ini);
 			Delta6::Read_Combat_Weapon(weapon, ini);
 			Delta6::Read_Range_Weapon(weapon, ini);
+			Delta6::Read_Burst_Weapon(weapon, ini);
+			Delta6::Read_Recoil_Weapon(weapon, ini);
 			Delta6::Read_Firing_Anim_Weapon(weapon, ini);
 			Delta6::Read_Extra_Range_Weapon(weapon, ini);
 			Delta6::Read_Friendlies_Weapon(weapon, ini);
@@ -965,6 +967,8 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Control_Warhead(warhead, ini);
 			Delta6::Read_Taunt_Warhead(warhead, ini);
 			Delta6::Read_Lift_Warhead(warhead, ini);
+			Delta6::Read_Reverse_Warhead(warhead, ini);
+			Delta6::Read_Unlimbo_Warhead(warhead, ini);
 			Delta6::Read_Penetrate_Warhead(warhead, ini);
 			Delta6::Read_Per_Target_Warhead(warhead, ini);
 			Delta6::Read_Parasite_Warhead(warhead, ini);
@@ -1089,6 +1093,13 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Recruit_Techno(type, ini);
 			Delta6::Read_Low_Deploy_Techno(type, ini);
 			Delta6::Read_Vehicle_Deploy_Techno(type, ini);
+			Delta6::Read_Miner_Guard_Techno(type, ini);
+			Delta6::Read_Scan_Delay_Techno(type, ini);
+			Delta6::Read_Turret_Response_Techno(type, ini);
+			Delta6::Read_Health_Bar_Techno(type, ini);
+			Delta6::Read_Crush_Techno(type, ini);
+			Delta6::Read_Debris_Techno(type, ini);
+			Delta6::Read_Voices_Techno(type, ini);
 			Delta6::Read_Penetrate_Techno(type, ini);
 			Delta2::Read_Techno_Keys(type, ini);
 			Delta2::Read_Techno_Changes(type, ini);
@@ -1310,6 +1321,9 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Penetrate_Rules(ini);
 			Delta6::Read_Per_Target_Rules(ini);
 			Delta6::Read_Low_Deploy_Rules(ini);
+			Delta6::Read_Wall_Rules(ini);
+			Delta6::Read_Scan_Delay_Rules(ini);
+			Delta6::Read_Crush_Rules(ini);
 			Delta6::Read_Firing_Anim_Rules(ini);
 			Delta6::Read_Extra_Range_Rules(ini);
 			Delta6::Read_No_Threat_Rules(ini);

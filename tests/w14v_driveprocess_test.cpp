@@ -619,6 +619,48 @@ void TestSpeed()
 		rig.Unit.IsCrushingSomething = true;
 		rig.Loco.Drive_Along_Track(false);
 		CheckK("crushing: 0.2", rig.Loco.movementspeed_50 == 0.2 && rig.Unit.SpeedPercentage == 0.2);
+		// LIBRARY Delta6 (Phobos 0.5): [General] CrushSlowdownMultiplier=
+		// the default of the type's; SkipCrushSlowdown=yes: as when not
+		// crushing (up by 0.03, the speed to reach kept).
+		{
+			char savedId[sizeof(type->ID)];
+			std::memcpy(savedId, type->ID, sizeof(savedId));
+			std::strcpy(type->ID, "W14VCRUSH");
+			CCINIClass ini;
+			ini.WriteString("General", "CrushSlowdownMultiplier", "0.5");
+			auto read = [&](Library::Id id) {
+				Library::Clear();
+				Library::Select(id);
+				Library::Read_General(&ini);
+				Library::Read_Techno_Type(type, &ini);
+				rig.Loco.movementspeed_50 = 1.0;
+				rig.Unit.SpeedPercentage = 1.0;
+			};
+			read(Library::Id::Delta5);
+			rig.Loco.Drive_Along_Track(false);
+			CheckK("delta5 [General] CrushSlowdownMultiplier=0.5: 0.2", rig.Loco.movementspeed_50 == 0.2);
+			read(Library::Id::Delta6);
+			rig.Loco.Drive_Along_Track(false);
+			CheckK("delta6 [General] CrushSlowdownMultiplier=0.5", rig.Loco.movementspeed_50 == 0.5
+				&& rig.Unit.SpeedPercentage == 0.5);
+			ini.WriteString("W14VCRUSH", "CrushSlowdownMultiplier", "0.75");
+			read(Library::Id::Delta6);
+			rig.Loco.Drive_Along_Track(false);
+			CheckK("delta6 the type's CrushSlowdownMultiplier= first", rig.Loco.movementspeed_50 == 0.75);
+			ini.WriteString("W14VCRUSH", "SkipCrushSlowdown", "yes");
+			read(Library::Id::Delta6);
+			rig.Unit.SpeedPercentage = 0.2;
+			rig.Loco.Drive_Along_Track(false);
+			CheckK("delta6 SkipCrushSlowdown=yes: up by 0.03, the speed to reach kept",
+				rig.Loco.movementspeed_50 == 1.0 && rig.Unit.SpeedPercentage == FPU::Chop_Add(0.03, 0.2));
+			read(Library::Id::Delta5);
+			rig.Unit.SpeedPercentage = 0.2;
+			rig.Loco.Drive_Along_Track(false);
+			CheckK("delta5 SkipCrushSlowdown=yes: 0.75 (Delta 4's)", rig.Loco.movementspeed_50 == 0.75);
+			Library::Clear();
+			std::memcpy(type->ID, savedId, sizeof(savedId));
+			rig.Loco.movementspeed_50 = 0.2;
+		}
 		rig.Unit.IsCrushingSomething = false;
 		// A passive vehicle: the speed left alone.
 		type->Passive = true;

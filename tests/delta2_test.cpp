@@ -15,7 +15,9 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "library/delta1.h"
+#include "ini/cciniclass.h"
 #include "library/delta2.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "platform/com.h"
 #include "platform/ime.h"
@@ -77,6 +79,32 @@ void TestTypes()
 	Check("infinite control keeps its victims", Library::Delta2::Keep_Victims(true) && !Library::Delta2::Keep_Victims(false));
 	Library::Clear();
 	Check("not chosen: rounds, victims freed", !Library::Delta2::Debris_One_Pass(&debris) && !Library::Delta2::Keep_Victims(true));
+
+	// LIBRARY Delta6 DebrisMinimums= and DebrisTypes.Limit= (Phobos 0.5):
+	// the one draw within minimum..maximum (`magnitude` gamemd's positive
+	// random number); a minimum above the maximum stands for both; past the
+	// list gamemd's 0..maximum.
+	CCINIClass ini;
+	ini.WriteString("D2DEBRIS", "DebrisMinimums", "1,5");
+	ini.WriteString("D2DEBRIS", "DebrisTypes.Limit", "no");
+	Library::Select(Library::Id::Delta5);
+	Library::Read_Techno_Type(&debris, &ini);
+	Check("delta5 DebrisMinimums: gamemd's draw", Library::Delta6::Debris_Count(&debris, 0, 2, 7) == 1
+		&& Library::Delta6::Debris_Count(&debris, 1, 1, 7) == 1);
+	Check("delta5 DebrisTypes.Limit=no: Delta 2's one pass", Library::Delta6::Debris_Limited(&debris));
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_Techno_Type(&debris, &ini);
+	Check("delta6 minimum 1, maximum 2: 1 + 7 % 2", Library::Delta6::Debris_Count(&debris, 0, 2, 7) == 2);
+	Check("delta6 minimum 1, maximum 2: 1 + 6 % 2", Library::Delta6::Debris_Count(&debris, 0, 2, 6) == 1);
+	Check("delta6 minimum 5 over maximum 1: 5", Library::Delta6::Debris_Count(&debris, 1, 1, 7) == 5);
+	Check("delta6 past the list: 7 % 4", Library::Delta6::Debris_Count(&debris, 2, 3, 7) == 3);
+	Check("delta6 DebrisTypes.Limit=no: rounds", !Library::Delta6::Debris_Limited(&debris));
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 unset: Delta 2's one pass", Library::Delta6::Debris_Limited(&debris)
+		&& Library::Delta6::Debris_Count(&debris, 0, 2, 7) == 1);
+	Library::Clear();
 }
 
 void TestObjects()

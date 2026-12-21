@@ -523,7 +523,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 						int const drawn = ScenarioClass::Instance->Random.Random();
 						unsigned const sign = static_cast<unsigned>(drawn >> 31);
 						int const magnitude = static_cast<int>((static_cast<unsigned>(drawn) ^ sign) - sign);
-						int count = magnitude % (maximum + 1);
+						// LIBRARY Delta6 DebrisMinimums= (Phobos 0.5): the
+						// draw within minimum..maximum.
+						int count = Library::Points ? Library::Delta6::Debris_Count(GetTechnoType(), index, maximum, magnitude)
+													: magnitude % (maximum + 1);
 						if (count >= left) {
 							count = left;
 						}
@@ -534,8 +537,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 						left -= count;
 						++index;
 						if (index >= GetTechnoType()->DebrisTypes.Count) {
-							// LIBRARY Delta2 DebrisMaximums= (Phobos 0.2): one pass.
-							if (Library::Points && Library::Delta2::Debris_One_Pass(GetTechnoType())) {
+							// LIBRARY Delta2 DebrisMaximums= (Phobos 0.2): one pass;
+							// LIBRARY Delta6 DebrisTypes.Limit= (Phobos 0.5).
+							if (Library::Points && Library::Delta6::Debris_Limited(GetTechnoType())) {
 								break;
 							}
 							index = 0;

@@ -69,6 +69,18 @@ void Reset()
 	Reset_Low_Deploy();
 	Reset_Vehicle_Deploy();
 	Reset_Turret_Shape();
+	Reset_Miner_Guard();
+	Reset_Reverse();
+	Reset_Wall();
+	Reset_Scan_Delay();
+	Reset_Burst();
+	Reset_Turret_Response();
+	Reset_Health_Bar();
+	Reset_Crush();
+	Reset_Debris();
+	Reset_Unlimbo();
+	Reset_Recoil();
+	Reset_Voices();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

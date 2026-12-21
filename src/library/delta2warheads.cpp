@@ -511,6 +511,17 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 			}
 		}
 	}
+	if (!onDamage && Delta_Series() >= 6 && Delta6::Reverses(warhead)) {
+		// Delta 6 (Phobos 0.5): ReverseEngineer= on each techno the
+		// effects reach, for the attacking house.
+		HouseClass * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
+			: (firer != nullptr ? firer->Owner : nullptr);
+		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+				Delta6::Reverse_Hit(warhead, techno, house);
+			}
+		}
+	}
 	if (Delta_Series() >= 6 && firer != nullptr && Delta6::Returns(warhead)) {
 		// Delta 6 (Phobos 0.5): ReturnWarhead= from each techno the
 		// effects reach, back at the firer.
@@ -520,6 +531,11 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 				Delta6::Return_From(warhead, techno, firer, rolled);
 			}
 		}
+	}
+	if (Delta_Series() >= 6 && Delta6::Unlimbos(warhead)) {
+		// Delta 6 UnlimboDetonate= (Phobos 0.5): a LimboLaunch= firer back
+		// on the map.
+		Delta6::Unlimbo_Hit(warhead, coords, firer, target);
 	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (onDamage || keys == nullptr || (!keys->RemoveDisguise && !keys->RemoveMindControl
@@ -580,6 +596,9 @@ void Damage_Effects(WarheadTypeClass * warhead, TechnoClass * techno, TechnoClas
 	}
 	if (Delta_Series() >= 6 && Delta6::Sells_Buildings(warhead) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
 		Delta6::Building_Hit(warhead, techno);
+	}
+	if (Delta_Series() >= 6 && Delta6::Reverses(warhead) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
+		Delta6::Reverse_Hit(warhead, techno, house);
 	}
 	WarheadKeys const * const keys = Keys_Of(warhead);
 	if (keys == nullptr || !Hit(techno)) {

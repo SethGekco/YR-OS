@@ -2,6 +2,8 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "target/targetindex.h"
 
@@ -131,4 +133,9 @@ BuildingClass::BuildingClass(BuildingTypeClass * type, HouseClass * owner)
 		}
 	}
 	SetLinkCount(links); // 0x65AE60
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 DistributeTargetingFrame= (Phobos 0.5): the first
+		// look for a target 0 to 15 frames on.
+		Library::Delta6::Distribute_Targeting(this);
+	}
 }

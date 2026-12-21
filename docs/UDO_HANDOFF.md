@@ -5388,6 +5388,206 @@ side keys; the Library::Points
 checks in TechnoClass::ReceiveDamage (two calls), Game::DeploySelected
 (before the Deploy event), UnitClass::Mission_Unload (two conditions),
 the self-deploy cursor's transport branch and CanDeploySlashUnload (a
-refusal and the transport's early yes), RequestEndProduction's yard test
+refusal and the transport's early yes), RequestEndProduction's yard test,
 the barracks' exit and DrawAsSHP's turret shape and frame.
 
+
+## 2026-12-20: Delta 6 (Phobos 0.5) second batch: guard to insignias (16 rows)
+
+**Files:** src/library/delta6productionanim.cpp (Read_Production_Art),
+src/library/delta6minerguard.cpp (new: Read_Miner_Guard_Techno,
+Miner_Guards, Miner_Lacks_Target), src/library/delta6reverse.cpp (new:
+Read_Reverse_Warhead, Reverses, Reverse_Hit), src/library/gamma2reverse.cpp
+and gamma2.h (the grinder's teaching split out as Teach;
+Reverse_Engineer_By), src/library/delta2warheads.cpp (the two per-target
+calls), src/library/delta6wall.cpp (new: Read_Wall_Rules,
+Adjacent_Wall_Damage), src/library/delta6scandelay.cpp (new:
+Read_Scan_Delay_Rules/Techno, Scan_Delay, Distribute_Targeting),
+src/library/delta6burst.cpp (new: Read_Burst_Weapon, No_Burst_Delay,
+Fire_Burst), src/library/delta6turretresponse.cpp (new:
+Read_Turret_Response_Techno, Turret_Responds, Turret_Stays),
+src/library/delta6healthbar.cpp (new: Read_Health_Bar_Techno,
+Permanent_Bar, Draw_Permanent_Bar, Bar_Pips_Hidden, Bar_Health_Off,
+Bar_Scale_Off), src/library/delta6crush.cpp (new: Read_Crush_Rules,
+Read_Crush_Techno, Skip_Crush_Slowdown, Crush_Slowdown),
+src/library/delta6debris.cpp (new: Read_Debris_Techno, Debris_Count,
+Debris_Limited), src/library/delta6unlimbo.cpp (new: Read_Unlimbo_Warhead,
+Unlimbos, Limbo_Launch, Unlimbo_Hit), src/library/delta6recoil.cpp (new:
+Read_Recoil_Weapon, Recoil_Suppressed, Recoil_Drawn),
+src/library/delta6voices.cpp (new: Read_Voices_Techno,
+Weapon_Attack_Voice), src/library/delta4insignia.cpp (Delta 6's
+.PassengersN keys and InsigniaTypes), src/library/delta6.h,
+src/library/delta6.cpp (reset), src/library/library.cpp (the techno
+warhead and rules readers), src/buildingtype/buildingtypeini.cpp (after Delta 4's PowerUpN
+flags), src/foot/footguard.cpp (Mission_AreaGuard), src/cell/cellclass.cpp
+(DamageWall), src/techno/technotargeting.cpp (TargetAndEstimateDamage),
+src/unit/unitclass.cpp, src/infantry/infantryclass.cpp,
+src/building/buildingctor.cpp, src/aircraft/aircraftclass.cpp (the
+constructors' ends), src/techno/technoweapon.cpp (GetROF),
+src/unit/unitupdate.cpp (UpdateFiring, the turret update), src/infantry/infantryupdate.cpp
+(the firing frame), src/techno/technolines.cpp (DrawExtras: the
+permanent bar), src/techno/technohealthbar.cpp (DrawHealthBar: the pips,
+shield, pip-scale pips, digits), src/locomotion/drivetrack.h (the
+crushing slowdown), src/techno/technodeath.cpp (ReceiveDamage's death
+debris), src/techno/technoweapon.cpp (Fire: LimboLaunch's selection),
+src/library/delta2warheads.cpp (the detonation: Unlimbo_Hit),
+src/unit/unitdrawvxl.cpp (the recoil drawn), src/building/buildingmissile.cpp
+(TurretRecoil.Suppress), src/techno/technoclick.cpp (VoiceAttack); tests/
+w19l_buildingini_test.cpp, w13l_footguard_test.cpp,
+gamma2_reverse_test.cpp, delta2warheads_test.cpp, w10a_cell_test.cpp,
+w13a_lookfor_test.cpp, w9a_managers_test.cpp, w12n_update_test.cpp,
+w21a_infantryupdate_test.cpp, w13u_healthbar_test.cpp,
+w14v_driveprocess_test.cpp, delta2_test.cpp, w21a_unitdraw_test.cpp,
+w19a_buildingmissile_test.cpp, w15a_clickedmission_test.cpp. Game files
+only
+under Library::Points.
+
+**What:** artmd.ini ProductionAnimPowered=, ...PoweredLight=,
+...PoweredEffect=, ...PoweredSpecial= and the PreProductionAnim four are
+read as the other building animations' (gamemd reads none for these
+two), so its power-down and power-up handle them. [VehicleType]
+Harvester.CanGuardArea=yes keeps a human player's miner on area guard
+instead of Harvest; .RequireTarget=yes sends it to Harvest when the
+guard's look for a target finds none. [Warhead] ReverseEngineer=yes
+(with Gamma 12, Ares 3.0, chosen too, as the notes require) teaches the
+attacking house the type of each techno its per-target effects reach, as
+an Ares grinder teaches its owner. [CombatDamage] AdjacentWallDamage=
+(200) is the hit a wall in its last stage gives the whole walls of its
+kind beside it. [General] and [TechnoType] AI/PlayerNormalTargetingDelay=,
+AI/PlayerGuardAreaTargetingDelay=, AI/PlayerAttackMoveTargetingDelay=
+set the wait between looks for a target (the techno's, else [General]'s,
+else gamemd's; Player for a human player's techno). [General]
+DistributeTargetingFrame=, .AIOnly= and [TechnoType]
+DistributeTargetingFrame=: a new techno's targeting timer starts at 0 to
+15 frames instead of TechnoClass's 45, so technos made in one frame look
+for targets apart (with AIOnly=yes, the default, only a computer
+player's). [Weapon] Burst.NoDelay=yes: no delay within the burst, and a
+vehicle's or soldier's fires the whole burst in one frame.
+[VehicleType] TurretResponse= says whether an idle vehicle's turret
+turns back to its body after it loses its target (default no for a
+vehicle that cannot move, yes otherwise). [TechnoType]
+HealthBar.Permanent= shows the health of a techno neither selected nor
+hovered, HealthBar.Permanent.PipScale= its pip-scale pips and group
+number; HealthBar.HidePips= leaves out the health pips alone.
+[General]/[VehicleType] SkipCrushSlowdown= leave out the crushing
+slowdown; [General] CrushSlowdownMultiplier= is the default of Delta 4's
+[VehicleType] key. [TechnoType] DebrisMinimums= gives each DebrisTypes=
+entry's least pieces, DebrisTypes.Limit= whether the types are gone
+through once. [Warhead] UnlimboDetonate= brings a LimboLaunch= weapon's
+firer back where its projectile detonates (.ForceLocation= at the point,
+else a free place near; .KeepTarget= and .KeepSelected=, both yes).
+gamemd's TurretRecoil= is drawn for a vehicle's voxel turret and barrel
+too (gamemd: buildings only); [Weapon] TurretRecoil.Suppress= starts no
+recoil. [TechnoType] VoiceWeaponNAttack= / VoiceEliteWeaponNAttack= give
+weapon N its own attack voice. Insignias: Delta 4's keys with
+.PassengersN (by the passengers' sizes added up) and InsigniaTypes
+([InsigniaTypes]; InsigniaType=, InsigniaType.WeaponN=,
+InsigniaType.PassengersN=).
+
+**Judgement calls:** the power flags only for a named animation (as
+ReadAnim). Miners: "no valid target" is the area guard's own look
+(TargetAndEstimateDamage about the guarded place); one that cannot look
+on its own (unarmed, CanPassiveAquire=no) with RequireTarget harvests at
+once; while its targeting timer runs it keeps guarding; computer players'
+miners harvest as before (as the notes say). Reverse warhead: on every
+techno hit, killed or not; the house is the bullet's (else the firer's
+owner); no building, so no spy undoes it and trigger events 79/80 do not
+fire. Wall damage: the value goes through DamageWall as gamemd's 200
+(below Strength= by chance only, -1 knocks the neighbour down; then
+gamemd's own join update can take this wall away first, so DamageWall
+answers no with the wall gone). Scan delays: an attack move is a foot
+whose mega mission is AttackMove (not on area guard), its default
+NormalTargetingDelay=; the 0 to 2 frames still added. Distributed
+targeting: the 0 to 15 replaces the 45 (the notes: "initiated with a
+random delay"), drawn from the scenario's generator (the same on every
+machine). Burst.NoDelay: the rest fires while GetFireError allows at the
+same target, at most Burst= - 1 more; buildings and aircraft only lose
+the delays. TurretResponse=yes turns a Speed=0 vehicle's turret back too
+(Delta 2 kept it still); a deployed simple deployer's stays. The
+permanent bar goes under the hovered bar's disguise test, for any
+house's techno; the shield bar and the digits go with Permanent=, the
+pip-scale pips and group number with PipScale=. SkipCrushSlowdown: the
+speed goes on as when not crushing (braking, acceleration toward the
+speed to reach). DebrisMinimums: the one draw gamemd makes per type
+becomes minimum + n % (maximum - minimum + 1) (gamemd's at minimum 0; a
+minimum above the maximum stands for both; past the list's end 0).
+UnlimboDetonate: as gamemd's parasite coming out of a victim (rejoins its
+old team, reveals around it; without KeepTarget it drops target and
+destination and goes idle); a parasite warhead's firer is left to
+gamemd; no free place near the detonation: the point itself. Recoil:
+the turret pushed back along its facing, the barrel about the turret's
+pivot before its pitch, as gamemd's building draw; voxel turrets only;
+not from the voxel caches while recoiling. Voices: N counts from 1
+(Weapon1= is index 0), read up to WeaponCount= (at least 2); ahead of the
+Primary/Secondary voices, after the IFV's repair voice. Insignias: the
+weapon mode's over the passengers' over the type's own; an InsigniaType
+goes over the type's keys key by key.
+
+**Checked:** w19l_buildingini_test (Delta 5 reads none, Delta 6 the
+production flags, an unnamed PreProductionAnim's not), w12l_buildinganimate_test,
+w11l_receive_test, w13l_footguard_test (Delta 6 human: guards; computer,
+Delta 5, no key: Harvest; RequireTarget: nothing found Harvest, no look
+yet guards, unarmed Harvest), w14u_unitareaguard_test, gamma12_harvest_test,
+w20l_inf_guard_test, w14m_mission_test, gamma2_reverse_test (Delta 5
+and Delta 6 with Gamma 11: nothing; with Gamma 12: learnt, no key
+nothing, CanBeReversed=no kept, a vehicle, a spy in the grinder takes
+none of it), delta2warheads_test (a detonation: the spread's type learnt
+by the firer's house, not the one outside), delta3warheads_test,
+delta6small_test, w12u_receivedamage_test, gamma12_events_test,
+w10a_cell_test (Delta 5: 200 whatever the key; Delta 6: 0 leaves the
+neighbour whole, -1 knocks it down), w11a_damage_test, w11l_limbo_test,
+w13a_lookfor_test (Delta 5 gamemd's; Delta 6 [General] AI normal, the
+type's player normal, [General] player guard, AI guard gamemd's,
+[General] AI attack move, player attack move the normal), w12n_update_test,
+w9a_managers_test (Delta 5 45; Delta 6 the generator's 0 to 15; a human
+player's with AIOnly 45; the type's no 45), w23a_r_rmgplace_test,
+w12n_update_test (Delta 5 one shot and BurstDelay0; Delta 6 three in a
+step, GetROF 0; TurretResponse no stays, unset moving back, unset
+Speed=0 stays, yes Speed=0 back), w21a_infantryupdate_test (Delta 6 the
+burst on FireUp's frame, Delta 5 one), delta3weapons_test, w11u_fire_test,
+delta4_test, w13u_healthbar_test (Delta 5 HidePips 17 pips; Delta 6 no
+health pips but the pip-scale mark; Permanent 17 pips without the mark;
+PipScale the mark alone; no keys nothing), w21u_drawextras_test,
+delta1_test, delta2shields_test, delta4_digits_test, w14v_driveprocess_test
+(drive and ship: Delta 5 0.2; Delta 6 [General] 0.5, the type's 0.75
+first, Skip up by 0.03 with 1.0 kept; Delta 5 Skip 0.75), delta4_test,
+delta2_test (Delta 5 gamemd's draw and one pass; Delta 6 1 + n % 2, 5
+over 1, past the list n % 4, Limit=no rounds, unset Delta 2's),
+w12m_drivetrack_test, w8m_driveship_test, w11a_damage_test,
+delta2warheads_test (UnlimboDetonate: Delta 5 stays off the map; Delta 6
+forced at the point, target kept, selected again, sight; a firer on the
+map left alone; KeepTarget=no idle, KeepSelected=no; not forced on a map
+with no places: the point; not selected as it fired: not selected),
+gamma2_reverse_test, w21a_unitdraw_test (Delta 5 no recoil drawn; Delta 6
+turret 2 back and barrel 1, key -1; the barrel alone; TurretRecoil=no
+none), w19a_buildingmissile_test (Suppress: Delta 5 recoils, Delta 6
+not), delta4_shadows_test, w11l_draw_test, w15a_clickedmission_test
+(Delta 5 the secondary's; Delta 6 weapon 2's own, weapon 3 without one
+the secondary's, an unknown name the primary's, elite falls back to the
+rookie's, VoiceEliteWeapon3Attack, the IFV repair first; one sound stands
+for all, the test has no audio names), beta4_test, w13u_healthbar_test
+(insignias: Delta 5 gamemd's; Delta 6 Passengers0 every level,
+Passengers2.Veteran, the InsigniaType's elite over the type, the
+Passengers1 InsigniaType's veteran, a rookie none), delta4_test,
+gamma1_type3f_test; native and win32. The VC6
+objects of buildingtypeini, footguard, cellclass, technotargeting,
+unitclass, infantryclass, buildingctor, aircraftclass, unitupdate,
+infantryupdate, technoweapon, technolines, technohealthbar, drivetrack,
+drivelocomotionclass, shiplocomotionclass, technodeath, unitdrawvxl,
+buildingmissile and technoclick are function for function the same as
+HEAD's. Not in a game.
+
+**Port:** the two new files, the readers and the Gamma 2 split; the
+Library::Points checks in
+BuildingTypeClass's art reader, FootClass::Mission_AreaGuard (the
+harvester test and the look's no-target return), CellClass::DamageWall
+(the neighbours' 200), TechnoClass::TargetAndEstimateDamage (the delay)
+the Unit, Infantry, Building and Aircraft constructors (the timer),
+TechnoClass::GetROF, UnitClass::UpdateFiring and InfantryClass's firing
+frame (the burst), UnitClass's turret update (the idle turret),
+TechnoClass::DrawExtras and DrawHealthBar (the health bar), the drive
+and ship movement's crushing slowdown, the death debris (DebrisMinimums=
+is not driven through a whole death in a test: Debris_Count and
+Debris_Limited are), the LimboLaunch firer's return (the free-place
+search near the detonation is gamemd's NearbyLocation, not driven: the
+test map has no zones).

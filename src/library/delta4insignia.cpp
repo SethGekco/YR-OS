@@ -24,6 +24,17 @@
 // Modelled: the order of InsigniaFrame=, InsigniaFrames= and the level's
 // own key; the bracket's corners as TechnoClass::DrawExtras draws them
 // (the type's Dimension2 about its centre).
+//
+// Delta 6 (Phobos 0.5), "Passenger-based insignias" and "InsigniaType":
+// the same keys with .PassengersN (N 0 to Passengers=) for a transport
+// whose passengers' sizes add up to N, under a weapon mode's; an
+// InsigniaType (a section of its own, listed in [InsigniaTypes], with
+// Insignia=, Insignia.Rookie= and the rest, InsigniaFrame= and the rest)
+// named by [TechnoType] InsigniaType=, InsigniaType.WeaponN= and
+// InsigniaType.PassengersN= over the type's own keys of that kind.
+// Modelled: an InsigniaType's keys go over the type's key by key (what it
+// does not give is the type's); its section read from the INI the type is
+// read from, else as an earlier INI gave it.
 
 #include "library/delta4.h"
 
@@ -45,6 +56,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -65,10 +77,12 @@ struct InsigniaKeys
 {
 	Look Own;
 	std::vector<Look> Modes; // Insignia.WeaponN= and the rest, N - 1
+	std::vector<Look> Loads; // Delta 6 Insignia.PassengersN= and the rest, N
 	int ShowEnemy = -1;      // Insignia.ShowEnemy= (-1 not given)
 };
 
 std::unordered_map<TechnoTypeClass const *, InsigniaKeys> insignias;
+std::unordered_map<std::string, Look> insigniaTypes; // Delta 6 InsigniaTypes by name (upper case)
 bool enemyInsignia = true;                           // [General] EnemyInsignia=
 bool onlySelected = false;                           // DrawInsignia.OnlyOnSelected=
 Point2D const stockAdjust[3] = {{5, 2}, {10, 6}, {10, 6}};
@@ -137,6 +151,54 @@ bool Read_Look(INIClass * ini, char const * section, char const * file, char con
 	return any;
 }
 
+// Delta 6: `over`'s given keys over `look`'s.
+void Lay_Over(Look & look, Look const & over)
+{
+	for (int level = 0; level < 3; ++level) {
+		if (over.ShapeGiven[level]) {
+			look.Shape[level] = over.Shape[level];
+			look.ShapeGiven[level] = true;
+		}
+		if (over.FrameGiven[level]) {
+			look.Frame[level] = over.Frame[level];
+			look.FrameGiven[level] = true;
+		}
+	}
+}
+
+std::string Upper(char const * name)
+{
+	std::string upper(name);
+	for (char & c : upper) {
+		if (c >= 'a' && c <= 'z') {
+			c = static_cast<char>(c - 'a' + 'A');
+		}
+	}
+	return upper;
+}
+
+// Delta 6: the InsigniaType named by `key` of `section` laid over `look`:
+// its section read from `ini` when there, else as an earlier INI gave it.
+bool Apply_Insignia_Type(INIClass * ini, char const * section, char const * key, Look & look)
+{
+	char name[0x40];
+	if (ini->ReadString(section, key, "", name, sizeof(name)) <= 0) {
+		return false;
+	}
+	std::string const id = Upper(name);
+	if (ini->GetKeyCount(name) > 0) {
+		Look read;
+		Read_Look(ini, name, "Insignia", "InsigniaFrame", "InsigniaFrames", read);
+		insigniaTypes[id] = read;
+	}
+	auto const known = insigniaTypes.find(id);
+	if (known == insigniaTypes.end()) {
+		return false;
+	}
+	Lay_Over(look, known->second);
+	return true;
+}
+
 bool Enemy_Hidden(HouseClass const * owner, InsigniaKeys const * keys)
 {
 	HouseClass * const player = HouseClass::CurrentPlayer;
@@ -188,6 +250,20 @@ void Read_Insignia_Rules(CCINIClass * ini)
 		return;
 	}
 	enemyInsignia = ini->ReadBool("General", "EnemyInsignia", enemyInsignia);
+	if (Delta_Series() >= 6) {
+		// Delta 6 [InsigniaTypes]: each listed section read now.
+		int const count = ini->GetKeyCount("InsigniaTypes");
+		for (int index = 0; index < count; ++index) {
+			char name[0x40];
+			char const * const entry = ini->GetKeyName("InsigniaTypes", index);
+			if (entry == nullptr || ini->ReadString("InsigniaTypes", entry, "", name, sizeof(name)) <= 0) {
+				continue;
+			}
+			Look read;
+			Read_Look(ini, name, "Insignia", "InsigniaFrame", "InsigniaFrames", read);
+			insigniaTypes[Upper(name)] = read;
+		}
+	}
 	onlySelected = ini->ReadBool("AudioVisual", "DrawInsignia.OnlyOnSelected", onlySelected);
 	static char const * const keys[3] = {"DrawInsignia.AdjustPos.Infantry", "DrawInsignia.AdjustPos.Units",
 		"DrawInsignia.AdjustPos.Buildings"};
@@ -235,6 +311,40 @@ void Read_Insignia_Keys(TechnoTypeClass const * type, INIClass * ini)
 			}
 		}
 	}
+	if (Delta_Series() >= 6) {
+		// Delta 6: .PassengersN (0 to Passengers=), then the InsigniaTypes
+		// over the type's own keys.
+		if (type->Passengers > 0) {
+			std::size_t const loads = static_cast<std::size_t>(type->Passengers) + 1;
+			if (keys.Loads.size() < loads) {
+				keys.Loads.resize(loads);
+			}
+			for (int load = 0; load <= type->Passengers; ++load) {
+				char file[0x30];
+				char frame[0x30];
+				char frames[0x30];
+				std::snprintf(file, sizeof(file), "Insignia.Passengers%d", load);
+				std::snprintf(frame, sizeof(frame), "InsigniaFrame.Passengers%d", load);
+				std::snprintf(frames, sizeof(frames), "InsigniaFrames.Passengers%d", load);
+				if (Read_Look(ini, section, file, frame, frames, keys.Loads[static_cast<std::size_t>(load)])) {
+					any = true;
+				}
+			}
+		}
+		any = Apply_Insignia_Type(ini, section, "InsigniaType", keys.Own) || any;
+		for (std::size_t mode = 0; mode < keys.Modes.size(); ++mode) {
+			char key[0x30];
+			std::snprintf(key, sizeof(key), "InsigniaType.Weapon%d", static_cast<int>(mode) + 1);
+			any = Apply_Insignia_Type(ini, section, key, keys.Modes[mode]) || any;
+		}
+		if (type->Passengers > 0) {
+			for (std::size_t load = 0; load < keys.Loads.size(); ++load) {
+				char key[0x30];
+				std::snprintf(key, sizeof(key), "InsigniaType.Passengers%d", static_cast<int>(load));
+				any = Apply_Insignia_Type(ini, section, key, keys.Loads[load]) || any;
+			}
+		}
+	}
 	if (any || found != insignias.end()) {
 		insignias[type] = keys;
 	}
@@ -274,8 +384,18 @@ bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, Rectang
 			if (type != nullptr && type->Gunner && number >= 0 && number < static_cast<int>(keys->Modes.size())) {
 				mode = &keys->Modes[static_cast<std::size_t>(number)];
 			}
-			own = mode != nullptr && mode->ShapeGiven[level] ? mode->Shape[level] : keys->Own.Shape[level];
-			chosen = mode != nullptr && mode->FrameGiven[level] ? mode->Frame[level] : keys->Own.Frame[level];
+			// Delta 6: the passengers' look under the weapon mode's.
+			Look const * load = nullptr;
+			if (Delta_Series() >= 6 && !keys->Loads.empty()) {
+				int const size = techno->Passengers.GetTotalSize();
+				if (size >= 0 && size < static_cast<int>(keys->Loads.size())) {
+					load = &keys->Loads[static_cast<std::size_t>(size)];
+				}
+			}
+			own = mode != nullptr && mode->ShapeGiven[level] ? mode->Shape[level]
+				: load != nullptr && load->ShapeGiven[level] ? load->Shape[level] : keys->Own.Shape[level];
+			chosen = mode != nullptr && mode->FrameGiven[level] ? mode->Frame[level]
+				: load != nullptr && load->FrameGiven[level] ? load->Frame[level] : keys->Own.Frame[level];
 		}
 		if (own != nullptr) {
 			shape = own;
@@ -296,6 +416,7 @@ bool Draw_Insignia(TechnoClass const * techno, Point2D const * location, Rectang
 void Reset_Insignias()
 {
 	insignias.clear();
+	insigniaTypes.clear();
 	enemyInsignia = true;
 	onlySelected = false;
 	for (int which = 0; which < 3; ++which) {

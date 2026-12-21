@@ -94,7 +94,10 @@ int FootClass::Mission_AreaGuard()
 		}
 	}
 
-	if (WhatAmI() == AbstractType::Unit && static_cast<UnitClass *>(this)->Type->Harvester) { // +0x6C4, +0xE0E
+	// LIBRARY Delta6 (Phobos 0.5): not a human player's miner with
+	// Harvester.CanGuardArea=yes.
+	if (WhatAmI() == AbstractType::Unit && static_cast<UnitClass *>(this)->Type->Harvester // +0x6C4, +0xE0E
+		&& !(Library::Points && Library::Delta6::Miner_Guards(this))) {
 		QueueMission(Mission::Harvest, false); // slot 122
 		NextMission(); // slot 123
 		return ScenarioClass::Instance->Random.RandomRanged(1, 10) + 1; // 0x65C7E0
@@ -130,6 +133,15 @@ int FootClass::Mission_AreaGuard()
 			if (CanPassiveAcquireTargets() && TargetingTimerFinished()) { // 0x7091D0, 0x70F7E0
 				CoordStruct around;
 				TargetAndEstimateDamage(ArchiveTarget->GetCoords(&around), 2); // slot 231
+				if constexpr (Library::Points) {
+					// LIBRARY Delta6 (Phobos 0.5): RequireTarget=yes and
+					// nothing found: back to Harvest.
+					if (Library::Delta6::Miner_Lacks_Target(this)) {
+						QueueMission(Mission::Harvest, false);
+						NextMission();
+						return ScenarioClass::Instance->Random.RandomRanged(1, 10) + 1;
+					}
+				}
 			}
 			if (Target != nullptr) {
 				return 1;

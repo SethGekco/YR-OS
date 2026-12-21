@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma5.h"
 #include "library/library.h"
@@ -119,15 +120,21 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 		}
 		int const startX = location->X + top.X + 3 + bars * 4;
 		int const startY = location->Y + top.Y + 2 + (2 - bars * 2);
-		for (int i = 0; i < filled; ++i) {
-			DrawPip(FileSystem::PIPS_SHP, frame, Point2D{startX - i * 4, startY + i * 2}, bounds, 0x600); // 0xAC147C
-		}
-		for (int i = filled; i < bars; ++i) {
-			DrawPip(FileSystem::PIPS_SHP, 0, Point2D{startX - i * 4, startY + i * 2}, bounds, 0x600);
+		// LIBRARY Delta6 HealthBar.HidePips= and HealthBar.Permanent=
+		// (Phobos 0.5): the health pips left out.
+		if (!(Library::Points && Library::Delta6::Bar_Pips_Hidden(this))) {
+			for (int i = 0; i < filled; ++i) {
+				DrawPip(FileSystem::PIPS_SHP, frame, Point2D{startX - i * 4, startY + i * 2}, bounds, 0x600); // 0xAC147C
+			}
+			for (int i = filled; i < bars; ++i) {
+				DrawPip(FileSystem::PIPS_SHP, 0, Point2D{startX - i * 4, startY + i * 2}, bounds, 0x600);
+			}
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Delta2 shields (Phobos 0.2): the shield's line over it.
-			Library::Delta2::Draw_Building_Shield(this, Point2D{startX, startY}, bars, bounds);
+			if (!Library::Delta6::Bar_Health_Off(this)) {
+				Library::Delta2::Draw_Building_Shield(this, Point2D{startX, startY}, bars, bounds);
+			}
 		}
 
 		bool shown = ShownToPlayer(*this);
@@ -137,13 +144,16 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 			&& static_cast<BuildingClass const *>(this)->Type->CanBeOccupied) { // +0x520; +0x157B
 			shown = true;
 		}
-		if (GetTechnoType()->PipsDrawForAll || shown) { // +0x3D8
+		// LIBRARY Delta6 HealthBar.Permanent.PipScale= (Phobos 0.5).
+		if ((GetTechnoType()->PipsDrawForAll || shown) && !(Library::Points && Library::Delta6::Bar_Scale_Off(this))) { // +0x3D8
 			Point2D const pips{location->X + ground.X, location->Y + ground.Y};
 			DrawPipScalePips(&pips, location, bounds); // slot 276
 		}
 		if constexpr (Library::Points) {
 			// LIBRARY Delta4 digital display (Phobos 0.4).
-			Library::Delta4::Draw_Digits(this, location, bounds);
+			if (!Library::Delta6::Bar_Health_Off(this)) {
+				Library::Delta4::Draw_Digits(this, location, bounds);
+			}
 		}
 		return;
 	}
@@ -179,20 +189,29 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 	if (!(GetHealthPercentage() > RulesClass::Instance->ConditionRed)) { // +0x1708
 		frame = 18;
 	}
-	for (int i = 0; i < filled; ++i) {
-		DrawPip(FileSystem::PIPS_SHP, frame, Point2D{location->X + offsetX + i * 2, location->Y + offsetY}, bounds, 0x600);
+	// LIBRARY Delta6 HealthBar.HidePips= and HealthBar.Permanent=
+	// (Phobos 0.5): the health pips left out.
+	if (!(Library::Points && Library::Delta6::Bar_Pips_Hidden(this))) {
+		for (int i = 0; i < filled; ++i) {
+			DrawPip(FileSystem::PIPS_SHP, frame, Point2D{location->X + offsetX + i * 2, location->Y + offsetY}, bounds, 0x600);
+		}
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Delta2 shields (Phobos 0.2): the shield's bar over it.
-		Library::Delta2::Draw_Shield(this, location, bounds, offsetY);
+		if (!Library::Delta6::Bar_Health_Off(this)) {
+			Library::Delta2::Draw_Shield(this, location, bounds, offsetY);
+		}
 	}
-	if (ShownToPlayer(*this)) {
+	// LIBRARY Delta6 HealthBar.Permanent.PipScale= (Phobos 0.5).
+	if (ShownToPlayer(*this) && !(Library::Points && Library::Delta6::Bar_Scale_Off(this))) {
 		Point2D const pips{location->X - 10, location->Y + 10};
 		DrawPipScalePips(&pips, location, bounds); // slot 276
 	}
 	if constexpr (Library::Points) {
 		// LIBRARY Delta4 digital display (Phobos 0.4).
-		Library::Delta4::Draw_Digits(this, location, bounds);
+		if (!Library::Delta6::Bar_Health_Off(this)) {
+			Library::Delta4::Draw_Digits(this, location, bounds);
+		}
 	}
 }
 

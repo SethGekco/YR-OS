@@ -13,6 +13,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -577,6 +578,9 @@ void InfantryClass::UpdateFiring()
 		Fire(Target, again); // slot 243
 		if constexpr (Library::Points) {
 			Library::Delta4::Burst_Fired(this, again);
+			// LIBRARY Delta6 Burst.NoDelay= (Phobos 0.5): the rest of the
+			// burst now.
+			Library::Delta6::Fire_Burst(this, again);
 		}
 	} else {
 		IsFiring = false;

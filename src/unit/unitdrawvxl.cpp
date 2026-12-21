@@ -6,6 +6,7 @@
 #include "library/beta4.h"
 #include "library/delta2.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -296,6 +297,13 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 		} else {
 			hasBarrel = art->BarrelVoxel.VXL != nullptr && art->BarrelVoxel.HVA != nullptr;
 		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 turret recoil (Phobos 0.5): not from the
+			// caches while the turret or barrel recoils.
+			if (Library::Delta6::Recoil_Drawn(this) && (TurretRecoil.State != 0 || BarrelRecoil.State != 0)) { // +0x3F0, +0x410
+				turretKey = -1;
+			}
+		}
 		// Whether the turret's and the barrel's pictures are cached under
 		// the key (IndexClass::operator[] inlined, its search the voxel
 		// caches' copy, 0x7107E0).
@@ -325,6 +333,19 @@ void UnitClass::DrawAsVXL(Point2D location, RectangleStruct bounds, int brightne
 			Matrix3D pitched = body;
 			Vector3D<float> const toOrigin(-pivot.X, -pivot.Y, -pivot.Z);
 			Matrix3D_TranslateVector(&pitched, &toOrigin); // 0x5AE8F0
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 turret recoil (Phobos 0.5): as a building's,
+				// the turret pushed back along its facing, the barrel about
+				// the turret's pivot before its pitch.
+				if (Library::Delta6::Recoil_Drawn(this)) {
+					if (TurretRecoil.State != 0) {
+						Matrix3D_TranslateX(&body, -TurretRecoil.TravelSoFar);
+					}
+					if (BarrelRecoil.State != 0) {
+						Matrix3D_TranslateX(&pitched, -BarrelRecoil.TravelSoFar);
+					}
+				}
+			}
 			Matrix3D_RotateY(&pitched, FPU::Chop_To_Float(-FPU::Chop_Multiply(
 				static_cast<double>(Direction32FromEast(BarrelFacing.Current())), FacingStep)));
 			Matrix3D_TranslateVector(&pitched, &pivot);

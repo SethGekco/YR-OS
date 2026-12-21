@@ -492,6 +492,14 @@ void TechnoClass::DrawExtras(Point2D const * location, RectangleStruct const * b
 			DrawHealthBar(location, bounds, true);
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 HealthBar.Permanent= (Phobos 0.5): neither
+		// selected nor hovered, under the same disguise test.
+		if (!IsMouseHovering && !IsSelected && Library::Delta6::Permanent_Bar(this)
+			&& (!IsDisguisedAs(HouseClass::CurrentPlayer) || GetDisguiseHouse(true) != nullptr)) {
+			Library::Delta6::Draw_Permanent_Bar(this, location, bounds);
+		}
+	}
 	// The talk bubble over its object while its timer runs.
 	if (TalkBubbleObject == this && TalkBubbleKind > 0 && TalkBubbleTimer.GetSystemTimeLeft() > 0) { // 0xB0EB38, 0xB0EB3C; 0xB0EA70, 0x4F1B20
 		CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, FileSystem::TALKBUBL_SHP, TalkBubbleKind - 1, location, bounds,

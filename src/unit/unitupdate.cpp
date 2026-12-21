@@ -90,10 +90,12 @@ void UnitClass::UpdateRotation()
 					idle = false;
 				}
 				// LIBRARY Delta2 stationary vehicles (Phobos 0.2.1): as a
-				// deployed simple deployer.
+				// deployed simple deployer; LIBRARY Delta6 TurretResponse=
+				// (Phobos 0.5): yes turns it back all the same, no (unset: a
+				// vehicle that cannot move) keeps any turret where it is.
 				bool const deployedSimple = (Type->IsSimpleDeployer && Deployed) // +0xE13, +0x6E0
-					|| (Library::Points && Library::Delta2::Stationary(this));
-				if (!deployedSimple && idle) {
+					|| (Library::Points && Library::Delta2::Stationary(this) && !Library::Delta6::Turret_Responds(this));
+				if (!deployedSimple && idle && !(Library::Points && Library::Delta6::Turret_Stays(this))) {
 					WeaponStruct * const weapon = GetTurretWeapon(); // slot 253
 					bool const locked = IsWeaponSlotFilled(weapon) && weapon->TurretLocked;
 					if (Destination != nullptr && !locked) {
@@ -204,6 +206,11 @@ void UnitClass::UpdateFiring()
 				Animation.Timer.TimeLeft = 5;  // +0x108
 			}
 			Fire(Target, weaponIndex); // slot 243; the bullet is not kept
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 Burst.NoDelay= (Phobos 0.5): the rest of
+				// the burst now.
+				Library::Delta6::Fire_Burst(this, weaponIndex);
+			}
 			break;
 		}
 		case 2: // FACING

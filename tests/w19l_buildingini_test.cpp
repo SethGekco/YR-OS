@@ -197,6 +197,21 @@ void TestRules()
 	Check("delta4: PowerUp3 past Upgrades=2, not read", !anims[2].PoweredEffect);
 	Library::Clear();
 
+	// Library Delta 6 (Phobos 0.5): the production pair's power flags,
+	// only for a named one (PreProductionAnim has none here).
+	art.WriteString("W19LBLDART", "ProductionAnimPowered", "yes");
+	art.WriteString("W19LBLDART", "ProductionAnimPoweredSpecial", "yes");
+	art.WriteString("W19LBLDART", "PreProductionAnimPoweredLight", "yes");
+	Library::Select(Library::Id::Delta5);
+	Check("delta5 ProductionAnimPowered=: not read", type.LoadFromINI(&ini) && !anims[8].Powered
+		&& !anims[8].PoweredSpecial);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 ProductionAnimPowered=: read", type.LoadFromINI(&ini) && anims[8].Powered && anims[8].PoweredSpecial
+		&& !anims[8].PoweredLight && !anims[8].PoweredEffect);
+	Check("delta6: an unnamed PreProductionAnim's not read", !anims[7].PoweredLight);
+	Library::Clear();
+
 	// Two docks: the vector grown, DockingOffset0 read, the second zero.
 	Check("docks: grown", type.NumberOfDocks == 2 && type.DockingOffsets.Capacity >= 2);
 	Check("docks: offsets", type.DockingOffsets.Capacity >= 2 && Is(type.DockingOffsets.Items[0], 1, 2, 3)

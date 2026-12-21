@@ -11,6 +11,7 @@
 #include "library/alpha5.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma2.h"
 #include "library/library.h"
@@ -3271,12 +3272,13 @@ bool CellClass::DamageWall(int damage)
 	if (static_cast<int>(OverlayData >> 4) == type->DamageLevels - 1 && type->DamageLevels > 2) { // +0x2A0
 		// The last stage of a wall with more than two: its orthogonal
 		// neighbours of the same kind that are still whole take 200.
+		// LIBRARY Delta6 (Phobos 0.5): [CombatDamage] AdjacentWallDamage=.
 		for (int facing = 0; facing < 8; facing += 2) {
 			CellClass * const neighbour = Wall_Neighbour(this, facing);
 			int const other = neighbour->OverlayTypeIndex;
 			if (other != -1 && OverlayTypeClass::ArrayItems[other]->Wall && other == OverlayTypeIndex
 				&& neighbour->OverlayData < 0x10) {
-				neighbour->DamageWall(200);
+				neighbour->DamageWall(Library::Points ? Library::Delta6::Adjacent_Wall_Damage() : 200);
 			}
 		}
 	}
