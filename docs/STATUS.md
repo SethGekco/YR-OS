@@ -86,7 +86,12 @@ Not included:
   art no longer needs palettes; each sprite may have a second image the
   modder defines as its lighting, giving full colour while the lighting
   stays under the modder's control (the original's SHPs gave up colours
-  for that: certain greys meant light at set intensities).
+  for that: certain greys meant light at set intensities). Terrain
+  lighting goes with it (the owner's choice, 12-21): drawing in 32-bit
+  colour; more light levels than the original's 53, and than the 27 it
+  gives dim light; brightness blended across each cell instead of one
+  level per cell; each setting in a map's `[Lighting]` section, with a
+  default in the rules.
 - **YR Dynamic Patcher** mods: they ship C# scripts that patch the
   original program while it runs. YR OS cannot run those. Its own
   `LiveRules` plugin (above) covers the common use, changing a mod's

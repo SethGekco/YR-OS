@@ -6698,3 +6698,13 @@ w19a_raisemoney, w18m_housebase, delta4 and w11m_house tests native and
 win32; basenodes.cpp and houseaithink.cpp byte-match HEAD (14 and 5
 functions the same). Not checked in a game. **Port:** the same skip in
 NextBuildableIndex with a flag for the lost-yard caller.
+
+## 2026-12-21: terrain lighting joins the images plugin (docs only)
+
+**Files:** docs/STATUS.md. **What:** the owner put the terrain lighting
+upgrades into the planned images plugin: 32-bit colour drawing, more light
+levels than gamemd's 53 (27 for light whose red, green and blue sum below
+2.0; LightConvertClass::InitLightConvert), brightness blended across each
+cell instead of one level per cell (IsometricTileTypeClass::DrawCell
+takes one row per cell), each setting per map in `[Lighting]` with a rules
+default. Nothing is built. **Port:** nothing yet.
