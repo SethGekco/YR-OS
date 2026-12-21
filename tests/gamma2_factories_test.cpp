@@ -194,6 +194,31 @@ void TestFactories()
 	Library::Gamma2::Cloned(war.get(), &vehicle, 2);
 	Check("a blocked facility: the clone is lost", tankVat->Out.size() == 2
 		&& static_cast<FakeUnit *>(tankVat->Out[1])->UnInits == 1);
+	tankVat->Blocked = false;
+
+	// Library Delta 6 (Phobos 0.5) Cloning.Powered= (yes): an offline vat
+	// makes no copy; =no clones whatever the power.
+	vat->HasPower = false;
+	soldier.UniqueID = 8107;
+	Library::Gamma2::Cloned(barracks.get(), &soldier, 2);
+	Check("gamma2 alone: an offline vat clones", vat->Out.size() == 2);
+	Library::Select(Library::Id::Delta6);
+	read(all);
+	soldier.UniqueID = 8108;
+	Library::Gamma2::Cloned(barracks.get(), &soldier, 2);
+	Check("delta6: an offline vat, none", vat->Out.size() == 2);
+	vat->HasPower = true;
+	soldier.UniqueID = 8109;
+	Library::Gamma2::Cloned(barracks.get(), &soldier, 2);
+	Check("delta6: online again, a clone", vat->Out.size() == 3);
+	CCINIClass unpowered;
+	unpowered.WriteString("G2FVAT", "Cloning.Powered", "no");
+	Library::Read_Techno_Type(&vatType, &unpowered);
+	vat->HasPower = false;
+	soldier.UniqueID = 8110;
+	Library::Gamma2::Cloned(barracks.get(), &soldier, 2);
+	Check("delta6 Cloning.Powered=no: offline, a clone", vat->Out.size() == 4);
+	vat->HasPower = true;
 
 	Library::Clear();
 	Library::Select(Library::Id::Gamma2);

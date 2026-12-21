@@ -257,6 +257,12 @@ int KickOutFoot(BuildingClass & self, TechnoClass * techno, CellStruct cell)
 		TechnoTypeClass * const made = techno->GetTechnoType(); // slot 33
 		for (int i = 0; i < self.Owner->CloningVats.Count; ++i) { // +0x108
 			BuildingClass * const vat = self.Owner->CloningVats.Items[i]; // +0xFC
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 Cloning.Powered= (Phobos 0.5).
+				if (!Library::Delta6::Vat_Clones(vat)) {
+					continue;
+				}
+			}
 			ObjectClass * const copy = made->CreateObject(vat->Owner); // slot 35
 			if constexpr (Library::Points) {
 				// LIBRARY Delta3 InitialStrength.Cloning= (Phobos 0.3).

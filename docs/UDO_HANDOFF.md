@@ -5747,3 +5747,43 @@ Delta 4), FlyLocomotionClass::Draw_Point, UnitClass::ReceiveDamage (crew flag,
 passengers), AircraftClass::ReceiveDamage, BuildingClass::ReceiveDamage
 (Begin_Dying / End_Dying) and BuildingClass::EjectSurvivors.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) cloning power, controlled MCV, deploy sound
+
+**Files:** src/library/delta6cloning.cpp (new: Read_Cloning_Techno,
+Vat_Clones, Reset_Cloning), src/library/delta6fixes.cpp
+(Controlled_MCV_Deploys, Deploy_Sound), src/library/gamma2factories.cpp
+(Ares' Cloned asks Vat_Clones), src/library/delta6.h, delta6.cpp,
+library.cpp; src/building/buildingkickout.cpp (gamemd's vat loop),
+src/techno/technodeploy.cpp (CanDeploySlashUnload),
+src/game/uicommands.cpp (Game::DeploySelected's two sounds);
+tests/w18l_kickout_test.cpp, tests/gamma2_factories_test.cpp,
+tests/w13a_mouseover_test.cpp, tests/w17u_uicommands_test.cpp.
+
+**What:** [BuildingType] Cloning.Powered= (yes): a cloning vat that is not
+online (BuildingClass::IsPowerOnline) makes no copy; =no clones whatever the
+power. [General] AllowDeployControlledMCV= (no): yes lets a mind-controlled
+vehicle deploy into a ConstructionYard= building. [AudioVisual]
+DeploySound=: read, so a deploy order (D key, the command bar's button)
+plays it as in Tiberian Sun.
+
+**Judgement calls:** Cloning.Powered= defaults to yes as the docs give it,
+so Delta 6 vats stop cloning when offline (a change from gamemd unless =no).
+"Online" is gamemd's IsPowerOnline (low power for a Powered= building with
+Drain, EMP, a building without power, no health). Both cloning loops ask it
+(gamemd's for a barracks' soldier, Ares' for its Cloned). Only gamemd's one
+refusal of a controlled MCV is lifted; what the deploy then does is gamemd's.
+DeploySound= is read with the other [General]/[AudioVisual] fix keys; the
+rules' own field stays as gamemd leaves it.
+
+**Checked:** w18l_kickout_test (Delta 6 offline vat no copy; Cloning.Powered=no
+a copy), gamma2_factories_test (Gamma 2 alone an offline vat clones; with
+Delta 6 none, online again a clone, =no a clone offline),
+w13a_mouseover_test (Delta 5 and the Delta 6 default refuse; =yes deploys),
+w17u_uicommands_test (the sound chosen; not heard, no audio); native and
+win32. The VC6 objects of buildingkickout, technodeploy and uicommands are
+function for function the same as HEAD's. Not in a game.
+
+**Port:** the readers and predicates; the Library::Points checks in
+BuildingClass::KickOutUnit's vat loop, Gamma 2's Cloned,
+TechnoClass::CanDeploySlashUnload and Game::DeploySelected.
+

@@ -33,6 +33,7 @@
 // VERIFIES 0x734120
 #include "w10a_world.h"
 
+#include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 #include "bitfont/bitfont.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -43,6 +44,7 @@
 #include "ini/cciniclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "messagelist/messagelistclass.h"
 #include "planning/planningtokenclass.h"
@@ -535,6 +537,33 @@ void TestDeploy()
 	Library::Clear();
 	s.deployerSoldier.ID[0] = '\0';
 	s.Fresh();
+}
+
+// Library Delta 6 (Phobos 0.5) [AudioVisual] DeploySound=: the deploy
+// order's sound (gamemd never reads the key; the sound itself is not heard
+// here).
+void TestDeploySound()
+{
+	// A named sound needs the audio system started (as beta4_test).
+	int const started = AudioController::SystemStarted;
+	AudioController::SystemStarted = 1;
+	AudioEventClassTag::List.InitHead();
+	VocClass::TrackedList.InitHead();
+	new VocClass("W17UDEPLOY"); // kept
+	int const index = VocClass::FindIndex("W17UDEPLOY");
+	CCINIClass ini;
+	ini.WriteString("AudioVisual", "DeploySound", "W17UDEPLOY");
+	Library::Clear();
+	Library::Select(Library::Id::Delta5);
+	Library::Read_General(&ini);
+	Check("delta5 DeploySound=: the rules' unread field", Library::Delta6::Deploy_Sound(-1) == -1);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 not given: the rules' field", Library::Delta6::Deploy_Sound(-1) == -1);
+	Library::Read_General(&ini);
+	Check("delta6 DeploySound=: that sound", index != -1 && Library::Delta6::Deploy_Sound(-1) == index);
+	Library::Clear();
+	AudioController::SystemStarted = started;
 }
 
 void TestGuard()
@@ -1076,6 +1105,7 @@ int main()
 	TestClickedEvent();
 	TestDeleteCommandSelection();
 	TestDeploy();
+	TestDeploySound();
 	TestGuard();
 	TestStopScatter();
 	TestCheer();

@@ -199,7 +199,12 @@ void Game::DeploySelected()
 				return;
 			}
 			if (static_cast<TechnoClass *>(again)->ClickedEvent(EventType::Deploy)) { // slot 221
-				Play_Command_Sound(RulesClass::Instance->DeploySound); // +0x72C
+				int sound = RulesClass::Instance->DeploySound; // +0x72C
+				if constexpr (Library::Points) {
+					// LIBRARY Delta6 [AudioVisual] DeploySound= (Phobos 0.5).
+					sound = Library::Delta6::Deploy_Sound(sound);
+				}
+				Play_Command_Sound(sound);
 			}
 			return;
 		}
@@ -278,7 +283,12 @@ void Game::DeploySelected()
 		}
 	}
 	if (played) {
-		Play_Command_Sound(RulesClass::Instance->DeploySound); // 0x8871E0 +0x72C
+		int sound = RulesClass::Instance->DeploySound; // 0x8871E0 +0x72C
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 [AudioVisual] DeploySound= (Phobos 0.5).
+			sound = Library::Delta6::Deploy_Sound(sound);
+		}
+		Play_Command_Sound(sound);
 	}
 }
 

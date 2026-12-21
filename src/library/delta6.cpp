@@ -84,6 +84,7 @@ void Reset()
 	Reset_Crash_Spin();
 	Reset_Guard_Retry();
 	Reset_Escape();
+	Reset_Cloning();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

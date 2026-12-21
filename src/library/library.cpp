@@ -1079,6 +1079,7 @@ void Read_Techno_Type(TechnoTypeClass * type, INIClass * ini)
 			Delta6::Read_Control_Techno(type, ini);
 			Delta6::Read_Crash_Spin_Techno(type, ini);
 			Delta6::Read_Guard_Retry_Techno(type, ini);
+			Delta6::Read_Cloning_Techno(type, ini);
 			Delta6::Read_Combat_Techno(type, ini);
 			Delta6::Read_Anims_Techno(type, ini);
 			Delta6::Read_Overload_Techno(type, ini);

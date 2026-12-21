@@ -22,10 +22,20 @@
 // Secondary_Land_Only ([General] SecondaryFireSequenceLandOnly=, yes):
 // Delta 4's swap of SecondaryFire / SecondaryProne for WetAttack in water
 // (Wet_Sequence); =no gives gamemd's sequences back.
+//
+// Controlled_MCV_Deploys ([General] AllowDeployControlledMCV=, no): a
+// mind-controlled vehicle that deploys into a ConstructionYard= building
+// may (TechnoClass::CanDeploySlashUnload; gamemd refuses).
+//
+// Deploy_Sound ([AudioVisual] DeploySound=): Tiberian Sun's sound for a
+// deploy order (Game::DeploySelected, the D key or the command bar's
+// button). gamemd keeps the rules' field (+0x72C) but never reads the key,
+// so it stays -1 and nothing plays.
 
 #include "library/delta6.h"
 
 #include "airstrike/airstrikeclass.h"
+#include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
@@ -151,6 +161,8 @@ bool Hidden_Section(float x, float y, float z)
 namespace {
 bool PreventScatter = false; // [CombatDamage] Warhead.PreventScatter=
 bool SecondaryLandOnly = true; // [General] SecondaryFireSequenceLandOnly=
+bool DeployControlledMCV = false; // [General] AllowDeployControlledMCV=
+int DeploySound = -1;             // [AudioVisual] DeploySound=
 } // namespace
 
 void Read_Scatter_Rules(CCINIClass * ini)
@@ -160,6 +172,21 @@ void Read_Scatter_Rules(CCINIClass * ini)
 	}
 	PreventScatter = ini->ReadBool("CombatDamage", "Warhead.PreventScatter", PreventScatter);
 	SecondaryLandOnly = ini->ReadBool("General", "SecondaryFireSequenceLandOnly", SecondaryLandOnly);
+	DeployControlledMCV = ini->ReadBool("General", "AllowDeployControlledMCV", DeployControlledMCV);
+	char value[0x80];
+	if (ini->ReadString("AudioVisual", "DeploySound", "", value, sizeof(value)) > 0) {
+		DeploySound = VocClass::FindIndex(value);
+	}
+}
+
+int Deploy_Sound(int sound)
+{
+	return In_Series() && DeploySound != -1 ? DeploySound : sound;
+}
+
+bool Controlled_MCV_Deploys()
+{
+	return In_Series() && DeployControlledMCV;
 }
 
 bool Secondary_Land_Only()
@@ -176,6 +203,8 @@ void Reset_Scatter()
 {
 	PreventScatter = false;
 	SecondaryLandOnly = true;
+	DeployControlledMCV = false;
+	DeploySound = -1;
 }
 
 bool Scenery_Disguise(TechnoClass const * techno)

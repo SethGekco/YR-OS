@@ -680,6 +680,46 @@ void TestBarracks()
 				&& r.LastUnlimboCoords.Y == 6 * 256 + 128 && r.LastUnlimboCoords.Z == 0);
 		}
 	}
+	// LIBRARY Delta6 Cloning.Powered= (Phobos 0.5; yes): an offline vat
+	// makes no copy of the barracks' soldier; =no a copy all the same.
+	char savedVat[sizeof things->Planned.ID];
+	std::memcpy(savedVat, things->Planned.ID, sizeof savedVat);
+	std::strcpy(things->Planned.ID, "D6KICKVAT");
+	bool const vatPower = vat.HasPower;
+	CCINIClass vatIni;
+	vatIni.WriteString("D6KICKVAT", "Cloning.Powered", "no");
+	for (int pass = 0; pass < 2; ++pass) {
+		Fresh();
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		if (pass == 1) {
+			Library::Read_Techno_Type(&things->Planned, &vatIni);
+		}
+		type.Factory = AbstractType::InfantryType;
+		type.Cloning = false;
+		type.GDIBarracks = true;
+		type.ExitCoord = CoordStruct{10, 20, 3};
+		links[1] = nullptr;
+		things->House.IsHumanPlayer = true;
+		b.ArchiveTarget = &target;
+		vat.Type = &things->Planned;
+		vat.Owner = &things->House;
+		vat.Recording = true;
+		vat.Kicks = 0;
+		vat.HasPower = false;
+		things->RiderType.Product = &copy;
+		things->RiderType.Made = 0;
+		b.Exit = CellStruct{6, 7};
+		b.Answer = RadioCommand::AnswerPositive;
+		CheckIs("delta6 offline vat: out", b.BuildingClass::KickOutUnit(&r, CellStruct{9, 9}), 2);
+		if (pass == 0) {
+			Check("delta6 offline vat: no copy", things->RiderType.Made == 0 && vat.Kicks == 0);
+		} else {
+			Check("delta6 Cloning.Powered=no: a copy", things->RiderType.Made == 1 && vat.Kicks == 1);
+		}
+	}
+	vat.HasPower = vatPower;
+	std::memcpy(things->Planned.ID, savedVat, sizeof savedVat);
 	Library::Clear();
 	things->RiderType.Product = nullptr;
 }

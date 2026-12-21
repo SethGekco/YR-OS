@@ -2456,8 +2456,8 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Toggle off laser trail and shake effects (0.5) | tags | planned |
 | Dehardcode the ZAdjust of warhead anim (0.5) | tags | planned |
 | Interceptor target scan delay customization & cylindrical rangefinding (0.5) | tags | planned |
-| Allow deploy controlled MCV (0.5) | tags | planned |
-| Customize if cloning need power (0.5) | tags | planned |
+| Allow deploy controlled MCV (0.5) | tags | built 12-20 (delta6fixes.cpp Controlled_MCV_Deploys in TechnoClass::CanDeploySlashUnload: `[General] AllowDeployControlledMCV=yes` lets a mind-controlled vehicle deploy into a ConstructionYard= building, which gamemd refuses (no, the default, keeps that); tests/w13a_mouseover_test.cpp) |
+| Customize if cloning need power (0.5) | tags | built 12-20 (delta6cloning.cpp Vat_Clones, asked for each vat of gamemd's loop in BuildingClass::KickOutUnit and of Gamma 2's Cloned: `[BuildingType] Cloning.Powered=` (yes) leaves out a vat that is not online (BuildingClass::IsPowerOnline); =no clones whatever the power; tests/w18l_kickout_test.cpp, tests/gamma2_factories_test.cpp) |
 | Added Target Filtering Options to AttachEffect System (0.5) | tags | planned |
 | Customize type selection for IFV (0.5) | tags | planned |
 | CellSpread in cylinder shape (0.5) | tags | planned |
@@ -2531,7 +2531,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow customizing guard mission retry delay for buildings with weapons (0.5) | tags | built 12-20 (delta6guardretry.cpp Guard_Retry_Delay in BuildingClass::Mission_Guard: `[General] BuildingGuardRetryDelay=` and `[BuildingType] GuardRetryDelay=` (frames, one number or `low,high` for a draw from the scenario's numbers; the type's over [General]'s) replace AARate's wait plus 0 to 2 of an armed building on guard; tests/w18l_buildingmissions_test.cpp) |
 | Allow Temporal warhead to apply ratio and bonus (0.5) | tags | planned |
 | Allow users to customize whether the movement state check depends on the destination for the DiscardOn=move condition of AE to support more usage scenarios (0.5) | tags | planned |
-| Restored the original Tiberian Sun behavior of playing the [AudioVisual] -> DeploySound= sound effect when clicking the sidebar to execute Deploy (0.5) | tags | planned |
+| Restored the original Tiberian Sun behavior of playing the [AudioVisual] -> DeploySound= sound effect when clicking the sidebar to execute Deploy (0.5) | tags | built 12-20 (delta6fixes.cpp Deploy_Sound in Game::DeploySelected (the D key and the command bar's Deploy button both): `[AudioVisual] DeploySound=` is read; gamemd keeps the rules' field (+0x72C) but never reads the key, so it stays -1 and nothing plays; tests/w17u_uicommands_test.cpp: the sound chosen, not heard (no audio)) |
 | Allow RemoveMindControl warhead to mute MindClearedSound (0.5) | tags | built 12-20 (delta6control.cpp Clear_Silent, Free_Controlled; Delta 2's RemoveMindControl= frees through it, CaptureManagerClass::FreeUnit asks Mind_Clear_Hushed before the MindClearedSound: `[AudioVisual] RemoveMindControl.Silent=` (no) and the warhead's own; tests/delta6combat_test.cpp: the choice and the free; the hushed sound itself by the code review, the tests have no audio) |
 | Introduce weight selection rules for ExtraWarheads (0.5) | tags | planned |
 | Building turret idle/firing/low power animations (0.5) | tags | planned |

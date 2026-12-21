@@ -510,6 +510,21 @@ void TestCanDeploy()
 	Check("vehicle: deploys into a construction yard", unit->TechnoClass::CanDeploySlashUnload());
 	unit->MindControlledBy = other;
 	Check("vehicle: a mind-controlled MCV", !unit->TechnoClass::CanDeploySlashUnload());
+	{
+		// Library Delta 6 (Phobos 0.5) [General] AllowDeployControlledMCV=.
+		CCINIClass general;
+		general.WriteString("General", "AllowDeployControlledMCV", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta5);
+		Library::Read_General(&general);
+		Check("delta5 AllowDeployControlledMCV=yes: still not", !unit->TechnoClass::CanDeploySlashUnload());
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Check("delta6 by default: not", !unit->TechnoClass::CanDeploySlashUnload());
+		Library::Read_General(&general);
+		Check("delta6 AllowDeployControlledMCV=yes: deploys", unit->TechnoClass::CanDeploySlashUnload());
+		Library::Clear();
+	}
 	unit->MindControlledBy = nullptr;
 	yard->ConstructionYard = false;
 	unit->Type->DeploysInto = nullptr;

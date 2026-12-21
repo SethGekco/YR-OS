@@ -66,7 +66,9 @@ bool TechnoClass::CanDeploySlashUnload() const
 			if (unit->ParasiteEatingMe != nullptr) { // +0x694
 				return false;
 			}
-			if (unit->Type->DeploysInto->ConstructionYard && MindControlledBy != nullptr) { // +0x16B9; +0x2C0
+			if (unit->Type->DeploysInto->ConstructionYard && MindControlledBy != nullptr // +0x16B9; +0x2C0
+				// LIBRARY Delta6 AllowDeployControlledMCV= (Phobos 0.5).
+				&& !(Library::Points && Library::Delta6::Controlled_MCV_Deploys())) {
 				return false;
 			}
 		}

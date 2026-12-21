@@ -11,6 +11,7 @@
 #include "house/houseclass.h"
 #include "ini/iniclass.h"
 #include "library/beta4.h"
+#include "library/delta6.h"
 #include "library/gamma12.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -223,7 +224,8 @@ void Cloned(BuildingClass * factory, TechnoClass * techno, int result)
 		}
 	}
 	for (BuildingClass * const vat : vats) {
-		if (vat == nullptr) {
+		// Delta 6 (Phobos 0.5): Cloning.Powered=.
+		if (vat == nullptr || !Delta6::Vat_Clones(vat)) {
 			continue;
 		}
 		// Gamma 12 (Ares 3.0): ClonedAs=.

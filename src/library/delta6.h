@@ -178,6 +178,12 @@ void Read_Scatter_Rules(CCINIClass * ini);
 // [General] SecondaryFireSequenceLandOnly= (yes; read with the scatter
 // default): false when =no turns off Delta 4's WetAttack swap.
 bool Secondary_Land_Only();
+// [General] AllowDeployControlledMCV= (no; read with them): true when a
+// mind-controlled vehicle may deploy into a construction yard.
+bool Controlled_MCV_Deploys();
+// [AudioVisual] DeploySound= (read with them): the deploy order's sound
+// (Game::DeploySelected), `sound` (the rules' unread field) when not given.
+int Deploy_Sound(int sound);
 bool Prevent_Scatter_Default();
 
 // Prone and damaged speeds (delta6speed.cpp): [General]
@@ -525,6 +531,12 @@ void Begin_Dying(BuildingClass * building, WarheadTypeClass const * warhead, Obj
 void End_Dying(BuildingClass const * building);
 bool Crew_Prevented(TechnoClass const * techno);
 void Reset_Escape();
+
+// [BuildingType] Cloning.Powered= (yes; delta6cloning.cpp): Vat_Clones,
+// whether a cloning vat makes its copy (offline and powered: none).
+void Read_Cloning_Techno(TechnoTypeClass const * type, INIClass * ini);
+bool Vat_Clones(BuildingClass const * vat);
+void Reset_Cloning();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this
