@@ -100,6 +100,7 @@ void Reset()
 	Reset_Loaner();
 	Reset_Beacons();
 	Reset_Gap();
+	Reset_Liberate();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

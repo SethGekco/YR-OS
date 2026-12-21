@@ -2560,7 +2560,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Add selling, undeploying and harvesting conditions to DiscardOn (0.5) | tags | planned |
 | Additional reinforcement aircraft (airstrike, paradrop and spy plane) spawn customizations (0.5) | tags | planned |
 | ZAdjust for Projectiles (0.5) | tags | planned |
-| Adjust recruitable status on team member discharge (0.5) | tags | planned |
+| Adjust recruitable status on team member discharge (0.5) | tags | built 12-21 (delta6liberate.cpp Liberated in TeamClass::LiberateMember: `[General] SetRecruitableOnLiberate=` (-1) and a TeamType's own (read in TeamTypeClass::LoadFromINI): above 0 the member let go is recruitable (FootClass RecruitableB, which AddMember set to AreTeamMembersRecruitable=), 0 not, below 0 gamemd's (the team's value stays). The docs' heading now says "liberate". Modelled: a later INI keeps an earlier value it does not give; tests/teamliberate_test.cpp) |
 | Customize whether or not passenger can fire out when the transport is moving (0.5) | tags | built 12-20 (delta6opentopped.cpp Moving_Holds_Fire in TechnoClass::GetFireError's open-topped block: `[General] OpenTopped.FireWhileMoving=` (yes) and the transport's own, `OpenTransport.FireWhileMoving=` (yes) and the passenger's own, and the weapon's FireWhileMoving= must all be yes for a passenger to fire out of a moving transport; the weapon's key is also Phobos 0.5's fix (gamemd asks it of no passenger). Modelled: moving is the transport having a Destination, as gamemd's vehicles; tests/delta3weapons_test.cpp) |
 | RA1-Style Multi-Turret and Multi-Barrel (0.5) | tags | planned |
 | Allow Laser drawing position update (0.5) | tags | planned |

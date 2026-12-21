@@ -38,6 +38,7 @@ class SuperClass;
 class SuperWeaponTypeClass;
 class TActionClass;
 class TeamClass;
+class TeamTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
@@ -686,6 +687,15 @@ void Reset_Beacons();
 void Read_Gap_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 void Gap_Detonated(WarheadTypeClass const * warhead, Vector3D<int> const & coords, TechnoClass * firer);
 void Reset_Gap();
+
+// SetRecruitableOnLiberate= ([General] and a TeamType's own;
+// delta6liberate.cpp): Read_Liberate_Team (TeamTypeClass::LoadFromINI),
+// Liberated (TeamClass::LiberateMember, the member let go) sets or clears
+// its recruitable flag.
+void Read_Liberate_Rules(CCINIClass * ini);
+void Read_Liberate_Team(TeamTypeClass const * type, INIClass * ini);
+void Liberated(TeamClass const * team, FootClass * member);
+void Reset_Liberate();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

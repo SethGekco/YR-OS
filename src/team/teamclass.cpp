@@ -232,6 +232,10 @@ bool TeamClass::LiberateMember(FootClass * member, int typeIndex, bool unknown)
 	if (member->Team != nullptr) {
 		member->Team = nullptr;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 SetRecruitableOnLiberate= (Phobos 0.5).
+		Library::Delta6::Liberated(this, member);
+	}
 	if (Unsorted::ScenarioInit == 0 && member->IsAlive && !member->IsCrashing && !member->InLimbo && !unknown) {
 		member->EnterIdleMode(false, true); // slot 289
 	}

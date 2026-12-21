@@ -6421,3 +6421,31 @@ Version.cpp project-file fix (no Phobos DLL here).
 
 **Port:** nothing.
 
+## 2026-12-21: Delta 6 (Phobos 0.5) SetRecruitableOnLiberate
+
+**Files:** src/library/delta6liberate.cpp (new), src/library/delta6.h
+(also forward-declares TeamTypeClass), delta6.cpp, library.cpp;
+src/team/teamtypeclass.cpp (LoadFromINI reads the TeamType's key),
+src/team/teamclass.cpp (LiberateMember); tests/teamliberate_test.cpp.
+
+**What:** [General] SetRecruitableOnLiberate= (-1) and a TeamType's own
+over it. When a team lets a member go, above 0 makes it recruitable
+(FootClass +0x422, RecruitableB, which AddMember overwrote with the team's
+AreTeamMembersRecruitable=), 0 makes it not recruitable, below 0 leaves
+gamemd's behaviour (the team's value stays).
+
+**Judgement calls:** the change is made after the member is unlinked,
+before it is sent to idle mode. The TeamType's key is read with the type
+(the AI's teams and the map's); a later INI that names the team without the
+key keeps the earlier value, as gamemd's own team keys do. A transient team
+type that was never read takes [General]'s.
+
+**Checked:** teamliberate_test: Delta 5 with [General] 1: the team's value
+stays; Delta 6 [General] 1: recruitable; the TeamType's 0 over it: not;
+not given: unchanged either way. Native and win32. The VC6 objects of
+teamclass.cpp and teamtypeclass.cpp are function for function the same as
+HEAD's. Not in a game.
+
+**Port:** the readers (the TeamType one at the end of LoadFromINI's key
+reads); Liberated(team, member) after LiberateMember unlinks the member.
+

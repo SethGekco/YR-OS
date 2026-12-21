@@ -7,7 +7,9 @@
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
+#include "ini/cciniclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamclass.h"
@@ -17,6 +19,7 @@
 #include "rules/rulesclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <initializer_list>
 
 namespace {
@@ -133,6 +136,46 @@ int main()
 		Check("a human's tag stays; a scenario being set up: no idle mode", c.AttachedTag == &tag && c.Idles == 0);
 		Unsorted::ScenarioInit = 0;
 		c.AttachedTag = nullptr;
+	}
+
+	// LIBRARY Delta6 SetRecruitableOnLiberate= (Phobos 0.5): the flag a
+	// member leaves with; the TeamType's key read by LoadFromINI.
+	{
+		std::strcpy(type.ID, "TLIBTEAM");
+		auto liberate = [&](Library::Id id, CCINIClass & ini, bool joined) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			type.LoadFromINI(&ini);
+			type.TaskForce = &force;
+			TeamClass team;
+			team.Type = &type;
+			Rifleman member;
+			member.Type = &rifle;
+			member.Team = &team;
+			member.InLimbo = false;
+			member.Owner = &computer;
+			member.RecruitableB = joined;
+			team.FirstUnit = &member;
+			team.TotalObjects = 1;
+			team.CountObjects[0] = 1;
+			team.LiberateMember(&member, -1, true);
+			team.FirstUnit = nullptr;
+			return member.RecruitableB;
+		};
+		CCINIClass general;
+		general.WriteString("General", "SetRecruitableOnLiberate", "1");
+		Check("delta5 SetRecruitableOnLiberate=1: the team's value stays", !liberate(Library::Id::Delta5, general, false));
+		Check("delta6 [General] 1: recruitable", liberate(Library::Id::Delta6, general, false));
+		CCINIClass own;
+		own.WriteString("General", "SetRecruitableOnLiberate", "1");
+		own.WriteString("TLIBTEAM", "SetRecruitableOnLiberate", "0");
+		Check("delta6 the TeamType's 0 over [General]'s: not recruitable", !liberate(Library::Id::Delta6, own, true));
+		CCINIClass none;
+		Check("delta6 not given (-1): the team's value stays", liberate(Library::Id::Delta6, none, true)
+			&& !liberate(Library::Id::Delta6, none, false));
+		Library::Clear();
+		type.ID[0] = '\0';
 	}
 
 	// AssignMissionTarget.

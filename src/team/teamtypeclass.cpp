@@ -316,6 +316,8 @@ TeamTypeClass * TeamTypeClass::FindOrAllocate(char const * name)
 #include "trigger/triggerimage.h"
 #include "trigger/waypointname.h"
 #include "types/technotypeclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 
 #include <cctype>
 #include <cstdio>
@@ -416,6 +418,10 @@ bool TeamTypeClass::LoadFromINI(INIClass * ini)
 		force = TaskForceClass::FindOrAllocate(buffer); // 0x6E85F0
 	}
 	TaskForce = force; // +0xE4
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 SetRecruitableOnLiberate= (Phobos 0.5).
+		Library::Delta6::Read_Liberate_Team(this, ini);
+	}
 	if (TaskForce == nullptr) {
 		if (TaskForceClass::Array.Count < 1) { // 0xA8E8E0
 			return false;
