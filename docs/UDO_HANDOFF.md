@@ -5823,3 +5823,37 @@ function the same as HEAD's. Not in a game.
 BulletClass::Detonate's animation and BulletClass::Shrapnel (the scan's start
 and the target test).
 
+## 2026-12-20: Delta 6 (Phobos 0.5) Temporal ratio and bonus
+
+**Files:** src/library/delta6temporal.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp; src/temporal/temporalclass.cpp (TemporalClass::Update
+and GetWarpPerStep); tests/w12u_temporalupdate_test.cpp.
+
+**What:** [CombatDamage] Temporal.ApplyVersus=, Temporal.ApplyMultiplier=
+(both no) and a warhead's own (over them). gamemd takes the temporal
+weapon's Damage as each step's warp; with the keys the step is worked out as
+a hit would be: ApplyMultiplier takes the firer's multipliers as
+TechnoClass::Fire does (house and own FirepowerMultiplier, Ares' attached
+effects, VeteranCombat, OccupyDamageMultiplier, BunkerDamageMultiplier, the
+open-topped multiplier) and divides by the target's armour as
+TechnoClass::ReceiveDamage does (house and own ArmorMultiplier, attached
+effects, VeteranArmor; at least 1); ApplyVersus takes a crawling soldier's
+ProneDamage and the warhead's Verses against the target's Armor=
+(GetTotalDamage at distance 0, so the MaxDamage cap too).
+
+**Judgement calls:** gamemd's own order of the factors (firer, prone,
+armour, Verses). A step of 0 (Verses 0%) holds the target and never erases
+it. Each helper's share in the chain (GetWarpPerStep) is taken with its own
+weapon's warhead against the same target. WarpPerStep holds the worked-out
+step.
+
+**Checked:** w12u_temporalupdate_test: Delta 5 with the key takes the
+Damage; Delta 6 ApplyVersus 50% gives half; both keys 40 x 2 / 4 x 0.5 = 10;
+the warhead's no over [CombatDamage]; a helper's share halved too; Verses 0%
+no warp; native and win32. The VC6 objects of temporalclass.cpp are function
+for function the same as HEAD's. Prone not tested (no infantry fixture
+there). Not in a game.
+
+**Port:** Temporal_Step and its readers; the Library::Points checks after
+the two WarpPerStep reads in TemporalClass.
+

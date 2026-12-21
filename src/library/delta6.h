@@ -553,6 +553,14 @@ void Read_Anim_ZAdjust_Rules(CCINIClass * ini);
 void Read_Anim_ZAdjust_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 int Warhead_Anim_ZAdjust(WarheadTypeClass const * warhead, int zAdjust);
 void Reset_Anim_ZAdjust();
+
+// [CombatDamage] Temporal.ApplyVersus=, Temporal.ApplyMultiplier= and a
+// warhead's (delta6temporal.cpp): Temporal_Step, a temporal weapon's warp
+// of a step (TemporalClass::Update, GetWarpPerStep) as a hit would be.
+void Read_Temporal_Rules(CCINIClass * ini);
+void Read_Temporal_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+int Temporal_Step(TechnoClass * owner, TechnoClass * target, WeaponTypeClass const * weapon, int damage);
+void Reset_Temporal();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

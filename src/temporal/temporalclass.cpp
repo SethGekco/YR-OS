@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -124,6 +125,10 @@ int TemporalClass::GetWarpPerStep(int helperCount)
 	// WeaponStruct (slot 254) and its type's Damage, all unchecked.
 	WeaponStruct const * weapon = Owner->GetWeapon(Owner->SelectWeapon(nullptr));
 	WarpPerStep = weapon->WeaponType->Damage;
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Temporal.ApplyVersus=, .ApplyMultiplier= (Phobos 0.5).
+		WarpPerStep = Library::Delta6::Temporal_Step(Owner, Target, weapon->WeaponType, WarpPerStep);
+	}
 	return WarpPerStep + helpers;
 }
 
@@ -514,6 +519,10 @@ void TemporalClass::Update()
 	}
 	int const index = Owner->SelectWeapon(nullptr);
 	WarpPerStep = Owner->GetWeapon(index)->WeaponType->Damage; // +0x4C; +0xA4
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Temporal.ApplyVersus=, .ApplyMultiplier= (Phobos 0.5).
+		WarpPerStep = Library::Delta6::Temporal_Step(Owner, Target, Owner->GetWeapon(index)->WeaponType, WarpPerStep);
+	}
 	WarpRemaining -= WarpPerStep + helpers;                     // +0x48
 	if (WarpRemaining > 0) {
 		return;

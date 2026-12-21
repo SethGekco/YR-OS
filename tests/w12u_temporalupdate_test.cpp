@@ -16,9 +16,11 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "runtime/pending.h"
 #include "temporal/temporalclass.h"
+#include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
@@ -108,6 +110,72 @@ void TestHandOver()
 	c.weapon.Update();
 	Check("at work alone: warps", c.weapon.WarpRemaining == 45 && c.weapon.WarpPerStep == 5
 		&& c.weapon.Target == &alone);
+}
+
+// Library Delta 6 (Phobos 0.5) Temporal.ApplyVersus=, Temporal.ApplyMultiplier=:
+// a step of the warp as a hit would be.
+void TestRatios()
+{
+	WarheadTypeClass & warp = *new WarheadTypeClass("W12UWARP"); // kept
+	warp.Verses[2] = 0.5;
+	UnitTypeClass victimType;
+	victimType.Armor = 2;
+	FakeUnit victim;
+	victim.Type = &victimType;
+	victim.Owner = &House_Of(1);
+	victim.ArmorMultiplier = 4.0;
+	Armed a(40);
+	a.gun.Warhead = &warp;
+	a.owner.FirepowerMultiplier = 2.0;
+	a.weapon.Target = &victim;
+	victim.TemporalTargetingMe = &a.weapon;
+	CCINIClass ini;
+	ini.WriteString("CombatDamage", "Temporal.ApplyVersus", "yes");
+	auto step = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(&warp, &ini);
+		a.weapon.WarpRemaining = 1000;
+		a.weapon.Update();
+		return 1000 - a.weapon.WarpRemaining;
+	};
+	CheckIs("delta5 Temporal.ApplyVersus=yes: the Damage", step(Library::Id::Delta5), 40);
+	CheckIs("delta6 [CombatDamage] ApplyVersus=yes: Verses 50%", step(Library::Id::Delta6), 20);
+	CheckIs("delta6: WarpPerStep is the step", a.weapon.WarpPerStep, 20);
+	ini.WriteString("CombatDamage", "Temporal.ApplyMultiplier", "yes");
+	CheckIs("delta6 both: 40 x 2 / 4 x 0.5", step(Library::Id::Delta6), 10);
+	ini.WriteString("W12UWARP", "Temporal.ApplyVersus", "no");
+	CheckIs("delta6 the warhead's ApplyVersus=no: 40 x 2 / 4", step(Library::Id::Delta6), 20);
+	ini.WriteString("W12UWARP", "Temporal.ApplyMultiplier", "no");
+	CheckIs("delta6 the warhead's both no: the Damage", step(Library::Id::Delta6), 40);
+
+	// A helper's share (GetWarpPerStep) is taken the same way.
+	CCINIClass versus;
+	versus.WriteString("CombatDamage", "Temporal.ApplyVersus", "yes");
+	Armed b(10);
+	b.gun.Warhead = &warp;
+	b.weapon.Target = &victim;
+	a.weapon.PrevTemporal = &b.weapon;
+	b.weapon.NextTemporal = &a.weapon;
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&versus);
+	Library::Read_Warhead_Type(&warp, &versus);
+	a.weapon.WarpRemaining = 1000;
+	a.weapon.Update();
+	CheckIs("delta6 with a helper: 40 x 0.5 + 10 x 0.5", 1000 - a.weapon.WarpRemaining, 25);
+	CheckIs("delta6 the helper's step", b.weapon.WarpPerStep, 5);
+	warp.Verses[2] = 0.0;
+	a.weapon.WarpRemaining = 1000;
+	a.weapon.Update();
+	CheckIs("delta6 Verses 0%: no warp", 1000 - a.weapon.WarpRemaining, 0);
+	Library::Clear();
+	a.weapon.PrevTemporal = nullptr;
+	b.weapon.NextTemporal = nullptr;
+	victim.TemporalTargetingMe = nullptr;
+	victim.Type = nullptr;
+	victim.Owner = nullptr;
 }
 
 void TestOpenTopped(World & world)
@@ -339,6 +407,7 @@ int main()
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	TestHandOver();
+	TestRatios();
 	TestOpenTopped(world);
 	TestEraseUnit(world);
 	TestEraseBuilding(world);
