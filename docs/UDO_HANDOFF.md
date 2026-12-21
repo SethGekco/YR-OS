@@ -6505,3 +6505,37 @@ NPatch Fix 33).
 **Port:** nothing yet. If Udo's Revenge wants event 2, the natural place
 is BuildingClass::Infiltrate raising it on the building's tag.
 
+
+## 2026-12-21: Delta 6 follows Phobos's development branch; 137 rows added
+
+**Files:** docs/LIBRARIES.md (and the generated docs/HUMAN_CHECKS_ROWS.md).
+
+**What:** the owner asked that Phobos be done to its latest build. The
+numbered builds ended at Build 48 (2025-09-08); since then the newest
+work is the 0.5 pre-releases and the `develop` branch, whose pages now
+carry a 0.6 changelog. Delta 6 now follows the development pages (read
+12-21) instead of release-v0.5's. New rows, all planned unless noted:
+the 0.6 migration items (4) and changelog (96), the coming 0.4.0.3
+maintenance fixes (24; one, "Miners back to work when ore regenerated",
+is the 0.5 fix already built and is marked noted), five 0.5 items and
+one rename added to the page after 12-19, and eight groups of keys the
+development pages document with no changelog item (hotkey on/off
+switches, `OpenTopped.FireWhileMoving.BasedOnDestination`,
+`HighDeployPriority`/`DeployForbidTypes`, banner positions, more
+AttachEffect keys). Four 0.4 fixes Delta 4's list had missed (Stop
+command, 2D team arrival distance, stopping above elevated bridges,
+voxel projectile palettes) were added to the Delta 4 table.
+
+**Judgement calls:** "latest build" read as the development branch, the
+newest code Phobos publishes (its nightly builds); 0.5-alpha3 is a
+subset. The 0.4.0.3 fixes go in Delta 6, since they are on the
+development branch too; when one is built, whether earlier series get
+it follows the usual rule (a crash fix goes into every series).
+
+**Checked:** item-by-item comparison of the development page's 0.5
+section against the 12-19 list, a key diff of the release/v0.5 and
+development pages, and the GitHub release notes against these rows;
+`tools/human_checks.py --check` passes. No code changed.
+
+**Port:** nothing to port yet; Udo's Revenge can use the same row list
+to see what Phobos's development line adds.

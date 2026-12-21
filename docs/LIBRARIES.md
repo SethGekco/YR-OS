@@ -76,7 +76,7 @@ rule above; practical ones merge what no mod is known to need apart.
 | Kratos | DP builds (~2022, no notes), Lite v0.1-v0.43 (2022-23), KratosPP v0.1-v0.2.4 (2024-26) | ~19 strict (renames in most releases); practical: Lite v0.43 and KratosPP v0.2.4 | KratosPP v0.2.4 |
 | YR aggressive stance | 2: 2025-01, v1.1 2025-02 | one (v1.1): a hotkey command, no INI tags | small, any time |
 | YR Dynamic Patch | 3: 1.0 (2021), 2.0 beta, 2.1 alpha (2022) | DP-1 `Script=`, DP-2 `Scripts=` | a mod's behavior is C# it ships, run by the patcher: support means hosting such scripts, our own kind (open) |
-| Phobos (Syringe DLL, often with Ares) | 13 stable: 0.1 (2021) to 0.4.0.2 (2026-01); 0.5 in pre-release; 42 numbered dev builds (0.4 came from about build 45, builds 46-48 lead to 0.5) | 7 strict: 0.1.x, 0.2.x, 0.3.x, 0.4-0.4.0.1, 0.4.0.2 (elite units no longer scatter), 0.5, 0.6; practical: 0.3.0.1, 0.4.0.2, 0.5 with switches for the dev builds between | 0.5 set to behave as dev build 48: the owner's install runs build 48, so it can be compared side by side at once |
+| Phobos (Syringe DLL, often with Ares) | 13 stable: 0.1 (2021) to 0.4.0.2 (2026-01); 0.5 in pre-release (0.5-alpha3, 2026-11-30); 0.4.0.3 and 0.6 in development (Delta 6 follows the development branch from 12-21); 42 numbered dev builds (0.4 came from about build 45, builds 46-48 lead to 0.5) | 7 strict: 0.1.x, 0.2.x, 0.3.x, 0.4-0.4.0.1, 0.4.0.2 (elite units no longer scatter), 0.5, 0.6; practical: 0.3.0.1, 0.4.0.2, 0.5 with switches for the dev builds between | 0.5 set to behave as dev build 48: the owner's install runs build 48, so it can be compared side by side at once |
 
 Ares tags, exact from each release's documentation (section and key):
 151 at 0.1, 369 at 0.2, 533 at 0.7, 730 at 0.E to 1.0p1, 787 at 2.0, 828
@@ -2043,6 +2043,8 @@ built yet say "planned".
 | Fixed objects with ally target and AttackFriendlies=true having their target reset every frame, particularly AI-owned buildings (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Friendly_Kept in TechnoClass::Update: from Delta 4 a computer player's AttackFriendlies= object keeps a target it can overpower (its own or an ally's), as an engineer, an occupier, an electric warhead at an overpowerable building and a berzerk object already did; gamemd dropped it every frame) |
 | Follower vehicle index for preplaced vehicles in maps is now explicitly constrained to [Units] list in map files and is no longer thrown off by vehicles that could not be created or created vehicles having other vehicles as initial passengers (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Follow_Start, Follow_Index, Follow_Made, Link_Followers in UnitClass::ReadINI: from Delta 4 a line's follower index names a line of [Units] (its position from 0), each line's index and the vehicle it put on the map are kept, and only those vehicles are paired, others in UnitClass::Array left as they are; gamemd paired UnitClass::Array's vehicle at each position with the index the line at that position gave, so a line that named no house or type, a vehicle that could not be put down, or one made as another's initial passenger shifted every pairing after it) |
 | Drive/Jumpjet/Ship/Teleport locomotor did not power on when it is un-piggybacked bugfix (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Unpiggybacked in the Drive, Jumpjet, Ship and Teleport End_Piggyback: from Delta 4 the locomotor handed back to the object is powered on, as FootClass::Unlimbo powers its locomotor: not for a deactivated object, nor an ion sensitive one while its owner's are offline; gamemd handed it back as it was, unpowered when the object had unlimboed piggybacked, leaving it unable to move) |
+| Fixed `Stop` command not working so well in some cases (0.4) | vanilla fix | planned (the 12-14 list missed it; found 12-21) |
+| Use 2D distance instead of 3D to check whether in air team members have arrived destination (0.4) | vanilla fix | planned (the 12-14 list missed it; found 12-21) |
 | Subterranean movement now benefits from speed multipliers from all sources such as veterancy, AttachEffect etc. (0.4) | vanilla fix | built 12-15 (delta4fixes.cpp Tunnel_Speed in TunnelLocomotionClass::ProcessDigging: from Delta 4 the speed underground is multiplied as GetCurrentSpeed multiplies Speed: the country's multiplier, SpeedMultiplier (the crate), the attached effects', VeteranSpeed for the FASTER ability and half for a carried flag; gamemd moved 19 leptons a frame whatever they were) |
 | Fixed an issue where a unit will leave an impassable invisible barrier in its original position when it is teleported by ChronoSphere onto an uncrushable unit and self destruct (0.4) | vanilla fix | built 12-15 (delta4fixes.cpp Warp_Died in TeleportLocomotionClass::Clear_Landing: from Delta 4 an object killed as it lands, on an Iron Curtained object or on one Gamma 10's Chronoshift.Crushable= spares, does not mark the cells it left as occupied again; gamemd marked them after the kill, and nothing ever cleared them) |
 | Fixed the bug that parasite will vanish if it missed its target when its previous cell is occupied (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Parasite_Lands_Nearby in ParasiteClass::TryInfect: a free cell near its last one by its SpeedType and MovementZone; none: gone as in gamemd) |
@@ -2060,10 +2062,12 @@ built yet say "planned".
 | Electric bolts that are supposed to update their position based on units current firing coords (by default, those fired by vehicles) now do so correctly for more than one concurrent electric bolt (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Own_Bolt in TechnoClass::FireEBolt: from Delta 4 every bolt a vehicle fires takes it as owner, so each starts from the vehicle's firing position as it moves; gamemd owned only the bolt the vehicle's single ElectricBolt held, so a bolt fired while an earlier one lasted stayed where it was fired. The extra bolts are listed by the library (see the next row)) |
 | Fixed an issue where FireAngle would not work properly under certain circumstances (0.4) | vanilla fix | open 12-15: the docs name no circumstance. gamemd uses FireAngle= in two places that disagree: Unlimbo sets the barrel's desired pitch to 0x4000 minus FireAngle<<8 (TechnoClass::Unlimbo), while the barrel aim with no target answers FireAngle<<8 itself (TechnoClass::vt_entry_2C8, 0x6FDA00); with a target and no ballistic solution it answers 0xE000. Which of these is the broken case is not stated, so nothing is changed |
 | Fixed the bug that healing weapons could not automatically acquire aerial targets (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Healer_Air, Allied_Air in TechnoClass::GreatestThreat and CanAutoTargetObject: from Delta 4 a healer whose healing weapon (either) has a projectile with AA=yes keeps the aircraft bit in its threat, the two aircraft scans weigh its allies' aircraft, and a healing vehicle may take an aircraft off the ground; gamemd's healers set their threat to allies plus infantry or vehicles, dropping the aircraft bit, the aircraft scans passed over allies for anyone without AttackFriendlies=, and a vehicle healer refused any aircraft above the ground, so no healer took a flying aircraft by itself. Without AA= nothing changes) |
+| Technos are no longer unable to stop when it is above the elevated bridge, and they are still not allowed to stop moving under the elevated bridge, but can stop other missions (0.4) | vanilla fix | planned (the 12-14 list missed it; found 12-21) |
 | Fixed an issue that aircraft carriers can not find suitable locations for attacks when under elevated bridges on their own (0.4) | vanilla fix | built 12-19 (delta4fixes.cpp Spawner_Under_Bridge and Bridge_Spot in FootClass::ApproachTarget: TechnoClass::GetFireError answers CANT for a Spawner= weapon when the carrier, off the deck, stands at a bridge head (TechnoClass::IsAtBridgeHead: its cell, or the next one along the bridge), and UnitClass::UpdateFiring only resets the spawn manager's target on CANT; ApproachTarget returns at once for a carrier close enough, so it stayed under the bridge for good. From Delta 4 such a carrier on the ground looks for a spot in range all the same and skips every spot IsAtBridgeHead would count; with none, the usual end of the search (the target dropped, a free cell nearby)) |
 | Fixed an issue that in air aircraft carriers being unable to attack when it is near by elevated bridges (0.4) | vanilla fix | built 12-19 (delta4fixes.cpp Launches_In_Air in TechnoClass::GetFireError: gamemd's bridge head test for a Spawner= weapon asks only that the carrier is not OnBridge, so one flying (a jumpjet or hover carrier, ObjectClass::IsInAir) over or beside a bridge head answered CANT. From Delta 4 a carrier in the air skips that test and goes on to the paralysis and spawn checks) |
 | Fixed an issue that aircraft carriers cannot retract its spawned aircraft when on the bridge (0.4) | vanilla fix | built 12-19 (delta4fixes.cpp Deck_Occupant in FootClass::IsLandZoneClear and AircraftClass::Is_Landing_Spot_Free, Deck_Under in FlyLocomotionClass::Fly_Toward. A returning spawn is sent to the carrier (SendHome) and docks in SpawnManagerClass::Update only in its cell and less than 20 leptons above it. Two faults kept it from that: the landing spot search looked for the carrier in the cell's ground list only (FindTechnoNearestTo, alt no), found no one, then asked the deck's occupation (the carrier's own) and sent the spawn to a free cell beside it; and aimed at the carrier, the climb's flight level was the deck's height over the ground (416), which FlyLocomotionClass::Update_Flight counts from the deck over a bridge head, so it held 416 over the carrier. From Delta 4 a bridge head with no one below gives the one on the deck, and the level toward a destination on a deck is taken from the deck) |
 | Fixed an issue where the shadow of jumpjet remained on the ground when it was above the elevated bridge (0.4) | vanilla fix | built 12-15 (delta4technos.cpp Jumpjet_Shadow_Bridge in UnitClass::DrawAsVXL: from Delta 4 a jumpjet vehicle's shadow is raised 60 pixels onto an elevated bridge it flies above (not on the bridge, at least a bridge's height off the ground, over a bridge head whose neighbour along the bridge is one too), gamemd's test for a vehicle on a carryall, which alone it raised; modelled on that test, the page gives no more) |
+| Allow voxel projectiles to use `AnimPalette` and `FirersPalette` (0.4) | vanilla fix | planned (the 12-14 list missed it; found 12-21) |
 | Fixed an issue where AI would select unreachable buildings and get stuck when looking for buildings like tank bunkers, bio reactors, etc. (0.4) | vanilla fix | built 12-15 (delta4fixes.cpp Unreachable in FootClass::EnterGrinder, EnterBioReactor, EnterTankBunker and EnterBattleBunker: from Delta 4 an object looking for a grinder, bio reactor, tank bunker or garrison on its own passes over one whose cell is not in the zone of the cell it is heading for, for its MovementZone (the test gamemd makes of a dock in FindCloserDockBuilding; not for aircraft); gamemd took the nearest wherever it stood) |
 | Fixed the bug that EnterBioReactorSound, LeaveBioReactorSound, EnterGrinderSound on technotype does not used (0.4) | vanilla fix | built 12-14 (delta4fixes.cpp Own_Sound: the grinder's or bio reactor's own key over [AudioVisual]'s in InfantryClass's and UnitClass's entering and BuildingClass's unloading; Delta 3's Grinding.Sound= first; modelled: the building's type, as the page names none) |
 | Fixed the bug that harvester dont stop unloading and cannot unload cargos anymore when lifting by IsLocomotor=yes warhead (0.4) | vanilla fix | built 12-15 (delta4fixes.cpp Lifted_Unload in TechnoClass::ImbueLocomotor: from Delta 4 a vehicle an IsLocomotor= warhead takes hold of has its Unloading flag cleared, as leaving the dock clears it; gamemd left it set when the hold replaced the Unload mission and dropped the refinery link, so the unloading went on and the next dock skipped the unload's start) |
@@ -2752,6 +2756,166 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Removed the restriction that prohibits InfantryTypes from using the InitialPayload logic (0.5) | Ares interaction | built 12-19 (Gamma 7's Read_Payload_Keys and Payload_Plan, with Delta 6 chosen: an InfantryType's InitialPayload.Types= and .Nums= are read and its payload fills its Passengers= room, as Gamma 12A (Antares) already did; tests/gamma7_payload_test.cpp) |
 | ProjectileRange now has weapon range modifiers applied to it if greater than 0 and unless ProjectileRange.ApplyModifiers is set to false on the WeaponType (0.5) | Ares interaction | built 12-19 (with the ProjectileRange migration row above) |
 | Allowed customizing the default value of [Warhead] -> PreventScatter via [CombatDamage] -> Warhead.PreventScatter (0.5) | Ares interaction | built 12-19 (delta6fixes.cpp Read_Scatter_Rules, Prevent_Scatter_Default; Gamma 6's Prevent_Scatter): with Delta 6 and an Ares series from 0.7 chosen, [CombatDamage] Warhead.PreventScatter= (no) is the PreventScatter= of a warhead that does not give its own; Gamma 12A (Antares) already read it; tests/gamma12a_test.cpp) |
+
+#### Delta 6: the development line (0.6) and 0.4.0.3
+
+the owner 12-21: Phobos's numbered builds stopped at Build 48 (2025-09-08,
+folded into 0.4); the experimental line since is the 0.5 pre-releases and
+the development branch, and Delta 6 is to follow the latest build ("just
+do the latest Build"). So from 12-21 Delta 6 follows the development
+branch's documentation (`develop`, read 12-21, last pushed 12-17) rather
+than release-v0.5's: its 0.6 migration items (4), its 0.6 changelog
+(96: 54 new features, 21 vanilla fixes, 11 Phobos fixes, 10 interactions;
+three items already have rows from 0.5-alpha3 and are not repeated), the
+coming 0.4.0.3 maintenance release's fixes (24; a branch, no release
+yet) and two 0.5 items the page gained after 12-19. They are Delta 6
+keys (`Delta6::In_Series()`); where a 0.6 item changes a 0.5 key, the 0.5
+row's file follows the newer page. Checked 12-21, item by item: the
+development page's 0.5 section against the 12-19 list (five items and
+one rename are new since, rows below), the release/v0.5 and development
+pages' INI keys against each other (eight groups of keys that no
+changelog item names, rows below), and the GitHub release notes of
+0.5-alpha1 to alpha3, 0.4.0.1, 0.4.0.2 and Build 48 against these rows
+(each has one; a few Build 48 fixes are of features new in the same
+build, folded into the feature's row). Four 0.4 fixes the 12-14 list had
+missed were added to Delta 4's table.
+
+| Change | Kind | State |
+|---|---|---|
+| Strafing aircraft weapons now default to checking if newly assigned targets during strafing run are out of range, and will interrupt strafing run instead of firing and ignoring range if the weapon projectile is not of falling type (f.ex `ROT` > 0, `Arcing=true`, any custom `Trajectory`). This can be customized using `Strafing.CheckRange=true/false` on the weapon. (0.6 migration) | behaviour change | planned |
+| `Cumulative=true` AttachEffect tint effects now stack. This behaviour can be disabled by setting `Tint.Cumulative=false` on the AttachEffect type. (0.6 migration) | behaviour change | planned |
+| In vanilla, when a unit is destroyed, it transfers the tag attached to itself to the vehicle thief or crew, but Ares broke this so that it can only be transferred to crew. Now Phobos allows using `Survivors.ReplaceTagTo` to customize, when a unit is destroyed, which of the vehicle thief, pilot, and passenger the tag can be transferred to, that is, the default behavior is aligned with vanilla rather than Ares. (0.6 migration) | behaviour change | planned |
+| `[BuildingType] -> PowerPlantEnhancer.PowerPlants` -> `[BuildingType] -> PowerPlantEnhancer.AffectTypes`. The list now accepts all TechnoTypes. The old key is deprecated but remains supported for compatibility; if both are set, the new key takes precedence. (0.6 migration) | Phobos change | planned |
+| Customized transport plane for teams (0.6) | tags | planned |
+| Modify ammo on impact (0.6) | tags | planned |
+| Customize ivan bomb visibility (0.6) | tags | planned |
+| Customize whether mind-controlled `Insignificant` technos can be auto-targeted (0.6) | tags | planned |
+| AutoDeath based on player power status and player credits (0.6) | tags | planned |
+| Roof production anim (0.6) | tags | planned |
+| Customize whether the unit exits from the roof (0.6) | tags | planned |
+| Customize whether the unit can be detected by psychic detector (0.6) | tags | planned |
+| Cloak Enhancement (0.6) | tags | planned |
+| `513` Set mission timer properties (0.6) | tags | planned |
+| Extended `CanTargetHouses` to allow targeting neutral houses (0.6) | tags | planned |
+| Customizable infantry sequence rates (0.6) | tags | planned |
+| `<Player @ X>` can now be used as owner for triggers on skirmish and multiplayer maps (0.6) | tags | planned |
+| `RANGE`, `CRITIMMUNE` and `CRITCHANCE` promotion abilities (0.6) | tags | planned |
+| Attached animation draw offset customizations (0.6) | tags | planned |
+| Draw offset rules for AttachEffect animations (0.6) | tags | planned |
+| Allowed customize that whether `Temporal=yes` warhead will cause target building animation poweroff (0.6) | tags | planned |
+| Country-based attached effects (0.6) | tags | planned |
+| Customizable crew type per country (0.6) | tags | planned |
+| Allow Tiberium to grow and spread on slopes (0.6) | tags | planned |
+| Customize `IdleActionFrequency` (0.6) | tags | planned |
+| Enter the grinder voice (0.6) | tags | planned |
+| Customize who sees the map revealed by `Sight` (0.6) | tags | planned |
+| Detonate ivan bomb on impact (0.6) | tags | planned |
+| Customize `MissileSafetyAltitude` and whether missiles fly to the target or climb when losing target (0.6) | tags | planned |
+| Customize `DefaultToGuardArea` per gunner mode (0.6) | tags | planned |
+| Attach effect when weapon fire (0.6) | tags | planned |
+| Hotkey for cycling through the current selection (0.6) | tags | planned |
+| Hotkey for cycling through the types in the current selection (0.6) | tags | planned |
+| Customizable type order and selection summary for the type cycle of the current selection (0.6) | tags | planned |
+| AttachEffect `CumulativeAnimations` count increment customization (0.6) | tags | planned |
+| More convenient vanilla action script target specification (0.6) | tags | planned |
+| Global default value for `ShouldUseCellDrawer` (0.6) | tags | planned |
+| New `NoAmmoWeapons` tag supporting multiple weapon types (0.6) | tags | planned |
+| New weapon filter tag `CanTarget.DriverKilled` (0.6) | tags | planned |
+| Customize turn rate when jumpjet vehicle crashing (0.6) | tags | planned |
+| Customize insignias palette (0.6) | tags | planned |
+| Allowed deployable infantry without a deploy sequence to directly execute `Convert.Deploy` like deployable vehicles (0.6) | tags | planned |
+| Customize which of vehicle thief, pilot, and passenger the tag can be transferred to when the unit is destroyed (0.6) | tags | planned |
+| Building placing and deploying logic enhancement (0.6) | tags | planned |
+| Improvements to stationary unit logic (0.6) | tags | planned |
+| Light flash toggle for ParticleType alpha images (0.6) | tags | planned |
+| Allow customizing if `IsSimpleDeployer` unit can deploy on top of (passable) buildings (0.6) | tags | planned |
+| Preserve whitespace in CSF (0.6) | tags | planned |
+| `AltPalette` animation remap invoker house fallback toggle (0.6) | tags | planned |
+| Toggle for `Arcing=true` projectile weapons to consider building foundation in rangefinding (0.6) | tags | planned |
+| Add negative damage handling for `PenetratesIronCurtain` and `PenetratesForceShield` (0.6) | tags | planned |
+| Power plant enhancers can affect infantry, vehicles and aircraft (0.6) | tags | planned |
+| Global default value for `Wake.Grapple`, `Wake.Sinking` and `FallingDownDamage.Water` (0.6) | tags | planned |
+| Techno power overrides for AI budgeting (0.6) | tags | planned |
+| Control of AI base plan rebuilding (0.6) | tags | planned |
+| AI script action to `10105 Reapir Building at Waypoint` (0.6) | tags | planned |
+| Refine the drawing of the health bar with pip transparency fade (0.6) | tags | planned |
+| Strafing weapon range check customization (0.6) | tags | planned |
+| Fixed the bug that buildings with passengers cannot unload via the Deploy hotkey or command bar button (0.6) | vanilla fix | planned |
+| Fixed the issue where vehicles always finish turret resetting first before turn to a new attack target, now it should turn to new target immediately (0.6) | vanilla fix | planned |
+| Fixed the bug that computer player record cannot be log normally in non English mode (0.6) | vanilla fix | planned |
+| Observer can see IvanBomb that's attached by any house (0.6) | vanilla fix | planned |
+| Fixed crashes and freezes caused by Tiberium growth and spread (0.6) | vanilla fix | planned |
+| Fixed Tiberium types not supporting overrides in map and game mode INIs (0.6) | vanilla fix | planned |
+| Sidebar radar horizontal offset (0.6) | vanilla fix | planned |
+| Fixed `HealBase` crates causing full-health objects to scatter (0.6) | vanilla fix | planned |
+| Fixed the bug that units keep attacking ground after target wall has been destroyed by adjacent damage/crush/wave damage (0.6) | vanilla fix | planned |
+| Fixed a rare crash when an `IsSonic=true` wave was drawn near the top edge of the screen (0.6) | vanilla fix | planned |
+| Fixed a crash or memory corruption when a wave (e.g. `IsSonic=true`) was drawn while its firer was at the same horizontal position as its target (0.6) | vanilla fix | planned |
+| Fixed the bug that crashing or sinking unit can be recruit into taskforce team (0.6) | vanilla fix | planned |
+| Fixed briefing out of bound due to fixed window size (0.6) | vanilla fix | planned |
+| Units in Tank Bunker with deploy functions no longer perform them when unloaded from of Tank Bunker (0.6) | vanilla fix | planned |
+| Fixed the bug that infantry weapons with both `LimboLaunch=yes` and ammunition logic could not set ReloadTimer properly (0.6) | vanilla fix | planned |
+| Removed the 128 techno limit when executing a command (0.6) | vanilla fix | planned |
+| Raised the 16 nodes limit for planning node mode and the 128 total unit limit for a planning order to 256 (0.6) | vanilla fix | planned |
+| Allowed repair and sell mode to be always toggleable instead of relying on the presence of `Insignificant=no` buildings (0.6) | vanilla fix | planned |
+| Fixed the issue where the AI-triggered reachability check incorrectly rejects reachable transport teams that are summarized as having `MovementZone` of `Amphibious`, `AmphibiousCrusher`, `AmphibiousDestroyer`, or `Fly` (0.6) | vanilla fix | planned |
+| Fixed the issue where AI triggers also perform reachability checks on teams that only execute guard, wait, or auxiliary script actions (0.6) | vanilla fix | planned |
+| Fixed incorrect lighting after loading a saved game (0.6) | vanilla fix | planned |
+| Fixed a game crash when parsing string list with null entry (0.6) | Phobos fix | planned |
+| Fixed the bug where `Ranged=true` causes projectiles using the new Trajectory to ignore settings such as `BounceTimes` (0.6) | Phobos fix | planned |
+| Fixed `DiscardOn=entry` AttachEffects not triggering `ExpireWeapon` with on-discard trigger on entry (0.6) | Phobos fix | planned |
+| Fixed several shield respawn/self heal issues (0.6) | Phobos fix | planned |
+| Fixed a bug where `VoiceEnter` and `VoiceMove` were not played correctly when a unit entered a building with `NoQueueUpToEnter=yes` (0.6) | Phobos fix | planned |
+| Fixed Tiberium trees with max `SpawnsTiberium.GrowthStage` failing to spread Tiberium to neighboring cells (0.6) | Phobos fix | planned |
+| Fixed the bug where Tiberium veins overlay used the wrong palette instead of matching the Veinhole Monster (0.6) | Phobos fix | planned |
+| Fixed tint effects on `Cumulative=true` AttachEffects not stacking. This behaviour can be disabled by setting `Tint.Cumulative=false` (0.6) | Phobos fix | planned |
+| Fixed a bug where units that have `MinDebris` and `MaxDebris` defined but `DebrisTypes` undefined would unconditionally spawn `MetallicDebris` once when they die (0.6) | Phobos fix | planned |
+| Fixed wrong house check of `DisguiseBlinkingVisibility` and animation's `VisibleTo` (0.6) | Phobos fix | planned |
+| Fixed the bug that techno cannot use correct palette when disguise as terrain or overlay (0.6) | Phobos fix | planned |
+| Allowed `SW.ShowCameo` and `SW.ManualFire` to work independently of `SW.AutoFire` (0.6) | Ares interaction | planned |
+| Added a global default value for `KeepAlive` (0.6) | Ares interaction | planned |
+| Fixed the bug that Ares tunnel-type buildings cannot unload via the Deploy hotkey or command bar button (0.6) | Ares interaction | planned |
+| Fixed an issue in Ares where vehicles would occasionally continue to fire and move even after the driver had been killed (0.6) | Ares interaction | planned |
+| Ares' Chrono Prisons / Abductors Expansion (0.6) | Ares interaction | planned |
+| Allow Ares Academy add country-level filters (0.6) | Ares interaction | planned |
+| Fixed the bug where passengers created by `InitialPayload` fail to participate in the transport squad reachability check (0.6) | Ares interaction | planned |
+| Allowed TerrainType to use `Foundation=Custom` (0.6) | Ares interaction | planned |
+| Fixed deployed infantry above the ground taking zero damage from ordinary warheads when using Ares (0.6) | Ares interaction | planned |
+| Allowed `SW.AllowAI` to be defined based on AI's difficulties (0.6) | Ares interaction | planned |
+| Vehicles overlapping `Wall=true` OverlayTypes no longer display sell cursor and cannot be sold (0.4.0.3) | vanilla fix | planned |
+| Fixed a desync due to an inconsistent shroud state caused by `GapGenerator` and `SpySat` interaction (0.4.0.3) | vanilla fix | planned |
+| Miners back to work when ore regenerated (0.4.0.3) | vanilla fix | noted 12-21: nothing more to build: the 0.4.0.3 backport of the 0.5 row "Fixed the bug where non-Teleporter miners would not return to work after minerals are depleted and then regenerated" (built 12-19) |
+| Fixed vehicles disguised as trees incorrectly displaying veterancy insignia when they shouldn't (0.4.0.3) | Phobos fix | planned |
+| Fixed the issue that power output of building on tooltip won't consider power enhancer (0.4.0.3) | Phobos fix | planned |
+| `RealTimeTimers` now support independent gamespeed index values for Multiplayer and Skirmish (0.4.0.3) | Phobos fix | planned |
+| Fixed the bug that the upgrade building's power-enhancing effect depends only on its parent building and is not related to the upgrade building itself (0.4.0.3) | Phobos fix | planned |
+| Fixed an issue where shadow matrix scaling was incorrectly applied to `TurretOffset` causing turret shadow misplacement (0.4.0.3) | Phobos fix | planned |
+| Fixed an issue that customizable warhead animation scatter cannot override 32 leptons scatter of `Inviso=yes` projectile (0.4.0.3) | Phobos fix | planned |
+| Fixed a bug where a unit's turrets would also get locked when the unit became deactivated for reasons other than being under EMP (0.4.0.3) | Phobos fix | planned |
+| Fixed a bug that prevented recalculation of stats etc. on discarding self-owned AE (0.4.0.3) | Phobos fix | planned |
+| Fixed a bug causing transfering AttachEffects (e.g on `DeploysInto`/`UndeploysInto`) not to immediately recalculate stats or tint (0.4.0.3) | Phobos fix | planned |
+| Fixed a bug where updating the `OpenTopped` attribute during convert did not update the coordinates of passengers (0.4.0.3) | Phobos fix | planned |
+| Fixed `Shrapnel.AffectsBuildings=true` shrapnel weapons being able to hit the building itself, potentially multiple times, if it had foundation larger than 1x1 (0.4.0.3) | Phobos fix | planned |
+| Fixed cells with `CanBeBuiltOn=true` TerrainTypes on them not being considered valid build locations by AI (0.4.0.3) | Phobos fix | planned |
+| Fixed the bug where `WeaponRange.AllowWeapons` and `WeaponRange.DisallowWeapons` only support weapons listed in the `[WeaponTypes]` list (0.4.0.3) | Phobos fix | planned |
+| Fixed the bug where passengers, when their transport unit is removed, would cause incorrect `LimboTracker` counts due to either having their destructor called directly (bypassing `UnInit`) or nested `UnInit` calls resetting the deletion flag too early, thereby breaking auto-death and superweapon auxiliary techno checks (0.4.0.3) | Phobos fix | planned |
+| Fixed AttachEffect with `RecreationDelay` of 0 checking `Delay` as well instead of immediately refreshing duration when possible (0.4.0.3) | Phobos fix | planned |
+| Fixed building interceptors being able to pick targets during construction and selling (0.4.0.3) | Phobos fix | planned |
+| Fixed the bug that the vanilla `SecondSpawnOffset` no longer takes effect (0.4.0.3) | Phobos fix | planned |
+| Fixed a bug introduced in v0.4.0.1 where some floating-point values using percentage form were incorrectly multiplied by an additional 0.01 (0.4.0.3) | Phobos fix | planned |
+| Fixed the bug that `MissileSpawn=true` causes the spawnee launcher to crash immediately when attacking (0.4.0.3) | Phobos fix | planned |
+| Fixed the bug that slaves would be handed over to the neutral house instead of respecting `Slaved.OwnerWhenMasterKilled` when their master was sold or self-destructed (0.4.0.3) | Phobos fix | planned |
+| Resolved a performance issue introduced by the shadow fix for hover locomotor vehicles lifted by `IsLocomotor=yes` warheads (0.4.0.3) | Phobos fix | planned |
+| Allowed to cancel planning node settings when entering a transport (0.5, listed after 12-19) | tags | planned |
+| Fixed buildings mind-controlled by the `123 Mind Control Base of...` trigger action reverting to their original owner when undeployed and crashing when deployed again (0.5, listed after 12-19) | Ares interaction | planned |
+| `[BuildingType] -> BunkerROFMultMultiplier` -> `[BuildingType] -> BunkerROFMultiplier` (0.5 migration, listed after 12-19) | rename | planned |
+| Fixed the bug where the building-level custom `BunkerROFMultiplier` was read from `BunkerROFMultMultiplier` (0.5, listed after 12-19) | Phobos fix | planned |
+| Fixed the bug that `IsLocomotor` warhead won't consider deploying units or moving jumpjet units on detonation (0.5, listed after 12-19) | vanilla fix | planned |
+| `[GlobalControls] ToggleDesignatorRangeKeyEnabled`, `ToggleDigitalDisplayKeyEnabled`, `ToggleMessageListKeyEnabled`, `ToggleSuperWeaponSidebarKeyEnabled`, `NextIdleHarvesterKeyEnabled`, `QuickSaveKeyEnabled`, `DeselectObjectKeysEnabled` (default yes): a mod can turn each Phobos hotkey off, as 0.5's `SelectCapturedKeyEnabled` (0.6 pages, no changelog item) | tags | planned |
+| `[General]` and `[TechnoType] OpenTopped.FireWhileMoving.BasedOnDestination`: a transport counts as moving while it has a destination, as vanilla FireWhileMoving (0.6 pages, no changelog item; extends the built 0.5 row on passengers firing while the transport moves) | tags | planned |
+| `[TechnoType] HighDeployPriority`, `DeployForbidTypes` (0.6 pages, no changelog item; extend the built 0.5 deploy priority filtering) | tags | planned |
+| Display banner `Horizontal`, `Vertical` positions (0.6 pages, no changelog item; with the 0.5 Display banner row) | tags | planned |
+| AttachEffect keys the 0.6 page documents with no changelog item: `AttachEffect.AttachOnOwnerChange`, `.Required.Any`, `.Required.Houses`, `.Disallowed.Any`, `.Disallowed.Houses`, `.SameSourceOnly`, `.ReplaceLongerDuration`; `DiscardOn.Firing.Count`, `DiscardOn.OwnerChange.ComputerToHuman`, `.HumanToComputer`, `.IgnoreRevertOnExit`, `DiscardOn.ReceivedDamage.AffectsHouse`, `.Count`; `ReflectDamage.Delay`, `ArmorMultiplier.Delay`; `AllowTransfer.Convert` (AttachEffects and Shields) | tags | planned |
 
 ## YR OS's own plugins
 
