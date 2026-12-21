@@ -2523,16 +2523,16 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Toggle to prevent ShrapnelWeapon from targeting buildings multiple times (0.5) | tags | planned |
 | Laser drawing Z-adjust customization (0.5) | tags | planned |
 | Customize HarvesterDumpRate (0.5) | tags | built 12-20 (delta6harvest.cpp Harvester_Dump_Rate: a VehicleType's own `HarvesterDumpRate=`, [General]'s when not given, in UnitClass::Mission_Unload's dump count at the refinery, x 900); tests/w17a_unload_test.cpp |
-| Allow users to define the time interval of DisplayIncome (0.5) | tags | planned |
+| Allow users to define the time interval of DisplayIncome (0.5) | tags | built 12-20 (delta4income.cpp, Delta 6: `[AudioVisual] DisplayIncome.Delay=` (15 frames) is the window within which incomes at one place join one text; tests/delta3grinder_test.cpp) |
 | Electric bolt Z-adjust (0.5) | tags | planned |
 | Allow disabling the processing of the Z-depth of EBolt drawn by BuildingType being clamped to non-positive numbers (0.5) | tags | planned |
 | Add the Bolt.ZAdjust setting item to the LaserTrailType with DrawType=ebolt (0.5) | tags | planned |
 | Allow Harvester counter to display only the total number or the number currently working (0.5) | tags | built 12-20 (delta2ui.cpp Counter_Numbers, from Delta 6: [Side] Sidebar.HarvesterCounter.HideMaxValue=yes shows the label and the working count only; with it no, .OnlyMaxValue=yes the total only; the colour still follows the working share; tests/delta2ui_test.cpp) |
-| Allow customizing guard mission retry delay for buildings with weapons (0.5) | tags | planned |
+| Allow customizing guard mission retry delay for buildings with weapons (0.5) | tags | built 12-20 (delta6guardretry.cpp Guard_Retry_Delay in BuildingClass::Mission_Guard: `[General] BuildingGuardRetryDelay=` and `[BuildingType] GuardRetryDelay=` (frames, one number or `low,high` for a draw from the scenario's numbers; the type's over [General]'s) replace AARate's wait plus 0 to 2 of an armed building on guard; tests/w18l_buildingmissions_test.cpp) |
 | Allow Temporal warhead to apply ratio and bonus (0.5) | tags | planned |
 | Allow users to customize whether the movement state check depends on the destination for the DiscardOn=move condition of AE to support more usage scenarios (0.5) | tags | planned |
 | Restored the original Tiberian Sun behavior of playing the [AudioVisual] -> DeploySound= sound effect when clicking the sidebar to execute Deploy (0.5) | tags | planned |
-| Allow RemoveMindControl warhead to mute MindClearedSound (0.5) | tags | planned |
+| Allow RemoveMindControl warhead to mute MindClearedSound (0.5) | tags | built 12-20 (delta6control.cpp Clear_Silent, Free_Controlled; Delta 2's RemoveMindControl= frees through it, CaptureManagerClass::FreeUnit asks Mind_Clear_Hushed before the MindClearedSound: `[AudioVisual] RemoveMindControl.Silent=` (no) and the warhead's own; tests/delta6combat_test.cpp: the choice and the free; the hushed sound itself by the code review, the tests have no audio) |
 | Introduce weight selection rules for ExtraWarheads (0.5) | tags | planned |
 | Building turret idle/firing/low power animations (0.5) | tags | planned |
 | Add action 512 Set Follower for Associated Unit... (0.5) | tags | planned |
@@ -2543,7 +2543,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allow customizing whether the creation of shrapnel weapon is controlled by the new target check on the warhead of the parent weapon (0.5) | tags | planned |
 | Animation transparency customization settings (0.5) | tags | planned |
 | Customize Tiled drawing interval and centering (0.5) | tags | planned |
-| Customize whether technos with Locomotor=Fly wobble (0.5) | tags | planned |
+| Customize whether technos with Locomotor=Fly wobble (0.5) | tags | built 12-20 (delta6crashspin.cpp Fly_Wobbles in FlyLocomotionClass::Draw_Point: `[AudioVisual] FlyNoWobbles=` and `[TechnoType] FlyNoWobbles=` (the type's over it) turn the flier's 20-frame bob off, or on for an IsDropship=yes type; neither given: gamemd's IsDropship= rule; tests/w13f_fly_test.cpp) |
 | Customize the landing animation of technos that have Locomotor=Fly (0.5) | tags | planned |
 | Allow infantry to perform type conversion when deploying and undeploying (0.5) | tags | planned |
 | Add ClampToScreen tag for BannerType (defaults to true) to control whether banner position is clamped to the visible area (0.5) | tags | planned |
@@ -2552,11 +2552,11 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Custom cruise missiles (0.5) | tags | planned |
 | Allow chat box in singleplayer (0.5) | tags | planned |
 | Recipient-specific message and EVA on superweapon activation (0.5) | tags | planned |
-| Add a toggle for disabling SecondaryFire / SecondaryProne on water (0.5) | tags | planned |
+| Add a toggle for disabling SecondaryFire / SecondaryProne on water (0.5) | tags | built 12-20 (delta6fixes.cpp Secondary_Land_Only, asked in Delta 4's Wet_Sequence: `[General] SecondaryFireSequenceLandOnly=no` gives gamemd's SecondaryFire / SecondaryProne in water back; yes (the default) keeps 0.4's WetAttack; tests/delta4_test.cpp) |
 | Allow beacon placement hotkey in single player (0.5) | tags | planned |
 | Auto-remove earliest beacon (0.5) | tags | planned |
-| Customize the step limit of the credits indicator (0.5) | tags | planned |
-| Disable the credits indicator smooth transition (0.5) | tags | planned |
+| Customize the step limit of the credits indicator (0.5) | tags | built 12-20 (delta6credits.cpp Credits_Step in TabDataClass::Update: uimd.ini `[Sidebar] CreditsIndicator.MaxStep=` (143; 0 or less no limit) caps the sidebar credits' step toward the money; uimd.ini read once when first asked; tests/w15g_tabbar_test.cpp) |
+| Disable the credits indicator smooth transition (0.5) | tags | built 12-20 (delta6credits.cpp Credits_Step: uimd.ini `[Sidebar] CreditsIndicator.Smooth=no` steps the whole gap (at most MaxStep=) instead of an eighth, so MaxStep=0 with it shows the money at once; tests/w15g_tabbar_test.cpp) |
 | Add selling, undeploying and harvesting conditions to DiscardOn (0.5) | tags | planned |
 | Additional reinforcement aircraft (airstrike, paradrop and spy plane) spawn customizations (0.5) | tags | planned |
 | ZAdjust for Projectiles (0.5) | tags | planned |
@@ -2569,8 +2569,8 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Customize the initial facing of buildings (0.5) | tags | planned |
 | New exception handler with a crash dialog, crash report and minidumps (0.5) | tags | planned |
 | Common Controls v6 visual styles for the game process (0.5) | tags | planned |
-| Global default value for LeptonMindControlOffset and MindControlRingOffset (0.5) | tags | planned |
-| Customize crash spin multiplier (0.5) | tags | planned |
+| Global default value for LeptonMindControlOffset and MindControlRingOffset (0.5) | tags | built 12-20 (delta6control.cpp Lepton_Offset, Ring_Offset: `[AudioVisual] LeptonMindControlOffset=`, `MindControlRingOffset=` stand for every TechnoType that gives none of its own in any INI; asked in CaptureManagerClass's link drawing, its capture ring and the Psychic Dominator's ring (SuperClass effects); tests/delta6combat_test.cpp) |
+| Customize crash spin multiplier (0.5) | tags | built 12-20 (delta6crashspin.cpp Crash_Spin in FootClass's crash, after the tumble's draws and Ares' CrashSpin=no: `[TechnoType] CrashSpin.Multiplier=` (1.0) scales the sideways and forwards rocking per frame of a Locomotor=Fly type; tests/delta6combat_test.cpp) |
 | Add a defining for the auto death effect on whether it can trigger when in Limbo state (0.5) | tags | planned |
 | Customize whether Passengers.SyncOwner.RevertOnExit triggers AutoDeath.OnOwnerChange (0.5) | tags | planned |
 | Show game time (0.5) | tags | planned |
@@ -2593,7 +2593,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | SkipMapSelect Enhancement (0.5) | tags | planned |
 | Allow the unit to stop immediately if the target enters the range during ApproachTarget (0.5) | tags | planned |
 | Allow the unit to keep pursuing the target during ApproachTarget (0.5) | tags | planned |
-| Customize whether warhead can prevent crew escape from techno (0.5) | tags | planned |
+| Customize whether warhead can prevent crew escape from techno (0.5) | tags | built 12-20 (delta6escape.cpp: `[WarheadType] PreventCrewEscape=` (a vehicle's crewman and pilots as gamemd's own no-survivors argument, so a hijacker still gets out; an aircraft's crew and pilots; a building's survivors in EjectSurvivors), `PreventPassengerEscape=` (they die with a vehicle, aircraft or building, KillPassengers crediting the attacker, before gamemd's or Ares' escapes) and `PreventOccupantEscape=` (a garrison's infantry die, the attacker credited); asked in UnitClass::ReceiveDamage, AircraftClass::ReceiveDamage and BuildingClass::ReceiveDamage's destruction (Begin_Dying ... End_Dying around Destory); tests/w11l_occupants_test.cpp, tests/w13a_destory_test.cpp) |
 | Disable AlphaImage during Buildup (0.5) | tags | planned |
 | Reload speed adjustment on promotion (0.5) | tags | planned |
 | Allowed (Pre)ProductionAnim animations to use Powered & PoweredLight/Effect/Special keys (0.5) | tags | built 12-20 (delta6productionanim.cpp Read_Production_Art after BuildingTypeClass's art: artmd.ini `ProductionAnimPowered=`, `ProductionAnimPoweredLight=`, `ProductionAnimPoweredEffect=`, `ProductionAnimPoweredSpecial=` and the four `PreProductionAnim` ones, read as gamemd reads the other animations' (only for a named animation), so its power-down and power-up (PowerDownAnims and its pair, PlayAnim) treat them as ActiveAnim's; gamemd reads none for these two; tests/w19l_buildingini_test.cpp) |
@@ -2743,7 +2743,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Allowed AuxBuilding and Ares’ SW.Aux/NegBuildings to count building upgrades (0.5) | Ares interaction | planned |
 | Aux technos and TechLevel requirement of superweapon (0.5) | Ares interaction | planned |
 | Export interface for external call (0.5) | Ares interaction | planned |
-| Allowed MindControl.Permanent warhead to mute MindClearedSound (0.5) | Ares interaction | planned |
+| Allowed MindControl.Permanent warhead to mute MindClearedSound (0.5) | Ares interaction | built 12-20 (delta6control.cpp; Gamma 1's permanent capture frees the controller's hold through Free_Controlled: `[AudioVisual] MindControl.Permanent.ReplaceSilent=` (no), the warhead's `RemoveMindControl.Silent=` over it; tests/delta6combat_test.cpp) |
 | Export interface for accessing scenario local/global variables (0.5) | Ares interaction | planned |
 | Allowed infantry to use Convert.Deploy without requiring IsSimpleDeployer=true (0.5) | Ares interaction | planned |
 | Added the scenario where Missile.Raise can be applied by custom missiles (0.5) | Ares interaction | planned |

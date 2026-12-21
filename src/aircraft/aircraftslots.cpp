@@ -1213,15 +1213,19 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 			GameNew<AnimClass>(explosion.Items[pick], *GetTargetCoords(&coords), 0, 1, 0x600u, 0, false); // slot 41; 0x421EA0
 		}
 		if constexpr (Library::Points) {
+			// LIBRARY Delta6 PreventCrewEscape=, PreventPassengerEscape=
+			// (Phobos 0.5): no crew, no pilots; no passenger out.
+			bool const crewless = preventPassengerEscape
+				|| Library::Delta6::Escape_Prevented(warhead, Library::Delta6::EscapeCrew);
 			// LIBRARY Beta2 Crewed= aircraft (NPatch SE): one of its crew
 			// down by parachute.
-			Library::Beta2::Aircraft_Crew(this, preventPassengerEscape);
+			Library::Beta2::Aircraft_Crew(this, crewless);
 			// LIBRARY Gamma1 Survivor.* (Ares 0.1): the passengers by
 			// their chance and the pilots, down by parachute.
-			if (!ignoreDefenses) {
+			if (!ignoreDefenses && !Library::Delta6::Escape_Prevented(warhead, Library::Delta6::EscapePassenger)) {
 				Library::Gamma1::Passengers_Escape(this, attacker, false);
 			}
-			if (!preventPassengerEscape) {
+			if (!crewless) {
 				Library::Gamma1::Pilots(this, attacker, false);
 			}
 		}

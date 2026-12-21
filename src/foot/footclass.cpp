@@ -1661,6 +1661,8 @@ bool FootClass::Crash(ObjectClass * killer)
 				RockingSidewaysPerFrame = 0.0f;
 				RockingForwardsPerFrame = 0.0f;
 			}
+			// LIBRARY Delta6 CrashSpin.Multiplier= (Phobos 0.5).
+			Library::Delta6::Crash_Spin(this);
 		}
 	}
 	AbstractClass::AnnounceExpiredPointer(this, false); // 0x7258D0

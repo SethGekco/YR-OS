@@ -311,7 +311,8 @@ bool Effects_On_3(WarheadKeys const & keys, WarheadTypeClass * warhead, TechnoCl
 	}
 	if (keys.RemoveMindControl && techno->MindControlledBy != nullptr
 		&& techno->MindControlledBy->CaptureManager != nullptr) {
-		techno->MindControlledBy->CaptureManager->FreeUnit(techno);
+		// Delta 6 RemoveMindControl.Silent= (Phobos 0.5).
+		Delta6::Free_Controlled(techno, warhead, false);
 	}
 	if (!crits || (keys.CritAffects & Kind_Of(techno)) == 0 || CritImmune.count(techno->GetTechnoType()) != 0) {
 		return false;
@@ -561,7 +562,8 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		// Not one controlled for good (no controller).
 		if (keys->RemoveMindControl && techno->MindControlledBy != nullptr
 			&& techno->MindControlledBy->CaptureManager != nullptr) {
-			techno->MindControlledBy->CaptureManager->FreeUnit(techno);
+			// Delta 6 RemoveMindControl.Silent= (Phobos 0.5).
+		Delta6::Free_Controlled(techno, warhead, false);
 		}
 		if (!critical || (keys->CritAffects & Kind_Of(techno)) == 0 || CritImmune.count(techno->GetTechnoType()) != 0) {
 			continue;

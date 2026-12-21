@@ -17,10 +17,13 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "object/pointerexpirednotification.h"
 #include "runtime/fixes.h"
 #include "trigger/destroyedobjects.h"
+#include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
 #include <algorithm>
@@ -590,6 +593,66 @@ void Test_MarkBaseSpacing()
 	world.Rules.AIBaseSpacing = spacing;
 }
 
+
+// Library Delta 6 (Phobos 0.5) [WarheadType] PreventOccupantEscape=,
+// PreventCrewEscape=: Begin_Dying kills a garrison's occupants (the
+// attacker credited) and holds the building for Crew_Prevented.
+void Test_PreventEscape()
+{
+	HouseClass house;
+	house.ArrayIndex = 0;
+	WarheadTypeClass & keep = *new WarheadTypeClass("W11LKEEP"); // kept
+	WarheadTypeClass & loud = *new WarheadTypeClass("W11LLOUD"); // kept
+	WarheadTypeClass & crew = *new WarheadTypeClass("W11LCREW"); // kept
+	CCINIClass ini;
+	ini.WriteString("W11LKEEP", "PreventOccupantEscape", "yes");
+	ini.WriteString("W11LLOUD", "PreventOccupantEscape", "no");
+	ini.WriteString("W11LCREW", "PreventCrewEscape", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		for (WarheadTypeClass * warhead : {&keep, &loud, &crew}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	using namespace Library::Delta6;
+	Soldier killer;
+	killer.AbstractFlags = static_cast<unsigned char>(AbstractFlag::Techno);
+	read(Library::Id::Delta5);
+	{
+		Garrison garrison(2, &house);
+		Check("delta5: no kind kept in", !Escape_Prevented(&keep, EscapeOccupant));
+		Begin_Dying(&garrison.Building, &keep, &killer);
+		Check("delta5: the occupants stay to come out", garrison.Building.Occupants.Count == 2
+			&& garrison.Soldiers[0].UnInits == 0);
+		End_Dying(&garrison.Building);
+	}
+	read(Library::Id::Delta6);
+	Check("delta6: the kinds as given", Escape_Prevented(&keep, EscapeOccupant) && !Escape_Prevented(&keep, EscapeCrew)
+		&& !Escape_Prevented(&loud, EscapeOccupant) && Escape_Prevented(&crew, EscapeCrew)
+		&& !Escape_Prevented(&crew, EscapePassenger) && !Escape_Prevented(nullptr, EscapeCrew));
+	{
+		Garrison garrison(2, &house);
+		Begin_Dying(&garrison.Building, &loud, &killer);
+		Check("=no: the occupants stay", garrison.Building.Occupants.Count == 2);
+		End_Dying(&garrison.Building);
+		log.Victims.clear();
+		Begin_Dying(&garrison.Building, &keep, &killer);
+		Check("=yes: each one uninitialised, the list empty", garrison.Soldiers[0].UnInits == 1
+			&& garrison.Soldiers[1].UnInits == 1 && garrison.Building.Occupants.Count == 0);
+		Check("=yes: each one's destruction by the attacker", log.Victims.size() == 2 && log.Victims[0] == &killer
+			&& log.Victims[1] == &killer);
+		Check("occupants only: no crew held", !Crew_Prevented(&garrison.Building));
+		End_Dying(&garrison.Building);
+		Begin_Dying(&garrison.Building, &crew, nullptr);
+		Check("PreventCrewEscape: the building held", Crew_Prevented(&garrison.Building));
+		End_Dying(&garrison.Building);
+		Check("after: let go", !Crew_Prevented(&garrison.Building));
+	}
+	log.Victims.clear();
+	Library::Clear();
+}
+
 } // namespace
 
 int main()
@@ -609,6 +672,7 @@ int main()
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 0x80);
 
 	Test_KillOccupants();
+	Test_PreventEscape();
 	Test_EjectOccupants();
 	Test_BuildLaserFence();
 	Test_MarkBaseSpacing();

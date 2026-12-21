@@ -9,6 +9,7 @@
 #include "ini/iniclass.h"
 #include "library/alpha6.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "side/sideclass.h"
@@ -41,6 +42,7 @@ std::unordered_map<std::string, ControlKeys> Controls; // by the warhead's ID, u
 std::unordered_map<AnimTypeClass const *, MakeOwner> Owners;
 
 bool Armed = false; // a permanent capture is next
+WarheadTypeClass const * ArmedWarhead = nullptr; // its warhead (Delta 6's ReplaceSilent)
 
 std::string Upper(char const * text)
 {
@@ -248,6 +250,7 @@ void Arm_Perma(WarheadTypeClass const * warhead)
 {
 	ControlKeys const * const keys = warhead != nullptr && warhead->MindControl ? Keys_Of(warhead) : nullptr;
 	Armed = keys != nullptr && keys->Permanent;
+	ArmedWarhead = Armed ? warhead : nullptr;
 }
 
 bool Perma_Armed()
@@ -273,8 +276,10 @@ bool Perma_Capture(CaptureManagerClass * manager, AbstractClass * target)
 	// A controller lets it go, as the Psychic Dominator's catch does; a
 	// permanent capture's ring goes.
 	if (techno->MindControlledBy != nullptr && techno->MindControlledBy->CaptureManager != nullptr) {
-		techno->MindControlledBy->CaptureManager->FreeUnit(techno);
+		// Delta 6 MindControl.Permanent.ReplaceSilent= (Phobos 0.5).
+		Delta6::Free_Controlled(techno, ArmedWarhead, true);
 	}
+	ArmedWarhead = nullptr;
 	if (techno->MindControlRingAnim != nullptr) {
 		techno->MindControlRingAnim->UnInit();
 		techno->MindControlRingAnim = nullptr;
@@ -287,6 +292,7 @@ void Reset_Control()
 	Controls.clear();
 	Owners.clear();
 	Armed = false;
+	ArmedWarhead = nullptr;
 }
 
 } // namespace Gamma1

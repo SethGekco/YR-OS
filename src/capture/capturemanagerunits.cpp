@@ -152,6 +152,9 @@ bool CaptureManagerClass::FreeUnit(TechnoClass * unit)
 		int const sound = unit->GetTechnoType()->MindClearedSound; // +0x5B0
 		// LIBRARY Beta4 fix 70 (NPatch Extended): for the two houses only.
 		if (Library::Points && !Library::Beta4::Hears_Mind_Cleared(Owner, unit, node->OriginalOwner)) {
+		} else if (Library::Points && Library::Delta6::Mind_Clear_Hushed()) {
+			// LIBRARY Delta6 RemoveMindControl.Silent=,
+			// MindControl.Permanent.ReplaceSilent= (Phobos 0.5): none.
 		} else if (sound != -1) {
 			VocClass::PlayAt(sound, where, nullptr);
 		} else if (RulesClass::Instance->MindClearedSound != -1) { // +0x264
@@ -453,6 +456,10 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 		techno->GetCoords(&where); // slot 18
 	} else {
 		raise = techno->GetTechnoType()->MindControlRingOffset; // +0x60C
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 [AudioVisual] MindControlRingOffset= (Phobos 0.5).
+			raise = Library::Delta6::Ring_Offset(techno->GetTechnoType(), raise);
+		}
 		techno->GetCoords(&where);
 	}
 	where.Z += raise;
@@ -497,8 +504,13 @@ void CaptureManagerClass::DrawLinks()
 		if (Owner == nullptr || unit == nullptr || (!ownerSelected && !show)) {
 			continue;
 		}
-		CoordStruct const to{unit->Location.X, unit->Location.Y,
+		CoordStruct to{unit->Location.X, unit->Location.Y,
 			unit->Location.Z + unit->GetTechnoType()->LeptonMindControlOffset}; // +0x9C, +0x3DC
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 [AudioVisual] LeptonMindControlOffset= (Phobos 0.5).
+			to.Z = unit->Location.Z
+				+ Library::Delta6::Lepton_Offset(unit->GetTechnoType(), unit->GetTechnoType()->LeptonMindControlOffset);
+		}
 		ColorStruct const color = Owner->Owner->Color; // +0x21C, +0x56F9
 		CoordStruct from;
 		Owner->GetFLH(&from, -1 - i % 5, CoordStruct{0, 0, 0}); // slot 44

@@ -28,6 +28,9 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -39,6 +42,7 @@
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "types/tiberiumclass.h"
+#include "types/warheadtypeclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -1027,6 +1031,28 @@ void Test_Survivors()
 	Randomizer const quiet = Random();
 	building.EjectSurvivors(nullptr);
 	Check("no crew: nothing drawn", SameRandom(quiet, Random()));
+
+	// Library Delta 6 (Phobos 0.5) PreventCrewEscape=: a building held by
+	// Begin_Dying has no survivors; nothing drawn, no crew asked.
+	{
+		WarheadTypeClass & hush = *new WarheadTypeClass("W13ANOCREW"); // kept
+		CCINIClass ini;
+		ini.WriteString("W13ANOCREW", "PreventCrewEscape", "yes");
+		Library::Clear();
+		Library::Select(Library::Id::Delta6);
+		Library::Read_Warhead_Type(&hush, &ini);
+		building.Crew = 2;
+		Random() = Randomizer(26u);
+		Randomizer const held = Random();
+		building.CrewAsked = 0;
+		Library::Delta6::Begin_Dying(&building, &hush, nullptr);
+		building.EjectSurvivors(nullptr);
+		Library::Delta6::End_Dying(&building);
+		Check("delta6 PreventCrewEscape: nothing drawn, no crew asked", SameRandom(held, Random())
+			&& building.CrewAsked == 0);
+		Library::Clear();
+		building.Crew = 0;
+	}
 
 	// Destory hands the planter on: weight 1 again.
 	building.Crew = 2;

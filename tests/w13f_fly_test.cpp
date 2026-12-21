@@ -17,10 +17,14 @@
 #include "aircraft/aircrafttrackerclass.h"
 #include "graphics/matrix3dmath.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "locomotion/flylocomotionclass.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+
+#include <cstring>
 
 using namespace W13f;
 
@@ -296,6 +300,37 @@ void TestDrawPoint(Things & t)
 	Check("dropship: no bob", loco.Draw_Point().Y == 0);
 	t.Type.IsDropship = false;
 	Check("again: bob", loco.Draw_Point().Y == 1);
+	{
+		// Library Delta 6 (Phobos 0.5) FlyNoWobbles= ([AudioVisual], the
+		// type's over it; neither: gamemd's IsDropship= rule).
+		char saved[sizeof t.Type.ID];
+		std::memcpy(saved, t.Type.ID, sizeof saved);
+		std::strcpy(t.Type.ID, "W13FWOB");
+		CCINIClass ini;
+		ini.WriteString("AudioVisual", "FlyNoWobbles", "yes");
+		auto read = [&](Library::Id id, CCINIClass & from) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&from);
+			Library::Read_Techno_Type(&t.Type, &from);
+		};
+		read(Library::Id::Delta5, ini);
+		Check("delta5 FlyNoWobbles=yes: bob", loco.Draw_Point().Y == 1);
+		read(Library::Id::Delta6, ini);
+		Check("delta6 [AudioVisual] FlyNoWobbles=yes: none", loco.Draw_Point().Y == 0);
+		ini.WriteString("W13FWOB", "FlyNoWobbles", "no");
+		read(Library::Id::Delta6, ini);
+		Check("delta6 the type's =no over it: bob", loco.Draw_Point().Y == 1);
+		t.Type.IsDropship = true;
+		Check("delta6 =no on a dropship: bob", loco.Draw_Point().Y == 1);
+		CCINIClass none;
+		read(Library::Id::Delta6, none);
+		Check("delta6 neither given: a dropship's none", loco.Draw_Point().Y == 0);
+		t.Type.IsDropship = false;
+		Check("delta6 neither given: bob", loco.Draw_Point().Y == 1);
+		Library::Clear();
+		std::memcpy(t.Type.ID, saved, sizeof saved);
+	}
 	// A vehicle has no IFlyControl: its landing altitude counts as 0.
 	loco.Link_To_Object(&t.Tank);
 	t.Tank.Height = 1;

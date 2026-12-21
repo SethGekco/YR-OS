@@ -441,6 +441,24 @@ void TestIncome()
 	Library::Delta4::Spy_Income(&shut, &houses.Enemy, 50);
 	CheckIs("a spy's theft, DisplayIncome=no: nothing", Library::Gamma7::Cash_Texts(), texts + 1);
 
+	// Delta 6 (Phobos 0.5) DisplayIncome.Delay=: the window (Delta 5: 15).
+	ini.WriteString("AudioVisual", "DisplayIncome.Delay", "40");
+	for (Library::Id id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Read({id}, ini, types);
+		texts = Library::Gamma7::Cash_Texts();
+		Unsorted::CurrentFrame = 8000;
+		dump(plant, 10);
+		Unsorted::CurrentFrame = 8030;
+		dump(plant, 10);
+		bool const six = id == Library::Id::Delta6;
+		CheckIs(six ? "delta6 DisplayIncome.Delay=40: 30 frames on, joined" : "delta5: 30 frames on, a new text",
+			Library::Gamma7::Cash_Texts(), texts + (six ? 1 : 2));
+		Unsorted::CurrentFrame = 8040;
+		dump(plant, 10);
+		CheckIs(six ? "delta6: 40 frames on, a new text" : "delta5: 10 frames after the second, joined",
+			Library::Gamma7::Cash_Texts(), texts + 2);
+	}
+
 	HouseClass::CurrentPlayer = player;
 	Unsorted::CurrentFrame = frame;
 	Library::Clear();

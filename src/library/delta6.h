@@ -175,6 +175,9 @@ bool Hidden_Section(float x, float y, float z);
 // (Read_Scatter_Rules, from the rules; delta6fixes.cpp); false before
 // Delta 6.
 void Read_Scatter_Rules(CCINIClass * ini);
+// [General] SecondaryFireSequenceLandOnly= (yes; read with the scatter
+// default): false when =no turns off Delta 4's WetAttack swap.
+bool Secondary_Land_Only();
 bool Prevent_Scatter_Default();
 
 // Prone and damaged speeds (delta6speed.cpp): [General]
@@ -456,6 +459,23 @@ int Forced_Weapon(TechnoClass const * techno, AbstractClass * target);
 // - Threat_Delayed (TechnoClass::CanAutoTargetObject): whether `seeker`
 //   leaves `target` alone.
 void Read_Control_Rules(CCINIClass * ini);
+// [AudioVisual] RemoveMindControl.Silent=, MindControl.Permanent.ReplaceSilent=
+// and a warhead's RemoveMindControl.Silent=: Free_Controlled frees
+// `techno` (one with a controller) from it for `warhead`'s
+// RemoveMindControl= or (permanent) MindControl.Permanent=, hushing the
+// MindClearedSound when Clear_Silent; Mind_Clear_Hushed is asked by
+// CaptureManagerClass::FreeUnit.
+bool Clear_Silent(WarheadTypeClass const * warhead, bool permanent);
+void Free_Controlled(TechnoClass * techno, WarheadTypeClass const * warhead, bool permanent);
+bool Mind_Clear_Hushed();
+
+// uimd.ini [Sidebar] CreditsIndicator.MaxStep= (143), .Smooth= (yes):
+// Credits_Step, the sidebar credits' step toward the money (TabDataClass::
+// Update; `step` gamemd's, given back outside the series) for a gap of
+// `gap`; Read_Credits_UI reads the keys (once from uimd.ini when first
+// asked).
+void Read_Credits_UI(INIClass * ui);
+int Credits_Step(int gap, int step);
 void Read_Control_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 void Note_Captured(TechnoClass * techno, WarheadTypeClass const * warhead, HouseClass const * former);
 bool Threat_Delayed(TechnoClass const * seeker, TechnoClass const * target);
@@ -467,6 +487,44 @@ bool Threat_Delayed(TechnoClass const * seeker, TechnoClass const * target);
 void Read_Control_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Control_Fits(CaptureManagerClass const * manager, TechnoClass const * target);
 void Make_Room(CaptureManagerClass * manager, TechnoClass const * target);
+// [AudioVisual] LeptonMindControlOffset=, MindControlRingOffset=: the
+// default of a type that gives none of its own (`offset` the type's
+// field, given back when the type gave one or no default is given).
+int Lepton_Offset(TechnoTypeClass const * type, int offset);
+int Ring_Offset(TechnoTypeClass const * type, int offset);
+
+// [TechnoType] CrashSpin.Multiplier= (1.0; Locomotor=Fly): Crash_Spin
+// (FootClass's crash, after the tumble's draws) scales the rocking.
+// [AudioVisual] FlyNoWobbles=, [TechnoType] FlyNoWobbles= (read with
+// CrashSpin.Multiplier=): Fly_Wobbles 1 bob, 0 none, -1 gamemd's rule
+// (FlyLocomotionClass::Draw_Point: no wobble for IsDropship=yes).
+void Read_Crash_Spin_Techno(TechnoTypeClass * type, INIClass * ini);
+void Crash_Spin(FootClass * foot);
+void Read_Fly_Rules(CCINIClass * ini);
+int Fly_Wobbles(TechnoTypeClass const * type);
+void Reset_Crash_Spin();
+
+// [General] BuildingGuardRetryDelay=, [BuildingType] GuardRetryDelay= (a
+// number or a range of frames): Guard_Retry_Delay, true with the wait of
+// an armed building on guard (BuildingClass::Mission_Guard) when given.
+void Read_Guard_Retry_Rules(CCINIClass * ini);
+void Read_Guard_Retry_Techno(TechnoTypeClass const * type, INIClass * ini);
+bool Guard_Retry_Delay(BuildingTypeClass const * type, int * delay);
+void Reset_Guard_Retry();
+
+// [WarheadType] PreventCrewEscape=, PreventPassengerEscape=,
+// PreventOccupantEscape= (delta6escape.cpp): Escape_Prevented for a kind;
+// Begin_Dying (BuildingClass::ReceiveDamage, before the occupants come
+// out) kills the occupants and passengers it keeps in and holds the
+// building for Crew_Prevented (BuildingClass::EjectSurvivors) until
+// End_Dying (after Destory).
+enum : unsigned { EscapeCrew = 1u, EscapePassenger = 2u, EscapeOccupant = 4u };
+void Read_Escape_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Escape_Prevented(WarheadTypeClass const * warhead, unsigned kind);
+void Begin_Dying(BuildingClass * building, WarheadTypeClass const * warhead, ObjectClass * attacker);
+void End_Dying(BuildingClass const * building);
+bool Crew_Prevented(TechnoClass const * techno);
+void Reset_Escape();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

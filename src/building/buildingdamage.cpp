@@ -224,6 +224,12 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 					contact->QueueUpToEnter = nullptr;                // +0x500
 				}
 			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 PreventOccupantEscape=,
+				// PreventPassengerEscape=, PreventCrewEscape= (Phobos 0.5):
+				// the occupants and passengers die here; no survivors.
+				Library::Delta6::Begin_Dying(this, warhead, attacker);
+			}
 			// The list is cleared and given its old capacity back (vector
 			// slots 3 and 2) before it goes: memory only.
 			if (Type->CanBeOccupied) { // +0x157B
@@ -233,6 +239,9 @@ DamageState BuildingClass::ReceiveDamage(int * damage, int distance, WarheadType
 				LightSource->Deactivate(false); // 0x554A80
 			}
 			Destory(0, static_cast<TechnoClass *>(attacker), ignoreDefenses, *cells); // slot 315
+			if constexpr (Library::Points) {
+				Library::Delta6::End_Dying(this);
+			}
 			// A planted C4 with time left finishes the building (the timer
 			// read inlined).
 			if (C4Timer.GetTimeLeft() > 0) { // +0x528

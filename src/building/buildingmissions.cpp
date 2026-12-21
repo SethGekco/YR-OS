@@ -9,6 +9,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
 #include "library/library.h"
@@ -122,6 +123,14 @@ int BuildingClass::Mission_Guard()
 			QueueMission(Mission::Attack, false); // slot 122
 			NextMission();                         // slot 123
 			return 1;
+		}
+		if constexpr (Library::Points) {
+			// LIBRARY Delta6 BuildingGuardRetryDelay=, GuardRetryDelay=
+			// (Phobos 0.5).
+			int delay = 0;
+			if (Library::Delta6::Guard_Retry_Delay(type, &delay)) {
+				return delay;
+			}
 		}
 		return Frames(GetMissionControl()->AARate) + Jitter(); // 0x5B3A00; +0x18
 	}

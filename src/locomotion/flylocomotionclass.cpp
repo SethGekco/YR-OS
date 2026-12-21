@@ -560,6 +560,17 @@ Point2D OPENYR_SYSTEM_CALL FlyLocomotionClass::Draw_Point()
 		int const phase = Unsorted::CurrentFrame % 20; // 0xA8ED84
 		bob = FPU::Ftol(Math::sin(FPU::Chop_Multiply(static_cast<double>(phase), 0.3141592653589793)));
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 FlyNoWobbles= (Phobos 0.5): over IsDropship=.
+		int const wobbles = Library::Delta6::Fly_Wobbles(techno->GetTechnoType());
+		if (wobbles == 0) {
+			bob = 0;
+		} else if (wobbles == 1 && techno->GetTechnoType()->IsDropship && !IsLanding && !IsTakingOff
+			&& altitude < techno->GetHeight()) {
+			int const phase = Unsorted::CurrentFrame % 20;
+			bob = FPU::Ftol(Math::sin(FPU::Chop_Multiply(static_cast<double>(phase), 0.3141592653589793)));
+		}
+	}
 	if (fly.Pointer != nullptr) {
 		fly.Pointer->Release(); // IUnknown slot 2
 	}

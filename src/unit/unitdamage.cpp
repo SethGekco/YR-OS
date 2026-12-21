@@ -231,6 +231,13 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		MarkPassengersAsExited(); // 0x7104C0
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta6 PreventPassengerEscape= (Phobos 0.5): they die
+		// with it (none left below).
+		if (Library::Delta6::Escape_Prevented(warhead, Library::Delta6::EscapePassenger)) {
+			KillPassengers(static_cast<TechnoClass *>(attacker)); // 0x707CB0
+		}
+	}
+	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Survivor.*PassengerChance= (Ares 0.1): each
 		// passenger by its chance, around the wreck or by parachute; the
 		// game's own below finds none left.
@@ -300,6 +307,12 @@ DamageState UnitClass::ReceiveDamage(int * damage, int distance, WarheadTypeClas
 		}
 	}
 
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 PreventCrewEscape= (Phobos 0.5): as the argument.
+		if (Library::Delta6::Escape_Prevented(warhead, Library::Delta6::EscapeCrew)) {
+			preventPassengerEscape = true;
+		}
+	}
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma1 Survivor.PilotCount=, Survivor.*PilotChance=,
 		// Survivor.Side#= (Ares 0.1): its pilots in place of the crew.

@@ -13,6 +13,7 @@
 #include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/gamma10.h"
 #include "library/gamma12.h"
@@ -670,6 +671,10 @@ void BuildingClass::EjectSurvivors(TechnoClass * source)
 	if constexpr (Library::Points) {
 		// LIBRARY Gamma7 (Ares 0.A): a sale's crew is out already.
 		if (Library::Gamma7::Crew_Out(this)) {
+			survivors = 0;
+		}
+		// LIBRARY Delta6 PreventCrewEscape= (Phobos 0.5).
+		if (Library::Delta6::Crew_Prevented(this)) {
 			survivors = 0;
 		}
 	}

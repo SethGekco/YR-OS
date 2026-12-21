@@ -405,7 +405,8 @@ bool Hide_Rally_Line(BuildingClass const * building)
 
 int Wet_Sequence(int sequence)
 {
-	if (In_Series()
+	// Delta 6 [General] SecondaryFireSequenceLandOnly=no: gamemd's.
+	if (In_Series() && Delta6::Secondary_Land_Only()
 		&& (sequence == static_cast<int>(Sequence::SecondaryFire) || sequence == static_cast<int>(Sequence::SecondaryProne))) {
 		return static_cast<int>(Sequence::WetAttack);
 	}

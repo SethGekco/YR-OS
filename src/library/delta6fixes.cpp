@@ -18,6 +18,10 @@
 // Charges_Ally (FootClass::Mission_Guard and Mission_AreaGuard): an
 // ElectricAssault= foot with nothing to do charges an Overpowerable=
 // building of an ally beside it too, not only one of its own house.
+//
+// Secondary_Land_Only ([General] SecondaryFireSequenceLandOnly=, yes):
+// Delta 4's swap of SecondaryFire / SecondaryProne for WetAttack in water
+// (Wet_Sequence); =no gives gamemd's sequences back.
 
 #include "library/delta6.h"
 
@@ -146,6 +150,7 @@ bool Hidden_Section(float x, float y, float z)
 
 namespace {
 bool PreventScatter = false; // [CombatDamage] Warhead.PreventScatter=
+bool SecondaryLandOnly = true; // [General] SecondaryFireSequenceLandOnly=
 } // namespace
 
 void Read_Scatter_Rules(CCINIClass * ini)
@@ -154,6 +159,12 @@ void Read_Scatter_Rules(CCINIClass * ini)
 		return;
 	}
 	PreventScatter = ini->ReadBool("CombatDamage", "Warhead.PreventScatter", PreventScatter);
+	SecondaryLandOnly = ini->ReadBool("General", "SecondaryFireSequenceLandOnly", SecondaryLandOnly);
+}
+
+bool Secondary_Land_Only()
+{
+	return !In_Series() || SecondaryLandOnly;
 }
 
 bool Prevent_Scatter_Default()
@@ -164,6 +175,7 @@ bool Prevent_Scatter_Default()
 void Reset_Scatter()
 {
 	PreventScatter = false;
+	SecondaryLandOnly = true;
 }
 
 bool Scenery_Disguise(TechnoClass const * techno)

@@ -5641,3 +5641,109 @@ changes. Not in a game.
 **Port:** delta6anims.h's helpers and their uses; the shield fields and
 Update_Shield's EnabledBy/Respawned; the two draw returns.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) silent mind clearing, income delay, credits step, offsets, crash spin
+
+**Files:** src/library/delta6control.cpp (Clear_Silent, Free_Controlled,
+Mind_Clear_Hushed, Lepton_Offset, Ring_Offset), src/library/delta6credits.cpp
+(new: Read_Credits_UI, Credits_Step), src/library/delta6crashspin.cpp (new:
+Read_Crash_Spin_Techno, Crash_Spin, Reset_Crash_Spin),
+src/library/delta4income.cpp (DisplayIncome.Delay=),
+src/library/delta2warheads.cpp and gamma1control.cpp (the frees through
+Free_Controlled), src/library/delta6.h, delta6.cpp, library.cpp;
+src/capture/capturemanagerunits.cpp (FreeUnit's sound, the ring and the
+link offsets), src/super/supereffects.cpp (the Dominator's ring),
+src/sidebar/sidebarclass.cpp (TabDataClass::Update's step),
+src/foot/footclass.cpp (the crash tumble); tests/delta6combat_test.cpp,
+tests/delta3grinder_test.cpp, tests/w15g_tabbar_test.cpp.
+
+**What:** [AudioVisual] RemoveMindControl.Silent= and a warhead's own: a
+RemoveMindControl= warhead frees a controlled unit without the
+MindClearedSound; [AudioVisual] MindControl.Permanent.ReplaceSilent= (the
+warhead's RemoveMindControl.Silent= over it) for a permanent capture taking
+a unit from its controller. [AudioVisual] DisplayIncome.Delay= (15): the
+income texts' joining window. uimd.ini [Sidebar] CreditsIndicator.MaxStep=
+(143, 0 or less no limit) and CreditsIndicator.Smooth= (yes; no steps the
+whole gap up to MaxStep=). [AudioVisual] LeptonMindControlOffset= and
+MindControlRingOffset=: the default of every TechnoType without its own.
+[TechnoType] CrashSpin.Multiplier= (1.0, Locomotor=Fly): the crash tumble's
+rocking per frame scaled.
+
+**Judgement calls:** the silence rides a flag set around FreeUnit, which
+skips the sound while it is set. The offsets' default applies to a type that
+gave its own key in no INI read (the rules, then a map); gamemd's fields
+stay as read. The credits step keeps gamemd's at-least-one; Smooth=no never
+steps past the money. CrashSpin.Multiplier= scales Phobos' "spin" as the two
+rocking rates FootClass's crash draws (what Ares' CrashSpin=no zeroes).
+
+**Checked:** delta6combat_test (Clear_Silent: Delta 5 never, the defaults,
+the warhead's both ways, each [AudioVisual] key for its case; a free through
+Free_Controlled; the offsets with and without the defaults and a type's own
+kept across a second INI; CrashSpin.Multiplier on Fly and not on others),
+delta3grinder_test (DisplayIncome.Delay=40 against Delta 5's 15),
+w15g_tabbar_test (the steps for Delta 5, the defaults, MaxStep=10 and 0,
+Smooth=no near and far, MaxStep=0 with Smooth=no down at once); native and
+win32. The VC6 objects of capturemanagerunits, supereffects, sidebarclass and
+footclass are function for function the same as HEAD's. The hushed sound is
+not heard in a test (no audio). Not in a game.
+
+**Port:** the readers and predicates; the Library::Points checks in
+CaptureManagerClass::FreeUnit (the sound), CaptureUnit's ring and the link
+drawing, the Dominator's ring, TabDataClass::Update and FootClass's crash.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) guard retry, water sequences, fly wobble, crew escape
+
+**Files:** src/library/delta6guardretry.cpp (new), src/library/delta6escape.cpp
+(new), src/library/delta6crashspin.cpp (FlyNoWobbles: Read_Fly_Rules,
+Fly_Wobbles), src/library/delta6fixes.cpp (Secondary_Land_Only),
+src/library/delta4fixes.cpp (Wet_Sequence asks it), src/library/delta6.h,
+delta6.cpp, library.cpp; src/building/buildingmissions.cpp (Mission_Guard's
+armed wait), src/locomotion/flylocomotionclass.cpp (Draw_Point),
+src/unit/unitdamage.cpp, src/aircraft/aircraftslots.cpp,
+src/building/buildingdamage.cpp, src/building/buildingdestroy.cpp
+(EjectSurvivors); tests/w18l_buildingmissions_test.cpp,
+tests/delta4_test.cpp, tests/w13f_fly_test.cpp,
+tests/w11l_occupants_test.cpp, tests/w13a_destory_test.cpp.
+
+**What:** [General] BuildingGuardRetryDelay= and [BuildingType]
+GuardRetryDelay= (frames, a number or `low,high`): an armed building on guard
+waits that long instead of AARate= minutes plus 0 to 2. [General]
+SecondaryFireSequenceLandOnly= (yes): =no turns off 0.4's WetAttack swap for
+SecondaryFire / SecondaryProne in water. [AudioVisual] FlyNoWobbles= and
+[TechnoType] FlyNoWobbles=: a Locomotor=Fly unit's 20-frame bob off, or on
+for an IsDropship=yes one (neither given: gamemd's IsDropship= rule).
+[WarheadType] PreventCrewEscape=, PreventPassengerEscape=,
+PreventOccupantEscape=: what comes out of the target the warhead destroys.
+
+**Judgement calls:** a range draws from the scenario's numbers (one number
+draws nothing). The wobble's "on" for a dropship uses gamemd's own bob (not
+landing, not taking off, above its landing altitude). PreventCrewEscape= on a
+vehicle sets gamemd's own no-survivors argument, so a hijacker still gets out
+as with that argument; on a building it stops EjectSurvivors' survivors but
+not its passengers (gamemd's NoCrew stops both, so it is left alone).
+PreventPassengerEscape= kills the passengers up front (crediting the
+attacker), so neither gamemd's nor Ares' escapes find any; Ares' Hospital or
+Armory trainees and tunnel occupants are not passengers here. Occupants are
+credited to the attacker (each occupant's RegisterDestruction), then
+KillOccupants(nullptr) empties the building (KillOccupants with a killer would
+play the killer's AssaultAnim). A building finished by its C4 timer is not
+asked (no warhead there).
+
+**Checked:** w18l_buildingmissions_test (Delta 5 AARate's, [General]'s 40, the
+type's 10,12 as a draw), delta4_test (Delta 5 and the Delta 6 default keep
+WetAttack, =no gamemd's), w13f_fly_test (Delta 5 bobs, [AudioVisual] =yes none,
+the type's =no over it, on a dropship too, neither given gamemd's rule),
+w11l_occupants_test (the kinds as read; =no keeps the occupants; =yes each
+uninitialised and credited to the attacker, the list empty; the crew hold and
+its release), w13a_destory_test (EjectSurvivors with the crew held draws
+nothing); native and win32. The VC6 objects of buildingmissions,
+flylocomotionclass and the four death files are function for function the
+same as HEAD's. A vehicle's and an aircraft's whole death (passengers and
+crew) is not run in a test; the hooks are a flag and a KillPassengers each.
+Not in a game.
+
+**Port:** the readers and predicates; the Library::Points checks in
+BuildingClass::Mission_Guard, InfantryClass::PlayAnim's water switch (through
+Delta 4), FlyLocomotionClass::Draw_Point, UnitClass::ReceiveDamage (crew flag,
+passengers), AircraftClass::ReceiveDamage, BuildingClass::ReceiveDamage
+(Begin_Dying / End_Dying) and BuildingClass::EjectSurvivors.
+

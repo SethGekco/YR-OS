@@ -19,6 +19,7 @@
 #include "library/delta4.h"
 #include "library/delta6.h"
 #include "library/library.h"
+#include "saveload/classids.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -568,6 +569,147 @@ void TestControlSize()
 	Library::Clear();
 }
 
+// RemoveMindControl.Silent= ([AudioVisual]'s and a warhead's) and
+// MindControl.Permanent.ReplaceSilent=: Clear_Silent by the case; through
+// Free_Controlled the unit freed (the hush asked by FreeUnit's sound is
+// checked by the code review: the test has no audio).
+void TestSilentClear()
+{
+	HouseTypeClass & country = *new HouseTypeClass; // kept
+	auto masters = std::make_unique<HouseClass>();
+	masters->Type = &country;
+	masters->ArrayIndex = 0;
+	auto victims = std::make_unique<HouseClass>();
+	victims->Type = &country;
+	victims->ArrayIndex = 1;
+	InfantryTypeClass & yuri = *new InfantryTypeClass("D6CQYURI"); // kept
+	UnitTypeClass & tank = *new UnitTypeClass("D6CQTANK");         // kept
+	WarheadTypeClass & loud = *new WarheadTypeClass("D6CQLOUD");   // kept
+	WarheadTypeClass & quiet = *new WarheadTypeClass("D6CQQUIET"); // kept
+	WarheadTypeClass & plain = *new WarheadTypeClass("D6CQPLAIN"); // kept
+	CCINIClass ini;
+	ini.WriteString("D6CQLOUD", "RemoveMindControl.Silent", "no");
+	ini.WriteString("D6CQQUIET", "RemoveMindControl.Silent", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (WarheadTypeClass * warhead : {&loud, &quiet, &plain}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+	};
+	using Library::Delta6::Clear_Silent;
+	read(Library::Id::Delta5);
+	Check("Delta5: never silent", !Clear_Silent(&quiet, false) && !Clear_Silent(&quiet, true));
+	read(Library::Id::Delta6);
+	Check("defaults: not silent", !Clear_Silent(&plain, false) && !Clear_Silent(&plain, true));
+	Check("the warhead's yes, both cases", Clear_Silent(&quiet, false) && Clear_Silent(&quiet, true));
+	ini.WriteString("AudioVisual", "RemoveMindControl.Silent", "yes");
+	read(Library::Id::Delta6);
+	Check("[AudioVisual] RemoveMindControl.Silent: the removal only", Clear_Silent(&plain, false)
+		&& !Clear_Silent(&plain, true));
+	Check("the warhead's no over it", !Clear_Silent(&loud, false));
+	ini.WriteString("AudioVisual", "MindControl.Permanent.ReplaceSilent", "yes");
+	read(Library::Id::Delta6);
+	Check("[AudioVisual] MindControl.Permanent.ReplaceSilent: the replacing", Clear_Silent(&plain, true)
+		&& !Clear_Silent(&loud, true) && Clear_Silent(nullptr, false));
+
+	FakeInfantry master;
+	master.Type = &yuri;
+	master.Owner = masters.get();
+	master.IsAlive = true;
+	CaptureManagerClass manager(&master, 3, false);
+	master.CaptureManager = &manager;
+	FakeUnit held;
+	held.Type = &tank;
+	held.Owner = masters.get();
+	held.IsAlive = true;
+	held.IsOnMap = true;
+	held.InLimbo = false;
+	ControlNode * const node = new ControlNode;
+	node->Unit = &held;
+	node->OriginalOwner = victims.get();
+	manager.ControlNodes.AddItem(node);
+	held.MindControlledBy = &master;
+	Library::Delta6::Free_Controlled(&held, &quiet, false);
+	Check("Free_Controlled: freed, its owner back, the hush over", manager.ControlNodes.Count == 0
+		&& held.MindControlledBy == nullptr && held.LastOwningHouseSet == victims.get()
+		&& !Library::Delta6::Mind_Clear_Hushed());
+	master.CaptureManager = nullptr;
+	Library::Clear();
+}
+
+// [AudioVisual] LeptonMindControlOffset=, MindControlRingOffset=: the
+// default of a type without its own (kept across a second INI).
+void TestControlOffsets()
+{
+	UnitTypeClass & bare = *new UnitTypeClass("D6COBARE"); // kept
+	UnitTypeClass & own = *new UnitTypeClass("D6COOWN");   // kept
+	CCINIClass rules;
+	rules.WriteString("AudioVisual", "LeptonMindControlOffset", "33");
+	rules.WriteString("AudioVisual", "MindControlRingOffset", "44");
+	rules.WriteString("D6COOWN", "LeptonMindControlOffset", "10");
+	rules.WriteString("D6COOWN", "MindControlRingOffset", "20");
+	CCINIClass map;
+	map.WriteString("D6COOWN", "Strength", "50");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&rules);
+		Library::Read_Techno_Type(&bare, &rules);
+		Library::Read_Techno_Type(&own, &rules);
+		Library::Read_Techno_Type(&own, &map);
+	};
+	using Library::Delta6::Lepton_Offset;
+	using Library::Delta6::Ring_Offset;
+	read(Library::Id::Delta5);
+	Check("Delta5: the type's fields", Lepton_Offset(&bare, 70) == 70 && Ring_Offset(&bare, 140) == 140);
+	read(Library::Id::Delta6);
+	Check("no own keys: [AudioVisual]'s", Lepton_Offset(&bare, 70) == 33 && Ring_Offset(&bare, 140) == 44);
+	Check("its own (from the rules, a map after): its field", Lepton_Offset(&own, 10) == 10
+		&& Ring_Offset(&own, 20) == 20);
+	CCINIClass none;
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Library::Read_General(&none);
+	Library::Read_Techno_Type(&bare, &none);
+	Check("no [AudioVisual] keys: the field", Lepton_Offset(&bare, 70) == 70 && Ring_Offset(&bare, 140) == 140);
+	Library::Clear();
+}
+
+// CrashSpin.Multiplier= on a Locomotor=Fly type: the crash's rocking
+// scaled; not for other locomotors, not before Delta 6.
+void TestCrashSpin()
+{
+	UnitTypeClass & copter = *new UnitTypeClass("D6CCCOPT"); // kept
+	UnitTypeClass & tank = *new UnitTypeClass("D6CCTANK");   // kept
+	copter.Locomotor = ClassIds::FlyLocomotion;
+	CCINIClass ini;
+	ini.WriteString("D6CCCOPT", "CrashSpin.Multiplier", "0.5");
+	ini.WriteString("D6CCTANK", "CrashSpin.Multiplier", "0.5");
+	FakeUnit flier;
+	flier.Type = &copter;
+	FakeUnit driver;
+	driver.Type = &tank;
+	auto spin = [&](Library::Id id, FakeUnit & unit) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_Techno_Type(&copter, &ini);
+		Library::Read_Techno_Type(&tank, &ini);
+		unit.RockingSidewaysPerFrame = 0.2f;
+		unit.RockingForwardsPerFrame = -0.08f;
+		Library::Delta6::Crash_Spin(&unit);
+	};
+	spin(Library::Id::Delta5, flier);
+	Check("Delta5: as drawn", flier.RockingSidewaysPerFrame == 0.2f && flier.RockingForwardsPerFrame == -0.08f);
+	spin(Library::Id::Delta6, flier);
+	Check("Fly, 0.5: halved", flier.RockingSidewaysPerFrame == 0.1f && flier.RockingForwardsPerFrame == -0.04f);
+	spin(Library::Id::Delta6, driver);
+	Check("not Fly: as drawn", driver.RockingSidewaysPerFrame == 0.2f && driver.RockingForwardsPerFrame == -0.08f);
+	copter.Locomotor = ClassID{};
+	Library::Clear();
+}
+
 } // namespace
 
 struct KillShot
@@ -697,6 +839,9 @@ int main()
 	TestHolds();
 	TestThreatDelay();
 	TestControlSize();
+	TestSilentClear();
+	TestControlOffsets();
+	TestCrashSpin();
 	TestRecount();
 	TestRateDown();
 	TestFollowFLH();

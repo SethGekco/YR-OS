@@ -20,7 +20,8 @@
 // of a text's start add to it. Not for the houses .Houses= leaves out
 // (the observer sees every one), nor with AllowAI=no for a house no human
 // controls, nor over what the player at this computer cannot see
-// (Text_Hidden).
+// (Text_Hidden). Delta 6 (Phobos 0.5): [AudioVisual] DisplayIncome.Delay=
+// (15 frames) is that window.
 
 #include "library/delta4.h"
 
@@ -64,6 +65,7 @@ std::unordered_map<TechnoTypeClass const *, IncomeKeys> incomeKeys;
 std::unordered_map<TechnoClass const *, IncomeStart> starts;
 
 int const Merge_Window = 15; // an in-game second
+int mergeWindow = Merge_Window; // Delta 6 [AudioVisual] DisplayIncome.Delay=
 
 IncomeKeys const * Keys_Of(TechnoClass const * receiver)
 {
@@ -108,7 +110,7 @@ void Show(TechnoClass * receiver, HouseClass const * owner, int amount, bool sal
 	CoordStruct where;
 	receiver->GetCoords(&where);
 	Gamma7::Merge_Shown_Text(where.X, where.Y, where.Z, amount, keys != nullptr ? keys->OffsetX : 0,
-		keys != nullptr ? keys->OffsetY : 0, Merge_Window);
+		keys != nullptr ? keys->OffsetY : 0, mergeWindow);
 }
 
 void Shown(TechnoClass * receiver, bool sale)
@@ -145,6 +147,10 @@ void Read_Income_Rules(CCINIClass * ini)
 		}
 	}
 	allowAI = ini->ReadBool("AudioVisual", "DisplayIncome.AllowAI", allowAI);
+	if (Delta_Series() >= 6) {
+		// Delta 6 (Phobos 0.5): DisplayIncome.Delay=.
+		mergeWindow = ini->ReadInteger("AudioVisual", "DisplayIncome.Delay", mergeWindow);
+	}
 }
 
 void Read_Income_Keys(TechnoTypeClass const * type, INIClass * ini)
@@ -219,6 +225,7 @@ void Reset_Income()
 	shown = false;
 	shownHouses = Delta3::HousesAll;
 	allowAI = true;
+	mergeWindow = Merge_Window;
 	incomeKeys.clear();
 	starts.clear();
 }

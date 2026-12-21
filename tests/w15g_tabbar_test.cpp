@@ -26,6 +26,9 @@
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "ui/shapebuttonclass.h"
@@ -143,6 +146,35 @@ void TestCounter(ScenarioClass & scenario)
 	data.NeedsRedraw = false;
 	data.Update(true);
 	Check("money: below 1 shown as 0", data.TargetValue == 0 && data.LastValue == 0 && data.NeedsRedraw);
+
+	// Library Delta 6 (Phobos 0.5) CreditsIndicator.MaxStep=, .Smooth=.
+	player.Balance = 5000;
+	auto step = [&](Library::Id id, char const * maxStep, char const * smooth, int from) {
+		CCINIClass ui;
+		if (maxStep != nullptr) {
+			ui.WriteString("Sidebar", "CreditsIndicator.MaxStep", maxStep);
+		}
+		if (smooth != nullptr) {
+			ui.WriteString("Sidebar", "CreditsIndicator.Smooth", smooth);
+		}
+		Library::Clear();
+		Library::Select(id);
+		Library::Delta6::Read_Credits_UI(&ui);
+		data.LastValue = from;
+		data.Update(false);
+		return data.LastValue - from;
+	};
+	CheckIs("delta5 MaxStep=10: gamemd's 0x8F", step(Library::Id::Delta5, "10", nullptr, 0), 0x8F);
+	CheckIs("delta6, no keys: 0x8F", step(Library::Id::Delta6, nullptr, nullptr, 0), 0x8F);
+	CheckIs("delta6 MaxStep=10: 10", step(Library::Id::Delta6, "10", nullptr, 0), 10);
+	CheckIs("delta6 MaxStep=0: an eighth, no limit", step(Library::Id::Delta6, "0", nullptr, 0), 625);
+	CheckIs("delta6 Smooth=no: MaxStep's 0x8F even near", step(Library::Id::Delta6, nullptr, "no", 4800), 0x8F);
+	CheckIs("delta6 Smooth=no: no further than the money", step(Library::Id::Delta6, nullptr, "no", 4900), 100);
+	CheckIs("delta6 MaxStep=0, Smooth=no: at once, down too", step(Library::Id::Delta6, "0", "no", 9000), -4000);
+	Library::Delta6::Read_Credits_UI(nullptr);
+	Library::Clear();
+	player.Balance = -5;
+	data.Update(true);
 
 	// The observer sees the time played: the stopped clock's 7260 ticks
 	// are 121 seconds.

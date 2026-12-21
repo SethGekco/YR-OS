@@ -81,6 +81,9 @@ void Reset()
 	Reset_Unlimbo();
 	Reset_Recoil();
 	Reset_Voices();
+	Reset_Crash_Spin();
+	Reset_Guard_Retry();
+	Reset_Escape();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

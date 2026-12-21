@@ -898,7 +898,11 @@ void PsyDom::Fire()
 				}
 				techno->MindControlledByAUnit = permanent; // +0x2C4
 				CoordStruct where;
-				int const offsetZ = techno->GetTechnoType()->MindControlRingOffset; // +0x60C
+				int offsetZ = techno->GetTechnoType()->MindControlRingOffset; // +0x60C
+				if constexpr (Library::Points) {
+					// LIBRARY Delta6 [AudioVisual] MindControlRingOffset= (Phobos 0.5).
+					offsetZ = Library::Delta6::Ring_Offset(techno->GetTechnoType(), offsetZ);
+				}
 				techno->GetCoords(&where); // slot 18
 				where.Z += offsetZ;
 				AnimTypeClass * ringType = rules->PermaControlledAnimationType; // +0x324

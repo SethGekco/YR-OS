@@ -29,6 +29,7 @@
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/library.h"
 #include "locomotion/drivelocomotionclass.h"
 #include "mission/missioncontrolclass.h"
@@ -40,6 +41,7 @@
 #include "types/warheadtypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <set>
 #include <vector>
 
@@ -349,6 +351,32 @@ void TestGuardArmed()
 		weaponType->AuxBuilding = nullptr;
 	}
 	b.Target = nullptr;
+
+	// Library Delta 6 (Phobos 0.5) [General] BuildingGuardRetryDelay=,
+	// [BuildingType] GuardRetryDelay= (a range: a draw in it).
+	char saved[sizeof b.Type->ID];
+	std::memcpy(saved, b.Type->ID, sizeof saved);
+	std::strcpy(b.Type->ID, "W18LGUARD");
+	CCINIClass ini;
+	ini.WriteString("General", "BuildingGuardRetryDelay", "40");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(b.Type, &ini);
+	};
+	read(Library::Id::Delta5);
+	expected = Delay(180);
+	CheckIs("delta5 BuildingGuardRetryDelay=40: AARate's", b.BuildingClass::Mission_Guard(), expected);
+	read(Library::Id::Delta6);
+	CheckIs("delta6 BuildingGuardRetryDelay=40: 40", b.BuildingClass::Mission_Guard(), 40);
+	ini.WriteString("W18LGUARD", "GuardRetryDelay", "10,12");
+	read(Library::Id::Delta6);
+	Randomizer twin = ScenarioClass::Instance->Random;
+	expected = twin.RandomRanged(10, 12);
+	CheckIs("delta6 GuardRetryDelay=10,12: the type's, a draw in it", b.BuildingClass::Mission_Guard(), expected);
+	Library::Clear();
+	std::memcpy(b.Type->ID, saved, sizeof saved);
 }
 
 void TestGuardUnarmed()

@@ -1952,6 +1952,20 @@ void TestFixes()
 	CheckIs("delta4: SecondaryProne in water: WetAttack", Library::Delta4::Wet_Sequence(wetProne), wet);
 	CheckIs("delta4: others stay", Library::Delta4::Wet_Sequence(static_cast<int>(Sequence::Walk)),
 		static_cast<int>(Sequence::Walk));
+	{
+		// Delta 6 (Phobos 0.5) [General] SecondaryFireSequenceLandOnly=.
+		CCINIClass general;
+		general.WriteString("General", "SecondaryFireSequenceLandOnly", "no");
+		Series(Library::Id::Delta5);
+		Library::Read_General(&general);
+		CheckIs("delta5 SecondaryFireSequenceLandOnly=no: WetAttack", Library::Delta4::Wet_Sequence(wetFire), wet);
+		Series(Library::Id::Delta6);
+		CheckIs("delta6 by default: WetAttack", Library::Delta4::Wet_Sequence(wetProne), wet);
+		Library::Read_General(&general);
+		CheckIs("delta6 SecondaryFireSequenceLandOnly=no: SecondaryFire", Library::Delta4::Wet_Sequence(wetFire), wetFire);
+		CheckIs("delta6 SecondaryFireSequenceLandOnly=no: SecondaryProne", Library::Delta4::Wet_Sequence(wetProne), wetProne);
+		read(Library::Id::Delta4);
+	}
 	Check("delta4: not selling: the rally line", !Library::Delta4::Hide_Rally_Line(&campOne));
 	campOne.QueuedMission = Mission::Selling;
 	Check("delta4: packing up: no rally line", Library::Delta4::Hide_Rally_Line(&campOne));

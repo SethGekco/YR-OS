@@ -4,6 +4,7 @@
 #include "library/delta2.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "library/gamma12.h"
 #include "library/gamma2.h"
@@ -2354,6 +2355,11 @@ void TabDataClass::Update(bool force)
 				step = 1;
 			} else if (step > 0x8F) {
 				step = 0x8F;
+			}
+			if constexpr (Library::Points) {
+				// LIBRARY Delta6 CreditsIndicator.MaxStep=, .Smooth= (Phobos
+				// 0.5).
+				step = Library::Delta6::Credits_Step(gap, step);
 			}
 			if (LastValue > TargetValue) {
 				step = -step;
