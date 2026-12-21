@@ -73,6 +73,20 @@ Not included:
   impacting other saves. Have the skirmish items all support rulesmd.ini
   entries, artmd.ini entries, and virtually any other .ini entries. Allow
   player to define if they override map entries."
+- **Map size plugin** (planned 12-21, after the game options plugin):
+  maps far past the original's 512-cell stride, toward 10,000 by 10,000,
+  as large as the player's memory allows, the size set by the player;
+  the height limit's lighting and drawing faults fixed; a map with a list
+  of theaters instead of one, each tile and terrain object drawn with its
+  own theater's palette. Maps much past about 1,800 by 1,800 need more
+  than a 32-bit program's 4 GB, so they depend on a 64-bit build, which
+  the owner is considering (not planned yet).
+- **Images plugin** (planned 12-21, after the map size plugin): PNG
+  images in place of SHP, and a high-quality animated format, so that
+  art no longer needs palettes; each sprite may have a second image the
+  modder defines as its lighting, giving full colour while the lighting
+  stays under the modder's control (the original's SHPs gave up colours
+  for that: certain greys meant light at set intensities).
 - **YR Dynamic Patcher** mods: they ship C# scripts that patch the
   original program while it runs. YR OS cannot run those. Its own
   `LiveRules` plugin (above) covers the common use, changing a mod's

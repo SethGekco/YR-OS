@@ -6669,3 +6669,14 @@ only. Nothing of it is built.
 gamemd's 500-entry selectables list, its 128-event OutList and its
 256-order MegaMission list. The hand-over of a full OutList is the
 least invasive part to take: it changes nothing until the list is full.
+
+## 2026-12-21: two more plugins queued (docs only)
+
+**Files:** docs/STATUS.md. **What:** the owner queued, after the game
+options plugin, a map size plugin (maps toward 10,000 by 10,000 as
+memory allows, the size the player's choice; the height limit's lighting
+and drawing faults; a list of theaters per map, each tile and terrain
+object with its own theater's palette) and then an images plugin (PNG
+and a high-quality animated format instead of palette SHPs, with an
+optional second image per sprite as its lighting). A 64-bit build is
+under the owner's consideration. Nothing is built. **Port:** nothing yet.
