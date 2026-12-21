@@ -97,6 +97,7 @@ void Reset()
 	Reset_Berzerk();
 	Reset_Terrain_Defaults();
 	Reset_Start_Facing();
+	Reset_Loaner();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

@@ -14,6 +14,8 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
@@ -24,6 +26,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -344,6 +347,33 @@ void TestUnlimbo()
 		plane.InLimbo = true;
 		plane.IsOnMap = false;
 		planeType.MissileSpawn = false;
+	}
+	{
+		// LIBRARY Delta6 IsALoaner= (Phobos 0.5): over gamemd's answer.
+		std::strcpy(planeType.ID, "W9ALOAN");
+		CCINIClass ini;
+		auto loaner = [&](Library::Id id, char const * value) {
+			ini.WriteString("W9ALOAN", "IsALoaner", value);
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Techno_Type(&planeType, &ini);
+			Lander<FakeAircraft> plane;
+			plane.Type = &planeType;
+			plane.Owner = &house;
+			bool const placed = plane.AircraftClass::Unlimbo(where, DirType::North);
+			bool const answer = plane.Spawned;
+			plane.InLimbo = true;
+			plane.IsOnMap = false;
+			return placed && answer;
+		};
+		Check("delta5 IsALoaner=yes, selectable and landable: not a loaner (gamemd)", !loaner(Library::Id::Delta5, "yes"));
+		Check("delta6 IsALoaner=yes: a loaner", loaner(Library::Id::Delta6, "yes"));
+		planeType.Selectable = false;
+		Check("delta6 IsALoaner=no, not selectable: not a loaner", !loaner(Library::Id::Delta6, "no"));
+		Check("delta6 not given: gamemd's (a loaner)", loaner(Library::Id::Delta6, ""));
+		planeType.Selectable = true;
+		Library::Clear();
+		planeType.ID[0] = '\0';
 	}
 	planeType.Selectable = false;
 	planeType.Landable = false;

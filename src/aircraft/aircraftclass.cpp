@@ -199,6 +199,10 @@ bool AircraftClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	} else {
 		Spawned = true; // +0x3D4
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 IsALoaner= (Phobos 0.5).
+		Spawned = Library::Delta6::Loaner(Type, Spawned);
+	}
 	if (Passengers.FirstPassenger != nullptr) { // +0x118
 		HasPassengers = true; // +0x6C9
 	}

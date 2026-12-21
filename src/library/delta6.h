@@ -661,6 +661,13 @@ void Read_Start_Facing_Rules(CCINIClass * ini);
 void Read_Start_Facing_Techno(TechnoTypeClass * type, INIClass * ini);
 DirType Building_Facing(TechnoClass const * techno, DirType facing);
 void Reset_Start_Facing();
+
+// [AircraftType] IsALoaner= (delta6loaner.cpp): Loaner, the loaner flag
+// AircraftClass::Unlimbo sets (`gamemd`: its own answer, kept when the key
+// is not given).
+void Read_Loaner_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Loaner(TechnoTypeClass const * type, bool gamemd);
+void Reset_Loaner();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

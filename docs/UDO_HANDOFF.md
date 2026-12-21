@@ -6313,3 +6313,27 @@ in a game.
 **Port:** the readers; Building_Facing(building, north) as the facing of
 the three Unlimbo calls.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) IsALoaner (cargo planes)
+
+**Files:** src/library/delta6loaner.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp; src/aircraft/aircraftclass.cpp
+(AircraftClass::Unlimbo); tests/w9a_unlimbo_test.cpp.
+
+**What:** [AircraftType] IsALoaner= decides the loaner flag (TechnoClass
++0x3D4, named Spawned in this source) when AircraftClass::Unlimbo works it
+out; gamemd sets it for an aircraft that is not both Selectable= and
+Landable=, or whose first weapon is a Camera=. Not given: gamemd's answer.
+
+**Judgement calls:** the docs' IsALoaner is the flag Unlimbo sets (the only
+one it works out), i.e. +0x3D4; the key replaces the answer after gamemd's
+own test, so gamemd's earlier use of the flag (a loaner unlimboed inside
+the map starts at flight level) still sees its value from before.
+
+**Checked:** w9a_unlimbo_test: Delta 5 IsALoaner=yes on a selectable,
+landable plane: not a loaner; Delta 6 yes: a loaner; no on a non-selectable
+one: not; not given: gamemd's (a loaner). Native and win32. The VC6
+objects of aircraftclass.cpp are function for function the same as HEAD's.
+Not in a game.
+
+**Port:** the reader; Loaner(Type, the flag) after Unlimbo's own test.
+
