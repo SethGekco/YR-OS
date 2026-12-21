@@ -155,6 +155,10 @@ void BulletClass::Shrapnel()
 		}
 	}
 	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Shrapnel.ObeyWarheadTriggerConditions= (Phobos 0.5).
+		if (Library::Delta6::Shrapnel_Withheld(this)) {
+			return;
+		}
 		// LIBRARY Delta6 Shrapnel.IgnoreHitBuildings= (Phobos 0.5).
 		Library::Delta6::Shrapnel_Begin();
 	}

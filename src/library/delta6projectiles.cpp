@@ -24,17 +24,27 @@
 // each cell of its foundation), so it draws one fragment; the random cells
 // after are gamemd's. Shrapnel_Begin starts each scan's list.
 //
+// [CombatDamage] Shrapnel.ObeyWarheadTriggerConditions= (yes) and the
+// projectile's (over it): no fragments when the parent warhead would not
+// affect the techno hit (the bullet's target when it is one, else the first
+// object of its cell): its AffectsBelowPercent= and AffectsAbovePercent=
+// (Warhead_Affects) and its AffectsInvokerOnly= (Invoker_Spares, the
+// bullet's firer as the invoker). Shrapnel_Withheld, before the scan.
+//
 // Before Delta 6 none of the keys is read and gamemd's rules hold.
 
 #include "library/delta6.h"
 
+#include "abstract/abstractclass.h"
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
 #include "core/basicstructures.h"
 #include "ini/cciniclass.h"
 #include "ini/iniclass.h"
 #include "object/objectclass.h"
 #include "library/library.h"
+#include "techno/technoclass.h"
 
 #include <cmath>
 #include <unordered_map>
@@ -49,6 +59,8 @@ std::unordered_map<BulletTypeClass const *, bool> initialFacing; // VerticalInit
 std::unordered_map<BulletTypeClass const *, bool> aircraftFix;   // Vertical.AircraftFix= when given
 std::unordered_map<BulletTypeClass const *, bool> ignoreHit;     // Shrapnel.IgnoreHitBuildings= when given
 bool ignoreHitGeneral = false; // [CombatDamage] Shrapnel.IgnoreHitBuildings=
+std::unordered_map<BulletTypeClass const *, bool> obey;          // Shrapnel.ObeyWarheadTriggerConditions= when given
+bool obeyGeneral = true;       // [CombatDamage] Shrapnel.ObeyWarheadTriggerConditions=
 std::vector<ObjectClass const *> hitBuildings; // this scan's buildings shot at
 
 } // namespace
@@ -70,6 +82,11 @@ void Read_Projectile(BulletTypeClass * type, INIClass * ini)
 		ignoreHit[type] = ini->ReadBool(section, "Shrapnel.IgnoreHitBuildings",
 			found != ignoreHit.end() ? found->second : ignoreHitGeneral);
 	}
+	if (ini->Exists(section, "Shrapnel.ObeyWarheadTriggerConditions")) {
+		auto const found = obey.find(type);
+		obey[type] = ini->ReadBool(section, "Shrapnel.ObeyWarheadTriggerConditions",
+			found != obey.end() ? found->second : obeyGeneral);
+	}
 }
 
 void Read_Projectile_Rules(CCINIClass * ini)
@@ -78,6 +95,26 @@ void Read_Projectile_Rules(CCINIClass * ini)
 		return;
 	}
 	ignoreHitGeneral = ini->ReadBool("CombatDamage", "Shrapnel.IgnoreHitBuildings", ignoreHitGeneral);
+	obeyGeneral = ini->ReadBool("CombatDamage", "Shrapnel.ObeyWarheadTriggerConditions", obeyGeneral);
+}
+
+bool Shrapnel_Withheld(BulletClass * bullet)
+{
+	if (!In_Series() || bullet == nullptr || bullet->Type == nullptr || bullet->WH == nullptr) {
+		return false;
+	}
+	auto const found = obey.find(bullet->Type);
+	if (!(found != obey.end() ? found->second : obeyGeneral)) {
+		return false;
+	}
+	TechnoClass const * hit = AbstractClass::AsTechno(bullet->Target);
+	if (hit == nullptr) {
+		hit = AbstractClass::AsTechno(bullet->GetCell()->FirstObject);
+	}
+	if (hit == nullptr) {
+		return false;
+	}
+	return !Warhead_Affects(bullet->WH, hit) || Invoker_Spares(bullet->WH, bullet->Owner, hit);
 }
 
 void Shrapnel_Begin()
@@ -139,6 +176,8 @@ void Reset_Projectiles()
 	aircraftFix.clear();
 	ignoreHit.clear();
 	ignoreHitGeneral = false;
+	obey.clear();
+	obeyGeneral = true;
 	hitBuildings.clear();
 }
 

@@ -6008,3 +6008,32 @@ again). Not in a game.
 
 **Port:** the readers; Invoker_Spares in the damage loop and in Reached.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) shrapnel obeys the warhead's trigger conditions
+
+**Files:** src/library/delta6projectiles.cpp (Read_Projectile_Rules,
+Read_Projectile, Shrapnel_Withheld), src/library/delta6.h;
+src/bullet/bulletshrapnel.cpp (BulletClass::Shrapnel); tests/w14v_detonate_test.cpp.
+
+**What:** [CombatDamage] Shrapnel.ObeyWarheadTriggerConditions= (yes) and
+the projectile's own: before the ShrapnelWeapon's scan, no fragments when
+the parent warhead (the bullet's WH) would not affect the techno it hit:
+its AffectsBelowPercent=, AffectsAbovePercent=, AffectsVeterancy= (Delta 6's
+Warhead_Affects) or AffectsInvokerOnly= with .Reverse= (Invoker_Spares, the
+bullet's Owner as the invoker).
+
+**Judgement calls:** the techno hit is the bullet's Target when that is a
+techno, else the first object of the bullet's cell (what gamemd's own
+shrapnel test looks at). Nothing hit (ground, Shrapnel.AffectsGround=) is
+not withheld. Default yes, so in Delta 6 a warhead with those keys now
+holds its shrapnel where it would not affect the target.
+
+**Checked:** w14v_detonate_test: AffectsBelowPercent=50% against a techno at
+full health: Delta 5 two shards, Delta 6 none, at 40% two; [CombatDamage]
+no: two; the projectile's yes over it: none; AffectsInvokerOnly=yes with the
+hit not the firer: none. Native and win32. The VC6 objects of
+bulletshrapnel.cpp are function for function the same as HEAD's. Not in a
+game.
+
+**Port:** the readers and Shrapnel_Withheld, asked in BulletClass::Shrapnel
+after the empty-cell/building test and before the scan.
+

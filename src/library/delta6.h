@@ -72,6 +72,10 @@ void Read_Projectile(BulletTypeClass * type, INIClass * ini);
 void Read_Projectile_Rules(CCINIClass * ini);
 void Shrapnel_Begin();
 bool Shrapnel_Hit_Again(BulletClass const * bullet, ObjectClass const * object);
+// Shrapnel.ObeyWarheadTriggerConditions= ([CombatDamage]'s and the
+// projectile's, read above): no fragments when the parent warhead would not
+// affect the techno hit.
+bool Shrapnel_Withheld(BulletClass * bullet);
 // TechnoClass::Fire: whether the shot takes gamemd's voxel pitch (straight
 // down at a target below, else level). Before Delta 6 the type's Voxel=;
 // from Delta 6 its VerticalInitialFacing=, Voxel= or Vertical= by default.

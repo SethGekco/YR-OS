@@ -769,6 +769,55 @@ void TestShrapnel()
 		world->At(5, 6).FirstObject = &south;
 	}
 
+	// Library Delta 6 (Phobos 0.5) Shrapnel.ObeyWarheadTriggerConditions=
+	// (yes): no fragments when the parent warhead would not affect what it
+	// hit (its health thresholds, AffectsInvokerOnly=).
+	{
+		UnitTypeClass & sturdy = *new UnitTypeClass("W14VSTURDY"); // kept
+		sturdy.Strength = 100;
+		FakeTechno hit(AbstractType::Unit);
+		hit.TypePtr = &sturdy;
+		Stand(hit, hostile, Centre(5, 5));
+		hit.Health = 100;
+		world->At(5, 5).FirstObject = &hit;
+		WarheadTypeClass & picky = *new WarheadTypeClass("W14VPICKY"); // kept
+		WarheadTypeClass * const savedWarhead = bullet.WH;
+		bullet.WH = &picky;
+		char savedShard[sizeof shardShell->ID];
+		std::memcpy(savedShard, shardShell->ID, sizeof savedShard);
+		std::strcpy(shardShell->ID, "W14VSHARD");
+		shardShell->ShrapnelCount = 2;
+		CCINIClass ini;
+		ini.WriteString("W14VPICKY", "AffectsBelowPercent", "50%");
+		auto shards = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Warhead_Type(&picky, &ini);
+			Library::Read_Bullet_Type(shardShell, &ini);
+			bullet.Shrapnel();
+			int const made = static_cast<int>(shots.size());
+			DropShots();
+			return made;
+		};
+		CheckIs("delta5 AffectsBelowPercent=50%, hit at full health: the shards", shards(Library::Id::Delta5), 2);
+		CheckIs("delta6 obeyed: the warhead would not affect it, none", shards(Library::Id::Delta6), 0);
+		hit.Health = 40;
+		CheckIs("delta6 obeyed: at 40% it would, the shards", shards(Library::Id::Delta6), 2);
+		hit.Health = 100;
+		ini.WriteString("CombatDamage", "Shrapnel.ObeyWarheadTriggerConditions", "no");
+		CheckIs("delta6 [CombatDamage] =no: the shards", shards(Library::Id::Delta6), 2);
+		ini.WriteString("W14VSHARD", "Shrapnel.ObeyWarheadTriggerConditions", "yes");
+		CheckIs("delta6 the projectile's =yes over it: none", shards(Library::Id::Delta6), 0);
+		ini.WriteString("W14VPICKY", "AffectsBelowPercent", "100%");
+		ini.WriteString("W14VPICKY", "AffectsInvokerOnly", "yes");
+		CheckIs("delta6 AffectsInvokerOnly=yes, the hit is not the firer: none", shards(Library::Id::Delta6), 0);
+		Library::Clear();
+		bullet.WH = savedWarhead;
+		std::memcpy(shardShell->ID, savedShard, sizeof savedShard);
+		world->At(5, 5).FirstObject = &victim;
+	}
+
 	// Nothing over an empty cell or a building.
 	shardShell->ShrapnelCount = 2;
 	world->At(5, 5).FirstObject = nullptr;
