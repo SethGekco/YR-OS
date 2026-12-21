@@ -56,6 +56,8 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "ipx/nullmodemclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "platform/time.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
@@ -517,6 +519,85 @@ void TestSendPackets()
 	NetQueue::Send_Packets(&IPXManagerClass::Instance, reinterpret_cast<char *>(buffer), 500, 8, 9);
 	sent = Last_Sent(*Peer, &length);
 	Check("protocol 7: no bytes", Peer->NumSendNoAck == 1 && sent != nullptr && length == 0);
+}
+
+// LIBRARY Delta6 (Phobos 0.6): no 128-unit limit on an order. Before it
+// the 129th order is dropped. With it, in a network game the events of a
+// full OutList wait, in order, and go out before the frame's own send, all
+// due the same frame; in a skirmish they go to DoList at once; while a
+// recording plays back the drop stays.
+void TestDelta6Orders()
+{
+	SessionClass & session = SessionClass::Instance;
+	char buffer[600];
+	auto order = [](int i) {
+		EventClass event = Make(0, EventType::Idle, 3);
+		event.DataBuffer[0] = static_cast<unsigned char>(i);
+		event.DataBuffer[1] = static_cast<unsigned char>(i >> 8);
+		return event;
+	};
+	auto give = [&](int count) {
+		int kept = 0;
+		for (int i = 0; i < count; ++i) {
+			kept += EventClass::OutList.Add(order(i)) ? 1 : 0;
+		}
+		return kept;
+	};
+	EventQueue<0x4000> const & done = EventClass::DoList;
+	auto in_order = [&](int count) {
+		for (int i = 0; i < count; ++i) {
+			EventClass const & event = done[(done.Head + i) & 0x3FFF];
+			if (static_cast<unsigned char>(event.DataBuffer[0]) != static_cast<unsigned char>(i)
+				|| static_cast<unsigned char>(event.DataBuffer[1]) != static_cast<unsigned char>(i >> 8)
+				|| event.Frame != done[done.Head].Frame) {
+				return false;
+			}
+		}
+		return true;
+	};
+
+	Fresh();
+	session.CommProtocol = 0;
+	Check("orders: 128 kept before Delta 6", give(300) == 128 && EventClass::OutList.Count == 128);
+
+	int const savedAhead = Game::Network::MaxAhead;
+	Game::Network::MaxAhead = 8;
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	Fresh();
+	session.CommProtocol = 0;
+	Check("delta6, network: all 300 taken", give(300) == 300);
+	Check("delta6, network: 256 waiting, 44 in OutList", Library::Delta6::Waiting_Orders() == 256
+		&& EventClass::OutList.Count == 44 && done.Count == 0);
+	unsigned short const sentBefore = NetQueue::MySent;
+	Library::Delta6::Send_Waiting_Orders(&IPXManagerClass::Instance, buffer, 600);
+	Check("delta6, network: the waiting ones sent first, OutList's last 44 left", done.Count == 256
+		&& EventClass::OutList.Count == 44 && Library::Delta6::Waiting_Orders() == 0 && in_order(256));
+	Check("delta6, network: protocol 0 counts none (gamemd's quirk)", NetQueue::MySent == sentBefore);
+	NetQueue::Send_Packets(&IPXManagerClass::Instance, buffer, 600, 8, NetQueue::MySent);
+	Check("delta6, network: all 300 in order, due the same frame", done.Count == 300 && in_order(300));
+	Library::Delta6::Send_Waiting_Orders(&IPXManagerClass::Instance, buffer, 600);
+	Check("delta6, network: nothing waiting, nothing sent", done.Count == 300);
+
+	Fresh();
+	session.GameMode = 5;
+	Check("delta6, skirmish: all 300 taken", give(300) == 300);
+	Check("delta6, skirmish: 256 in DoList, 44 in OutList, none waiting", done.Count == 256
+		&& EventClass::OutList.Count == 44 && Library::Delta6::Waiting_Orders() == 0 && in_order(256));
+
+	Fresh();
+	session.CommProtocol = 0;
+	Unsorted::RecordingFlag |= 2;
+	Check("delta6, playback: 128 kept", give(300) == 128 && Library::Delta6::Waiting_Orders() == 0);
+	Unsorted::RecordingFlag &= ~2u;
+
+	Fresh();
+	session.CommProtocol = 0;
+	give(200);
+	Library::Delta6::Reset_Orders();
+	Check("delta6: a new game's reset drops the waiting ones", Library::Delta6::Waiting_Orders() == 0);
+	Library::Clear();
+	Game::Network::MaxAhead = savedAhead;
 }
 
 void TestSkirmish()
@@ -1103,6 +1184,7 @@ int main()
 
 	TestFrameSync();
 	TestSendPackets();
+	TestDelta6Orders();
 	TestSkirmish();
 	TestStart();
 	TestLoad();

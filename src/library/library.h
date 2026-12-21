@@ -131,6 +131,10 @@ double Delta_Number(char const * text, char ** end);
 // Chooses none (the executable's behavior throughout).
 void Clear();
 
+// EventQueue::Add finding `queue` full: whether a library made room
+// (Performance UnitLimit=, Delta 6's order limit), so the event goes in.
+bool Out_List_Full(void const * queue);
+
 // The library a name gives (`Alpha1`, any letter case), or Id::Count for
 // none.
 Id Find(char const * name);

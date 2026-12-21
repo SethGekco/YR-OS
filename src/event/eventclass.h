@@ -613,9 +613,9 @@ struct EventQueue
 	// gamemd 0x4F1AA0 EventQueue<128>::Add(EventClass const &)
 	bool Add(EventClass const & event)
 	{
-		// LIBRARY Performance UnitLimit= (YR OS): a full OutList in a
-		// skirmish or campaign hands its events to DoList first.
-		if (Count >= Size && !(Library::Points && Size == 128 && Library::Performance::Out_List_Full(this))) {
+		// LIBRARY Performance UnitLimit= (YR OS) and Delta6's order limit
+		// (Phobos 0.6): a full OutList hands its events on first.
+		if (Count >= Size && !(Library::Points && Size == 128 && Library::Out_List_Full(this))) {
 			return false;
 		}
 		std::memcpy(List[Tail], &event, sizeof(EventClass));

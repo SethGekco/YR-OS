@@ -735,6 +735,18 @@ void Read_Rebuild_Rules(CCINIClass * ini);
 void Read_Rebuild_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Node_Rebuilds(BaseNodeClass const & node);
 int Plain_Next_Buildable_Index(BaseClass & base);
+// No 128-unit limit on an order (delta6orders.cpp, Phobos 0.6):
+// Orders_Unlimited (Performance::Mega_Mission_Limit's room); Out_List_Full
+// (Library::Out_List_Full: a full OutList's events handed to DoList in a
+// skirmish or campaign, kept waiting in a network game); Send_Waiting_Orders
+// (Game::Process_Network_Events before its Send_Packets: the waiting ones
+// sent first, the same frame); Waiting_Orders (tests); Reset_Orders (a new
+// game's queues, Delta 6's Reset).
+bool Orders_Unlimited();
+bool Out_List_Full(void const * queue);
+void Send_Waiting_Orders(void * manager, char * buffer, int maxlen);
+int Waiting_Orders();
+void Reset_Orders();
 void Reset_Rebuild();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own

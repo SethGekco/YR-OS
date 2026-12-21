@@ -385,6 +385,21 @@ void TestMegaMissions()
 	Run();
 	Check("performance, UnitLimit=0: 256 kept", GroupQueueCount == 256);
 	Library::Clear();
+	// LIBRARY Delta6 (Phobos 0.6, no 128-unit limit on an order): every
+	// order, in a network game too.
+	Library::Select(Library::Id::Delta6);
+	Fresh();
+	Fill(many);
+	Run();
+	Check("delta6: 300 orders, all kept", GroupQueueCount == 300 && Asked.size() == 300
+		&& EventClass::MegaMissionList.Count == 0);
+	Fresh();
+	SessionClass::Instance.GameMode = 3;
+	Fill(many);
+	Run();
+	Check("delta6, a network game: 300 orders, all kept", GroupQueueCount == 300);
+	SessionClass::Instance.GameMode = 0;
+	Library::Clear();
 
 	for (int i = 0; i < 6; ++i) {
 		TargetIndex.Remove_Index(soldiers[i].UniqueID);

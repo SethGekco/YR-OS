@@ -72,6 +72,7 @@
 #include "winsock/winsockinterfaceclass.h"
 #include "wol/options.h"
 #include "library/alpha5.h"
+#include "library/delta6.h"
 #include "library/library.h"
 
 #include <cstdint>
@@ -794,6 +795,9 @@ bool Game::Select_Game()
 		EventClass::OutList.Count = 0;        // 0xA802C8
 		EventClass::OutList.Head = 0;         // 0xA802CC
 		EventClass::OutList.Tail = 0;         // 0xA802D0
+		if constexpr (Library::Points) {
+			Library::Delta6::Reset_Orders(); // LIBRARY Delta6: the orders waiting too
+		}
 		Unsorted::CurrentFrame = 0;           // 0xA8ED84
 		{
 			// The mission timer set to {0, a stack word, 0} and stopped in

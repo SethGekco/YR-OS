@@ -381,6 +381,11 @@ int Delta_Series()
 	return Known.Delta;
 }
 
+bool Out_List_Full(void const * queue)
+{
+	return Performance::Out_List_Full(queue) || Delta6::Out_List_Full(queue);
+}
+
 void Clear()
 {
 	ChosenCount = 0;

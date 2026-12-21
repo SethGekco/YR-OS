@@ -26,6 +26,8 @@
 
 #include "library/performance.h"
 
+#include "library/delta6.h"
+
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "ini/iniclass.h"
@@ -81,6 +83,9 @@ int Selectable_Limit()
 
 int Mega_Mission_Limit()
 {
+	if (Delta6::Orders_Unlimited()) {
+		return MegaMissionRoom; // LIBRARY Delta6: every order (Phobos 0.6)
+	}
 	return Raised() ? Clamp(unitLimit, OriginalMegaMissions, MegaMissionRoom) : OriginalMegaMissions;
 }
 
@@ -90,6 +95,12 @@ bool Out_List_Full(void const * queue)
 	if (queue != &out || !Raised() || (Unsorted::RecordingFlag & 2) != 0) {
 		return false;
 	}
+	return Hand_Over_Out_List();
+}
+
+bool Hand_Over_Out_List()
+{
+	EventQueue<128> & out = EventClass::OutList;
 	// Game::Process_Events's hand-over: each event's IsExecuted bit
 	// cleared, appended to DoList with the time, taken off OutList.
 	while (out.Count != 0) {

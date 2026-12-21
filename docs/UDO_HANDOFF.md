@@ -6708,3 +6708,27 @@ levels than gamemd's 53 (27 for light whose red, green and blue sum below
 cell instead of one level per cell (IsometricTileTypeClass::DrawCell
 takes one row per cell), each setting per map in `[Lighting]` with a rules
 default. Nothing is built. **Port:** nothing yet.
+
+## 2026-12-21: Phobos 0.6 no 128-unit limit on an order
+
+**Files:** src/library/delta6orders.cpp (new), delta6.h/.cpp,
+library.h/.cpp (Library::Out_List_Full, the dispatcher EventQueue::Add
+calls), performance.h/performanceunits.cpp (Hand_Over_Out_List shared;
+Mega_Mission_Limit is the room with Delta 6), src/event/eventclass.h,
+src/game/mainloop.cpp (Process_Network_Events, before Send_Packets),
+src/game/selectgame.cpp and src/mpgamemode/mpcooperativeslots.cpp (a new
+game's queues), tests/w19n_netevents_test.cpp, tests/w19n_dolist_test.cpp,
+docs/LIMITS.md. **What:** "Removed the 128 techno limit when executing a
+command". gamemd's OutList holds 128 events and drops the rest, so an
+order to more than 128 units reaches 128. With Delta 6: in a skirmish or
+campaign a full OutList goes to DoList at once (as each frame does); in a
+network game its events wait in order and are sent before the frame's own
+Send_Packets, in further sends of up to 128 the same frame, so all
+players run them on the same frame; every MegaMission order of a frame is
+carried out (8,192 room, not 256). Not during playback. **Checked:**
+w19n_netevents, w19n_dolist, performance, w19n_megagroup, w25a_f1b_events,
+w17n_mainloop, w23a_selectgame, w23m_menus, gamma7_tags tests native and
+win32 (w18a native); mainloop.cpp, selectgame.cpp, mpcooperativeslots.cpp
+and netqueue.cpp byte-match HEAD (label numbers only). Not checked in a
+game, nor in a real network game. **Port:** an overflow queue drained
+before the frame's send; MegaMissionList's cap lifted.

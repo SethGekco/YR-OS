@@ -13,6 +13,8 @@
 #include "house/houseclass.h"
 #include "ipx/ipxaddressclass.h"
 #include "ipx/ipxmanagerclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "lobby/lobby.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/window.h"
@@ -505,6 +507,9 @@ void MPCooperativeClass::vt_entry_AC()
 	EventClass::OutList.Count = 0; // 0xA802C8
 	EventClass::OutList.Head = 0;  // 0xA802CC
 	EventClass::OutList.Tail = 0;  // 0xA802D0
+	if constexpr (Library::Points) {
+		Library::Delta6::Reset_Orders(); // LIBRARY Delta6: the orders waiting too
+	}
 	if constexpr (Fixes::Enabled) {
 		// FIX MPCoopNoToolTipManager: the executable calls SetState on a
 		// null tool tip manager (none made); this skips the call then.

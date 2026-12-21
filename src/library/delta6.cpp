@@ -104,6 +104,7 @@ void Reset()
 	Reset_Single_Player();
 	Reset_AI_Base();
 	Reset_Rebuild();
+	Reset_Orders();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

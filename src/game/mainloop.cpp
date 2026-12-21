@@ -1337,6 +1337,11 @@ void Game::Process_Network_Events()
 			return;
 		}
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): the orders waiting past a full
+		// OutList go out first, the same frame.
+		Library::Delta6::Send_Waiting_Orders(manager, buffer, maxlen);
+	}
 	int const added = NetQueue::Send_Packets(manager, buffer, maxlen, Network::MaxAhead, NetQueue::MySent); // 0x649CA0
 	NetQueue::MySent = static_cast<unsigned short>(NetQueue::MySent + added);
 	// "Frame %d, my sent = %d" when any were added (compiled out).

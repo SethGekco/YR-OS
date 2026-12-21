@@ -114,13 +114,16 @@ char16_t const * Level_Label(int position);
 // Out_List_Full (EventQueue::Add finding `queue` full) hands
 // EventClass::OutList's events to DoList, as Game::Process_Events does,
 // and answers whether there is room now (false for another queue, a
-// network game or a recording played back).
+// network game or a recording played back); Hand_Over_Out_List that
+// hand-over alone (Delta 6's order limit too). With Delta 6 chosen
+// Mega_Mission_Limit is the room, in any game (delta6orders.cpp).
 void Read_Unit_Limit(INIClass & ini);
 void Reset_Units();
 int Unit_Limit();
 int Selectable_Limit();
 int Mega_Mission_Limit();
 bool Out_List_Full(void const * queue);
+bool Hand_Over_Out_List();
 // Tests: the clock in nanoseconds (null: the system's steady clock).
 extern long long (*ClockHandler)();
 
