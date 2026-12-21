@@ -326,7 +326,10 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			}
 			int const duration = MapClass::GetTotalDamage(*damage, warhead, GetType()->Armor, 0); // slot 34, +0x9C; 0x489180
 			*damage = duration;
-			BerzerkDurationLeft = duration; // +0x29C
+			// LIBRARY Delta6 Psychedelic.StackingMode= (Phobos 0.5).
+			BerzerkDurationLeft = Library::Points
+				? Library::Delta6::Berzerk_Stack(warhead, Berzerk, BerzerkDurationLeft, duration)
+				: duration; // +0x29C
 			if (!Berzerk) { // +0x298
 				Berzerk = true;
 				if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {

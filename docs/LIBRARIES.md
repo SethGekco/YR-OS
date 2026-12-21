@@ -2588,7 +2588,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | DeployFire supports buildings (0.5) | tags | planned |
 | Automatic conversion based on health (0.5) | tags | planned |
 | Add ammo, health, mission, landtype and sequence conditions to DiscardOn (0.5) | tags | planned |
-| Berzerk / Psychedelic duration stacking customization (0.5) | tags | planned |
+| Berzerk / Psychedelic duration stacking customization (0.5) | tags | built 12-20 (delta6berzerk.cpp Berzerk_Stack in TechnoClass::ReceiveDamage's Psychedelic= branch: `[CombatDamage] Psychedelic.StackingMode=` (override) and the warhead's own: override, setifzero, min, max, add, subtract, multiply, divide (0: no change) against BerzerkDurationLeft. Modelled: a techno not berzerk takes the new duration in every mode; below 0 is 0; an unknown name keeps the value read before; tests/w12u_receivedamage_test.cpp) |
 | Restored the ScriptType action#24 Play speech from Tiberian Sun (0.5) | tags | planned |
 | SkipMapSelect Enhancement (0.5) | tags | planned |
 | Allow the unit to stop immediately if the target enters the range during ApproachTarget (0.5) | tags | planned |

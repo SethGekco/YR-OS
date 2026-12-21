@@ -427,6 +427,40 @@ void TestBerserk()
 	Check("berserk: AllowBerzerkOnAllies=yes, an ally's drives", state == DamageState::Unchanged && fourth.Berzerk
 		&& fourth.BerzerkDurationLeft == 20 && fourth.Health == 200);
 	Library::Clear();
+
+	// LIBRARY Delta6 Psychedelic.StackingMode= (Phobos 0.5): 30 frames
+	// left, a hit of 20.
+	std::strcpy(psychic->ID, "W12UPSY");
+	CCINIClass modes;
+	auto stacked = [&](Library::Id id, char const * general, char const * own, bool berzerk) {
+		modes.WriteString("CombatDamage", "Psychedelic.StackingMode", general);
+		modes.WriteString("W12UPSY", "Psychedelic.StackingMode", own);
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&modes);
+		Library::Read_Warhead_Type(psychic, &modes);
+		Tank mad;
+		Ready(mad, 200);
+		mad.Berzerk = berzerk;
+		mad.BerzerkDurationLeft = berzerk ? 30 : 0;
+		int hit = 40;
+		Hit(mad, hit, true, nullptr, psychic, &fx->them);
+		return mad.BerzerkDurationLeft;
+	};
+	CheckIs("delta5 [CombatDamage] add: gamemd's override", stacked(Library::Id::Delta5, "add", "", true), 20);
+	CheckIs("delta6 override", stacked(Library::Id::Delta6, "override", "", true), 20);
+	CheckIs("delta6 add", stacked(Library::Id::Delta6, "add", "", true), 50);
+	CheckIs("delta6 the warhead's max over it", stacked(Library::Id::Delta6, "add", "max", true), 30);
+	CheckIs("delta6 min", stacked(Library::Id::Delta6, "min", "", true), 20);
+	CheckIs("delta6 setifzero, berzerk: kept", stacked(Library::Id::Delta6, "setifzero", "", true), 30);
+	CheckIs("delta6 setifzero, calm: set", stacked(Library::Id::Delta6, "setifzero", "", false), 20);
+	CheckIs("delta6 subtract", stacked(Library::Id::Delta6, "subtract", "", true), 10);
+	CheckIs("delta6 multiply", stacked(Library::Id::Delta6, "multiply", "", true), 600);
+	CheckIs("delta6 divide", stacked(Library::Id::Delta6, "divide", "", true), 1);
+	CheckIs("delta6 subtract, calm: the new one", stacked(Library::Id::Delta6, "subtract", "", false), 20);
+	CheckIs("delta6 an unknown name: override", stacked(Library::Id::Delta6, "sideways", "", true), 20);
+	Library::Clear();
+	psychic->ID[0] = '\0';
 }
 
 // The death weapon's detonations: the flashes BulletClass::Detonate

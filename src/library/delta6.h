@@ -633,6 +633,14 @@ void Read_Reload_Rules(CCINIClass * ini);
 void Read_Reload_Techno(TechnoTypeClass * type, INIClass * ini);
 int Reload_Time(TechnoClass const * techno, int frames, bool empty);
 void Reset_Reload();
+
+// Psychedelic.StackingMode= ([CombatDamage]'s and a warhead's;
+// delta6berzerk.cpp): Berzerk_Stack, the berzerk time a hit leaves
+// (TechnoClass::ReceiveDamage; `left` the time still to go).
+void Read_Berzerk_Rules(CCINIClass * ini);
+void Read_Berzerk_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+int Berzerk_Stack(WarheadTypeClass const * warhead, bool berzerk, int left, int duration);
+void Reset_Berzerk();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

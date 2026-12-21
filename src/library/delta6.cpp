@@ -94,6 +94,7 @@ void Reset()
 	Reset_Hide();
 	Reset_Reveal();
 	Reset_Reload();
+	Reset_Berzerk();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

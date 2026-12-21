@@ -6217,3 +6217,32 @@ game.
 **Port:** the readers; Reload_Time after each ReloadTimer.TimeLeft write in
 StartReloading.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) Berzerk duration stacking
+
+**Files:** src/library/delta6berzerk.cpp (new), src/library/delta6.h,
+delta6.cpp, library.cpp; src/techno/technodeath.cpp (TechnoClass::
+ReceiveDamage's Psychedelic= branch); tests/w12u_receivedamage_test.cpp.
+
+**What:** [CombatDamage] Psychedelic.StackingMode= (override) and a
+warhead's own over it decide what a Psychedelic=yes hit leaves in
+BerzerkDurationLeft against the time still to go: override (gamemd's), the
+new duration; setifzero, the new one only when the techno is not berzerk;
+min, max; add, subtract; multiply; divide (no change when the new duration
+is 0). The damage handed back (the duration) is unchanged.
+
+**Judgement calls:** a techno that is not berzerk takes the new duration in
+every mode, since there is nothing to stack with (so subtract on a calm
+techno drives it for the new duration). A difference below 0 is 0, which
+ends the berzerk at the next update; sums and products are held to INT_MAX.
+An unknown mode name keeps the value read before.
+
+**Checked:** w12u_receivedamage_test with 30 frames left and a hit of 20:
+Delta 5 (add given) 20; Delta 6 override 20, add 50, the warhead's max over
+[CombatDamage]'s add 30, min 20, setifzero kept 30 or set 20 on a calm
+techno, subtract 10, multiply 600, divide 1, subtract on a calm techno 20,
+an unknown name 20. Native and win32. The VC6 objects of technodeath.cpp
+are function for function the same as HEAD's. Not in a game.
+
+**Port:** the readers; BerzerkDurationLeft = Berzerk_Stack(warhead,
+Berzerk, BerzerkDurationLeft, duration).
+
