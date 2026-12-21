@@ -1003,6 +1003,12 @@ bool FootClass::CanBeRecruited(HouseClass const * house) const
 	if (InLimbo || Team != nullptr) {
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): not a crashing or sinking unit.
+		if (Library::Delta6::Recruit_Refused(this)) {
+			return false;
+		}
+	}
 	if (!MissionClass::IsRecruitableMission(GetCurrentMission())) { // slot 97
 		return false;
 	}

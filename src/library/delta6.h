@@ -1011,6 +1011,10 @@ bool Considered_As(TechnoTypeClass const * type, TechnoTypeClass const * as);
 // Recruit_Match (Recruit's vehicle search): `foot`'s type lists the type
 // of `entry`, which CanAddMember then answers for that foot.
 bool Recruit_Match(TeamClass const * team, FootClass const * foot, int entry);
+// Recruit_Refused (Phobos 0.6): a crashing or sinking unit is not recruited
+// (TeamClass::CanAddMember, TeamTypeClass::CanRecruitUnit,
+// FootClass::CanBeRecruited).
+bool Recruit_Refused(FootClass const * foot);
 int Considered_Entry(TeamClass const * team, FootClass const * foot, int index);
 void Joined(TeamClass const * team, FootClass const * foot, int entry, bool force);
 int Member_Entry(TeamClass const * team, FootClass const * member, int index);

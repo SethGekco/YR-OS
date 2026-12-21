@@ -2851,7 +2851,7 @@ missed were added to Delta 4's table.
 | Fixed the bug that units keep attacking ground after target wall has been destroyed by adjacent damage/crush/wave damage (0.6) | vanilla fix | planned |
 | Fixed a rare crash when an `IsSonic=true` wave was drawn near the top edge of the screen (0.6) | vanilla fix | planned |
 | Fixed a crash or memory corruption when a wave (e.g. `IsSonic=true`) was drawn while its firer was at the same horizontal position as its target (0.6) | vanilla fix | planned |
-| Fixed the bug that crashing or sinking unit can be recruit into taskforce team (0.6) | vanilla fix | planned |
+| Fixed the bug that crashing or sinking unit can be recruit into taskforce team (0.6) | vanilla fix | built 12-21 (delta6recruit.cpp Recruit_Refused, in gamemd's three checks: TeamClass::CanAddMember (a team's recruiting and the Create Team action), TeamTypeClass::CanRecruitUnit (the AI's look for its teams) and FootClass::CanBeRecruited: a unit falling as it crashes (TechnoClass::IsCrashing) or sinking (IsSinking) is refused. Modelled: both flags, in all three; tests/w12t_teammembers_test.cpp, tests/w12t_types_test.cpp, tests/footwave5b_test.cpp) |
 | Fixed briefing out of bound due to fixed window size (0.6) | vanilla fix | planned |
 | Units in Tank Bunker with deploy functions no longer perform them when unloaded from of Tank Bunker (0.6) | vanilla fix | planned |
 | Fixed the bug that infantry weapons with both `LimboLaunch=yes` and ammunition logic could not set ReloadTimer properly (0.6) | vanilla fix | planned |

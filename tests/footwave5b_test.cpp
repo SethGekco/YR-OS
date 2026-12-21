@@ -10,6 +10,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
@@ -192,6 +193,16 @@ int main()
 		Check("recruited by its own house", foot.CanBeRecruited(&house));
 		Check("not by another house", !foot.CanBeRecruited(&stranger));
 		Check("not by no house", !foot.CanBeRecruited(nullptr));
+		// LIBRARY Delta6 (Phobos 0.6): not while crashing or sinking.
+		foot.IsCrashing = true;
+		Check("crashing, before Delta 6: recruited", foot.CanBeRecruited(&house));
+		Library::Select(Library::Id::Delta6);
+		Check("delta6: crashing, not recruited", !foot.CanBeRecruited(&house));
+		foot.IsCrashing = false;
+		foot.IsSinking = true;
+		Check("delta6: sinking, not recruited", !foot.CanBeRecruited(&house));
+		foot.IsSinking = false;
+		Library::Clear();
 		foot.InLimbo = true;
 		Check("not in limbo", !foot.CanBeRecruited(&house));
 		foot.InLimbo = false;

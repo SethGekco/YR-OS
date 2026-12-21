@@ -349,6 +349,17 @@ void TestCanAddMember()
 	f.Health = 0;
 	Check("can add: no health: no", !team.CanAddMember(&f, &entry, false));
 	f.Health = 100;
+	// LIBRARY Delta6 (Phobos 0.6): not while crashing or sinking.
+	f.IsSinking = true;
+	Check("can add: sinking, before Delta 6: yes", team.CanAddMember(&f, &entry, false));
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 can add: sinking: no", !team.CanAddMember(&f, &entry, false));
+	f.IsSinking = false;
+	f.IsCrashing = true;
+	Check("delta6 can add: crashing: no", !team.CanAddMember(&f, &entry, false));
+	f.IsCrashing = false;
+	Check("delta6 can add: neither: yes", team.CanAddMember(&f, &entry, false));
+	Library::Clear();
 	f.InLimbo = true;
 	Check("can add: in limbo: no", !team.CanAddMember(&f, &entry, false));
 	Unsorted::ScenarioInit = 1;

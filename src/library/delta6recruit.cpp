@@ -23,6 +23,12 @@
 //   LiberateMember; gamemd looks for the entry of its own type). Modelled:
 //   that record is not in a saved game: after a load such a member leaving
 //   gives back the count of its own type's entry, if any, as gamemd's.
+//
+// Phobos 0.6, "Fixed the bug that crashing or sinking unit can be recruit
+// into taskforce team": Recruit_Refused, in each of gamemd's three checks
+// (TeamClass::CanAddMember, TeamTypeClass::CanRecruitUnit,
+// FootClass::CanBeRecruited), refuses a unit falling as it crashes
+// (TechnoClass::IsCrashing) or sinking (IsSinking).
 
 #include "library/delta6.h"
 
@@ -107,6 +113,11 @@ bool Considered_As(TechnoTypeClass const * type, TechnoTypeClass const * as)
 		}
 	}
 	return false;
+}
+
+bool Recruit_Refused(FootClass const * foot)
+{
+	return In_Series() && foot != nullptr && (foot->IsCrashing || foot->IsSinking);
 }
 
 bool Recruit_Match(TeamClass const * team, FootClass const * foot, int entry)

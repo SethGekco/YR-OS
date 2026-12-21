@@ -6809,3 +6809,16 @@ across cells, 32-bit colour, and the voxel light. Found in YR OS's code
 technos are lit with diffuse plus specular (SetupVoxelDoubleLighting),
 bullets and voxel animations with diffuse only (SetupVoxelSingleLighting).
 Nothing is built. **Port:** nothing yet.
+
+## 2026-12-21: Phobos 0.6 no recruiting of crashing or sinking units
+
+**Files:** src/library/delta6recruit.cpp, delta6.h,
+src/team/teammembers.cpp (TeamClass::CanAddMember),
+src/team/teamtypeclass.cpp (TeamTypeClass::CanRecruitUnit),
+src/foot/footclass.cpp (FootClass::CanBeRecruited),
+tests/w12t_teammembers_test.cpp, tests/w12t_types_test.cpp,
+tests/footwave5b_test.cpp. **What:** a unit that is crashing
+(TechnoClass::IsCrashing) or sinking (IsSinking) is refused by all three
+of gamemd's recruitment checks with Delta 6. **Checked:** see the commit
+(tests native and win32, byte-match of the three files). Not checked in a
+game. **Port:** the same test in the three checks.

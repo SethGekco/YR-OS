@@ -82,6 +82,12 @@ bool TeamClass::CanAddMember(FootClass * foot, int * entryIndex, bool force)
 	if (!foot->IsAlive || foot->Health == 0) {
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): not a crashing or sinking unit.
+		if (Library::Delta6::Recruit_Refused(foot)) {
+			return false;
+		}
+	}
 	if (Unsorted::ScenarioInit == 0 && foot->InLimbo) {
 		return false;
 	}

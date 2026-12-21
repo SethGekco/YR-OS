@@ -65,6 +65,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "platform/com.h"
@@ -585,6 +586,16 @@ void TestCanRecruit()
 	unit.Health = 0;
 	Check("recruit: dead", !type.CanRecruitUnit(&unit, &house));
 	unit.Health = 10;
+	// LIBRARY Delta6 (Phobos 0.6): not while crashing or sinking.
+	unit.IsSinking = true;
+	Check("recruit: sinking, before Delta 6", type.CanRecruitUnit(&unit, &house));
+	Library::Select(Library::Id::Delta6);
+	Check("delta6 recruit: sinking, refused", !type.CanRecruitUnit(&unit, &house));
+	unit.IsSinking = false;
+	unit.IsCrashing = true;
+	Check("delta6 recruit: crashing, refused", !type.CanRecruitUnit(&unit, &house));
+	unit.IsCrashing = false;
+	Library::Clear();
 	unit.InLimbo = true;
 	Check("recruit: in limbo", !type.CanRecruitUnit(&unit, &house));
 	unit.InLimbo = false;

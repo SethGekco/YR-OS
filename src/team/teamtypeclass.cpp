@@ -602,6 +602,12 @@ bool TeamTypeClass::CanRecruitUnit(FootClass * foot, HouseClass * house) const
 	if (foot->Health <= 0 || !foot->IsAlive || foot->InLimbo) { // +0x6C, +0x90, +0x81
 		return false;
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): not a crashing or sinking unit.
+		if (Library::Delta6::Recruit_Refused(foot)) {
+			return false;
+		}
+	}
 	if (foot->HasAnyLink()) { // 0x65AE30
 		return false;
 	}
