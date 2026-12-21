@@ -105,6 +105,7 @@ void Reset()
 	Reset_AI_Base();
 	Reset_Rebuild();
 	Reset_Orders();
+	Reset_Crate();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

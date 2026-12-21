@@ -749,6 +749,12 @@ bool Orders_Unlimited();
 // 256.
 int Planning_Node_Limit();
 int Planner_Maximum();
+// [CrateRules] HealBaseNoScatter= (delta6crate.cpp, Phobos 0.6):
+// Heal_Base_Skips true for the HealBase crate's `damage` of an object at
+// full strength (CellClass::CollectCrate), so it is not hit for 0.
+void Read_Crate_Rules(CCINIClass * ini);
+bool Heal_Base_Skips(int damage);
+void Reset_Crate();
 bool Out_List_Full(void const * queue);
 void Send_Waiting_Orders(void * manager, char * buffer, int maxlen);
 int Waiting_Orders();

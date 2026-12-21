@@ -24,6 +24,7 @@
 #include "animtype/animtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "ini/cciniclass.h"
 #include "layer/logicclass.h"
 #include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -571,6 +572,33 @@ void TestHealBase()
 		&& hurt.LastDamage == -70 && hurt.LastDamageWarhead == c4 && hurt.LastDamageAttacker == nullptr
 		&& hurt.LastDamageIgnoredDefenses && hurt.LastDamagePreventedEscape && hurt.LastDamageHouse == nullptr);
 	Check("heal: not another house's", enemy.DamagesReceived == 0);
+
+	// At full strength: hit for 0 (the scatter); LIBRARY Delta6
+	// HealBaseNoScatter= (Phobos 0.6, yes by default): passed over, the
+	// hurt one still healed; no: hit as before.
+	FakeTechno full;
+	Stand(full, mine, Centre(3, 3));
+	full.TypePtr = &sturdy;
+	full.Health = 100;
+	LogicClass::Instance.AddItem(&full);
+	CrateCell(1, 2).CollectCrate(&foot);
+	Check("heal: full strength, hit for 0", full.DamagesReceived == 1 && full.LastDamage == 0);
+	Library::Clear();
+	Library::Select(Library::Id::Delta6);
+	full.DamagesReceived = 0;
+	hurt.DamagesReceived = 0;
+	hurt.Health = 30;
+	CrateCell(1, 2).CollectCrate(&foot);
+	Check("delta6 heal: full strength passed over", full.DamagesReceived == 0);
+	Check("delta6 heal: the hurt one healed", hurt.DamagesReceived == 1 && hurt.LastDamage == -70);
+	CCINIClass rules;
+	rules.WriteString("CrateRules", "HealBaseNoScatter", "no");
+	Library::Read_General(&rules);
+	CrateCell(1, 2).CollectCrate(&foot);
+	Check("delta6 heal, HealBaseNoScatter=no: hit for 0", full.DamagesReceived == 1 && full.LastDamage == 0);
+	Library::Clear();
+	LogicClass::Instance.RemoveItem(LogicClass::Instance.FindItemIndex(&full));
+	full.TypePtr = nullptr;
 
 	LogicClass::Instance.RemoveItem(LogicClass::Instance.FindItemIndex(&enemy));
 	LogicClass::Instance.RemoveItem(LogicClass::Instance.FindItemIndex(&hurt));

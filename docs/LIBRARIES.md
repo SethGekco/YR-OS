@@ -2847,7 +2847,7 @@ missed were added to Delta 4's table.
 | Fixed crashes and freezes caused by Tiberium growth and spread (0.6) | vanilla fix | planned |
 | Fixed Tiberium types not supporting overrides in map and game mode INIs (0.6) | vanilla fix | planned |
 | Sidebar radar horizontal offset (0.6) | vanilla fix | planned |
-| Fixed `HealBase` crates causing full-health objects to scatter (0.6) | vanilla fix | planned |
+| Fixed `HealBase` crates causing full-health objects to scatter (0.6) | vanilla fix | built 12-21 (delta6crate.cpp; CellClass::CollectCrate: `[CrateRules] HealBaseNoScatter=` (yes): the HealBase crate heals the collector's house's objects by "damage" of health less strength with C4Warhead, and an object at full strength took damage 0, a hit that makes units scatter; with yes it is passed over, no keeps gamemd's. Modelled: full strength as nothing missing (health at or above the type's strength); tests/w14l_crate_test.cpp) |
 | Fixed the bug that units keep attacking ground after target wall has been destroyed by adjacent damage/crush/wave damage (0.6) | vanilla fix | planned |
 | Fixed a rare crash when an `IsSonic=true` wave was drawn near the top edge of the screen (0.6) | vanilla fix | planned |
 | Fixed a crash or memory corruption when a wave (e.g. `IsSonic=true`) was drawn while its firer was at the same horizontal position as its target (0.6) | vanilla fix | planned |

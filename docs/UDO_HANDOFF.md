@@ -6783,3 +6783,14 @@ the one. Nothing in YR OS changes. What YR OS found when it looked
   24-house sensor counters (18 places in the code), about 78 rarely used
   fields, 36 the object header, 28 drawing bookkeeping; a compact cell of
   about 40 bytes is the estimate. **Port:** nothing; reference only.
+
+## 2026-12-21: Phobos 0.6 HealBaseNoScatter=
+
+**Files:** src/library/delta6crate.cpp (new), delta6.h/.cpp, library.cpp,
+src/cell/cellcrate.cpp (CellClass::CollectCrate's HealBase case),
+tests/w14l_crate_test.cpp. **What:** `[CrateRules] HealBaseNoScatter=`
+(yes): the HealBase crate no longer hits full-strength objects for 0
+damage (which made units scatter); no keeps gamemd's. **Checked:**
+w14l_crate test native and win32; cellcrate.cpp byte-matches HEAD. Not
+checked in a game. **Port:** skip ReceiveDamage when the heal is 0 or
+more.

@@ -561,6 +561,13 @@ bool CellClass::CollectCrate(FootClass * foot)
 			ObjectClass * const object = LogicClass::Instance.Items[i];
 			if (object != nullptr && Has_Flag(foot, AbstractFlag::Techno) && object->GetOwningHouse() == foot->Owner) { // slot 15
 				int damage = object->Health - object->GetType()->Strength; // +0x6C; slot 34; +0xA0
+				if constexpr (Library::Points) {
+					// LIBRARY Delta6 HealBaseNoScatter= (Phobos 0.6): not
+					// hit for 0 at full strength (no scatter).
+					if (Library::Delta6::Heal_Base_Skips(damage)) {
+						continue;
+					}
+				}
 				object->ReceiveDamage(&damage, 0, rules.C4Warhead, nullptr, true, true, nullptr);
 			}
 		}
