@@ -187,8 +187,11 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 		controller = Transporter->MindControlledBy->Owner; // +0x21C
 		controlled = true;
 	}
+	// LIBRARY Delta6 [Weapon] AttackFriendlies= (Phobos 0.5): the weapon's.
 	bool const anyHouse = (WhatAmI() == AbstractType::Infantry && static_cast<InfantryClass *>(this)->PermanentBerzerk) // +0x6D8
-		|| GetTechnoType()->AttackFriendlies || Berzerk; // +0x6C0; +0x298
+		|| (Library::Points ? Library::Delta6::Attack_Friendlies(this, target, GetTechnoType()->AttackFriendlies)
+							: GetTechnoType()->AttackFriendlies)
+		|| Berzerk; // +0x6C0; +0x298
 	if (anyHouse || controlled) {
 		if (controlled && controller != nullptr && controller->IsAlliedWith(static_cast<ObjectClass const *>(target))) {
 			return false;
@@ -375,7 +378,13 @@ bool TechnoClass::CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int
 	}
 	bool const footInTeam = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0 // +0x14
 		&& static_cast<FootClass *>(this)->Team != nullptr; // +0x5D4
-	if (!footInTeam && Owner->IsControlledByHuman() && !target->IsStrange() && what == AbstractType::Building) {
+	// LIBRARY Delta6 AutoTarget.NoThreatBuildings=, AutoTargetAI.
+	// NoThreatBuildings=, AttackNoThreatBuildings= (Phobos 0.5): which
+	// houses' technos leave unarmed buildings alone (gamemd: a human's).
+	if (!footInTeam
+		&& (Library::Points ? Library::Delta6::Skips_No_Threat(this, target, Owner->IsControlledByHuman())
+							: Owner->IsControlledByHuman())
+		&& !target->IsStrange() && what == AbstractType::Building) {
 		WeaponStruct * const turret = target->GetTurretWeapon(); // slot 253
 		bool const armed = turret != nullptr && turret->WeaponType != nullptr && target->GetThreatValue() != 0; // slot 176
 		// LIBRARY Beta6 ActiveAttack= (NPSE 2.0): unarmed ones too.
@@ -526,7 +535,10 @@ bool TechnoClass::TryAutoTargetObject(unsigned threat, int canTargetWhatAmI, Cel
 		if (!Owner->IsAlliedWith(static_cast<ObjectClass const *>(techno)) && !controlled) {
 			break;
 		}
-		if (GetTechnoType()->AttackFriendlies || Berzerk) { // +0x6C0; +0x298
+		// LIBRARY Delta6 [Weapon] AttackFriendlies= (Phobos 0.5): the weapon's.
+		if ((Library::Points ? Library::Delta6::Attack_Friendlies(this, techno, GetTechnoType()->AttackFriendlies)
+							 : GetTechnoType()->AttackFriendlies)
+			|| Berzerk) { // +0x6C0; +0x298
 			break;
 		}
 		if (controlled && controller != nullptr && controller->IsAlliedWith(static_cast<ObjectClass const *>(techno))) {
@@ -559,7 +571,11 @@ bool TechnoClass::TryAutoTargetObject(unsigned threat, int canTargetWhatAmI, Cel
 	if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(found)) && CombatDamage(-1) >= 0) {
 		bool const engineer = !Owner->IsControlledByHuman() && WhatAmI() == AbstractType::Infantry
 			&& static_cast<InfantryClass *>(this)->Type->Engineer; // +0x6C0; +0xEC3
-		if (!engineer && !GetTechnoType()->AttackFriendlies && !Berzerk && !controlled) {
+		// LIBRARY Delta6 [Weapon] AttackFriendlies= (Phobos 0.5): the weapon's.
+		if (!engineer
+			&& !(Library::Points ? Library::Delta6::Attack_Friendlies(this, found, GetTechnoType()->AttackFriendlies)
+								 : GetTechnoType()->AttackFriendlies)
+			&& !Berzerk && !controlled) {
 			return false;
 		}
 	}

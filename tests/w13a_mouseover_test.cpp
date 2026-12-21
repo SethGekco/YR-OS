@@ -44,6 +44,7 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "ini/cciniclass.h"
 #include "library/delta4.h"
 #include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -60,6 +61,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 using namespace W12n;
@@ -853,6 +855,31 @@ void TestTechnoObject()
 	CheckIs("friend: a sonic warhead at a parasite's host", unit->TechnoClass::MouseOverObject(pal, false), 5);
 	pal->ParasiteEatingMe = nullptr;
 	gun->Warhead->Sonic = false;
+	// LIBRARY Delta6 [Weapon] AttackCursorOnFriendlies=, AttackFriendlies=
+	// (Phobos 0.5): the weapon's own over the type's.
+	std::strcpy(gun->ID, "D6AFMGUN");
+	{
+		CCINIClass ini;
+		ini.WriteString("D6AFMGUN", "AttackCursorOnFriendlies", "yes");
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Weapon_Type(gun, &ini);
+		};
+		read(Library::Id::Delta5);
+		CheckIs("delta5: the weapon's AttackCursorOnFriendlies not read", unit->TechnoClass::MouseOverObject(pal, false), 7);
+		read(Library::Id::Delta6);
+		CheckIs("delta6: the weapon's AttackCursorOnFriendlies", unit->TechnoClass::MouseOverObject(pal, false), 5);
+		ini.WriteString("D6AFMGUN", "AttackCursorOnFriendlies", "no");
+		ini.WriteString("D6AFMGUN", "AttackFriendlies", "no");
+		unit->Type->AttackFriendlies = true;
+		unit->Type->AttackCursorOnFriendlies = true;
+		read(Library::Id::Delta6);
+		CheckIs("delta6: the weapon's no over the type's yes", unit->TechnoClass::MouseOverObject(pal, false), 7);
+		unit->Type->AttackFriendlies = false;
+		unit->Type->AttackCursorOnFriendlies = false;
+		Library::Clear();
+	}
 
 	// Disguises. UnitClass::IsDisguisedAs (0x746750) is real since wave
 	// 13b: the disguise fools this house when it shows this house (or one

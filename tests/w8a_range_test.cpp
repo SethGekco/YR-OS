@@ -30,6 +30,7 @@
 #include "trajectory/trajectoryhelper.h"
 #include "types/warheadtypeclass.h"
 #include "ini/cciniclass.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "types/weapontypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -617,6 +618,124 @@ void TestCloseEnough()
 	shooter.Location = centre;
 }
 
+// Library Delta 6 ExtraRange.*= (Phobos 0.5): the fire test's range with
+// the bonuses that hold now.
+struct Legs : FakeLocomotion
+{
+	bool OPENYR_SYSTEM_CALL Is_Moving_Now() override { return Moving; }
+	bool Moving = false;
+};
+
+// Measures for real (the fake's slot 234 answers what it is told).
+struct Measurer : Shooter
+{
+	bool IsCloseEnough(AbstractClass * target, int weaponIndex) const override
+	{
+		return TechnoClass::IsCloseEnough(target, weaponIndex);
+	}
+};
+
+void TestExtraRange()
+{
+	World & world = TheWorld();
+	Board board;
+	TechnoArrayGuard guard;
+	static Measurer shooter;
+	static UnitTypeClass type("D6XRTYPE");
+	static BulletTypeClass shell;
+	static WarheadTypeClass warhead;
+	static WeaponTypeClass weapon("D6XRWPN");
+	static WeaponStruct slot;
+	weapon.Projectile = &shell;
+	weapon.Warhead = &warhead;
+	weapon.Range = 1024;
+	slot.WeaponType = &weapon;
+	shooter.TypePtr = &type;
+	shooter.Owner = &world.House;
+	shooter.Slot = &slot;
+	for (int x = 8; x <= 24; ++x) {
+		board.At(x, 10);
+	}
+	CoordStruct const centre = Centre(10, 10);
+	shooter.Location = centre;
+	static Legs legs;
+	static FakeUnit target;
+	target.Type = &type;
+	target.Owner = &world.House;
+	target.IsAlive = true;
+	target.Locomotor = &legs;
+	target.Location = CoordStruct{centre.X + 1100, centre.Y, 0};
+	CCINIClass ini;
+	ini.WriteString("General", "ExtraRange.TargetMoving", "0.5");
+	ini.WriteString("General", "ExtraRange.Prefiring", "1.0");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Weapon_Type(&weapon, &ini);
+	};
+	auto reach = [&]() { return Library::Delta6::Extra_Range_Reach(&shooter, &target, 0); };
+
+	legs.Moving = true;
+	read(Library::Id::Delta5);
+	Check("extra range: 1100 of 1024 out", !shooter.TechnoClass::IsCloseEnough(&target, 0));
+	Check("extra range: Delta 5 none", !reach());
+	read(Library::Id::Delta6);
+	Check("extra range: the target moving, 1024 + 128", reach());
+	CheckIs("extra range: the weapon's range put back", weapon.Range, 1024);
+	legs.Moving = false;
+	Check("extra range: the target still, none", !reach());
+	legs.Moving = true;
+	target.Location = CoordStruct{centre.X + 1200, centre.Y, 0};
+	Check("extra range: 1200 is past 1152", !reach());
+	// Prefiring: in the middle of a burst (IncludeBurst by default).
+	shooter.CurrentBurstIndex = 1;
+	Check("extra range: and mid-burst, 1024 + 128 + 256", reach());
+	legs.Moving = false;
+	Check("extra range: mid-burst alone, 1280", reach());
+	shooter.CurrentBurstIndex = 0;
+	Check("extra range: not firing, none", !reach());
+	shooter.CurrentBurstIndex = 1;
+	ini.WriteString("D6XRWPN", "ExtraRange.Prefiring.IncludeBurst", "no");
+	read(Library::Id::Delta6);
+	Check("extra range: IncludeBurst=no: a burst is not pre-firing", !reach());
+	shooter.CurrentBurstIndex = 0;
+	// CloseRangeOnly: [General]'s TargetMoving only for CloseRange=yes.
+	legs.Moving = true;
+	target.Location = CoordStruct{centre.X + 1100, centre.Y, 0};
+	ini.WriteString("General", "ExtraRange.TargetMoving.CloseRangeOnly", "yes");
+	read(Library::Id::Delta6);
+	Check("extra range: CloseRangeOnly, not CloseRange: none", !reach());
+	type.CloseRange = true;
+	Check("extra range: CloseRangeOnly, CloseRange=yes", reach());
+	type.CloseRange = false;
+	ini.WriteString("D6XRWPN", "ExtraRange.TargetMoving", "1.0");
+	read(Library::Id::Delta6);
+	Check("extra range: the weapon's own TargetMoving for anyone", reach());
+	ini.WriteString("D6XRWPN", "ExtraRange.TargetMoving", "0");
+	ini.WriteString("General", "ExtraRange.TargetMoving.CloseRangeOnly", "no");
+	read(Library::Id::Delta6);
+	Check("extra range: the weapon's 0 over [General]'s", !reach());
+	// FirerMoving: a foot firer moving.
+	ini.WriteString("D6XRWPN", "ExtraRange.FirerMoving", "2.0");
+	read(Library::Id::Delta6);
+	static Legs ownLegs;
+	static FakeUnit mover;
+	mover.Type = &type;
+	mover.Locomotor = &ownLegs;
+	legs.Moving = false;
+	CheckIs("extra range: a still firer, none", Library::Delta6::Extra_Range(&mover, &target, &weapon), 0);
+	ownLegs.Moving = true;
+	CheckIs("extra range: the firer moving, 2 cells", Library::Delta6::Extra_Range(&mover, &target, &weapon), 512);
+	mover.IsFiring = true;
+	CheckIs("extra range: and firing, 1 more", Library::Delta6::Extra_Range(&mover, &target, &weapon), 768);
+	mover.IsFiring = false;
+	mover.Locomotor = nullptr;
+	target.Locomotor = nullptr;
+	Library::Clear();
+	shooter.Location = centre;
+}
+
 } // namespace
 
 int main()
@@ -627,6 +746,7 @@ int main()
 	TestElevation();
 	TestInRange();
 	TestCloseEnough();
+	TestExtraRange();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

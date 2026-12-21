@@ -12,6 +12,7 @@ class AircraftClass;
 struct ClassID;
 class BuildingClass;
 class BuildingTypeClass;
+class AnimClass;
 class AnimTypeClass;
 class BulletTypeClass;
 class CCINIClass;
@@ -39,6 +40,7 @@ class UnitClass;
 class VoxelAnimTypeClass;
 class WarheadTypeClass;
 template <typename T> struct Vector3D;
+enum class DamageState : int;
 
 namespace Library {
 namespace Delta6 {
@@ -716,6 +718,59 @@ int Trigger_Action(TActionClass const * action, HouseClass * house);
 bool Radar_Mode(HouseClass const * house, bool available, bool blackout);
 int Team_Delay(HouseClass const * house, int stock);
 void Reset_Actions();
+
+// Penetrates damage on transporter (delta6penetrate.cpp):
+// [CombatDamage], [Warhead] and [TechnoType] PenetratesTransport.*=.
+// Penetrate_Transport (TechnoClass::ReceiveDamage, after the transport's
+// own damage, `result`): `damage` as the hit came, on into the passengers.
+void Read_Penetrate_Rules(CCINIClass * ini);
+void Read_Penetrate_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+void Read_Penetrate_Techno(TechnoTypeClass * type, INIClass * ini);
+void Penetrate_Transport(TechnoClass * transport, int damage, int distance, WarheadTypeClass const * warhead,
+	ObjectClass * attacker, DamageState result);
+void Reset_Penetrate();
+
+// Updateable firing anim (delta6firinganim.cpp): [AudioVisual]
+// FiringAnim.Update=, [Weapon] Anim.Update=. Firing_Anim (TechnoClass::Fire,
+// once the flash is attached): noted; Update_Firing_Anim (AnimClass::
+// Update): the firer's facing entry, at the muzzle; Forget_Firing_Anim
+// (~AnimClass).
+void Read_Firing_Anim_Rules(CCINIClass * ini);
+void Read_Firing_Anim_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+void Firing_Anim(TechnoClass * techno, WeaponTypeClass const * weapon, int weaponIndex, AnimClass * anim);
+void Update_Firing_Anim(AnimClass * anim);
+void Forget_Firing_Anim(AnimClass const * anim);
+void Reset_Firing_Anim();
+
+// Extra range for chasing and pre-firing (delta6extrarange.cpp): [General]
+// and [Weapon] ExtraRange.*=. Extra_Range: the leptons that hold now;
+// Extra_Range_Reach (TechnoClass::GetFireError's range test): `target` in
+// range with them.
+void Read_Extra_Range_Rules(CCINIClass * ini);
+void Read_Extra_Range_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+int Extra_Range(TechnoClass const * techno, AbstractClass const * target, WeaponTypeClass const * weapon);
+bool Extra_Range_Reach(TechnoClass * techno, AbstractClass * target, int weaponIndex);
+void Reset_Extra_Range();
+
+// AttackFriendlies=, AttackCursorOnFriendlies= on weapons
+// (delta6friendlies.cpp). Weapon_Friendlies, Weapon_Cursor_Friendlies: the
+// weapon's value, else `stock` (the firer's type's); Attack_Friendlies:
+// the same for the weapon the firer picks against `target`.
+void Read_Friendlies_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+bool Weapon_Friendlies(WeaponTypeClass const * weapon, bool stock);
+bool Weapon_Cursor_Friendlies(WeaponTypeClass const * weapon, bool stock);
+bool Attack_Friendlies(TechnoClass const * techno, AbstractClass * target, bool stock);
+void Reset_Friendlies();
+
+// Attack non-threatening structures (delta6nothreat.cpp): [General]
+// AutoTarget.NoThreatBuildings=, AutoTargetAI.NoThreatBuildings=, [Weapon]
+// AttackNoThreatBuildings=. Skips_No_Threat (TechnoClass::
+// CanAutoTargetObject, in place of gamemd's "a human's house"): whether
+// `techno` leaves an unarmed building `target` alone.
+void Read_No_Threat_Rules(CCINIClass * ini);
+void Read_No_Threat_Weapon(WeaponTypeClass * weapon, INIClass * ini);
+bool Skips_No_Threat(TechnoClass const * techno, AbstractClass * target, bool human);
+void Reset_No_Threat();
 void Reset_Harvest();
 void Reset_Force();
 void Reset_Control();

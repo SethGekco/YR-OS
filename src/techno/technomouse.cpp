@@ -2,6 +2,7 @@
 
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -378,8 +379,13 @@ int TechnoClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) c
 		bool const sonicRescue = weapon != nullptr && weapon->Warhead->Sonic // +0x14B
 			&& (object->AbstractFlags & static_cast<unsigned>(AbstractFlag::Foot)) != 0
 			&& static_cast<FootClass const *>(object)->ParasiteEatingMe != nullptr; // +0x694
-		bool const mayAttackFriend = GetTechnoType()->AttackFriendlies // +0x6C0
-			|| (GetTechnoType()->AttackCursorOnFriendlies && !bombTransport) // +0x6C1
+		// LIBRARY Delta6 [Weapon] AttackFriendlies=, AttackCursorOnFriendlies=
+		// (Phobos 0.5): the weapon's.
+		bool const mayAttackFriend = (Library::Points ? Library::Delta6::Weapon_Friendlies(weapon, GetTechnoType()->AttackFriendlies)
+													  : GetTechnoType()->AttackFriendlies) // +0x6C0
+			|| ((Library::Points ? Library::Delta6::Weapon_Cursor_Friendlies(weapon, GetTechnoType()->AttackCursorOnFriendlies)
+								 : GetTechnoType()->AttackCursorOnFriendlies)
+				&& !bombTransport) // +0x6C1
 			|| sonicRescue;
 		bool const hostile = !Owner->IsAlliedWith(object) || mayAttackFriend;
 		bool const fooledFriend = fooled && mayAttackFriend;

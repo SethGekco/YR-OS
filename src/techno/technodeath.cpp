@@ -120,7 +120,10 @@ void PlayOneOf(DynamicVectorClass<int> const & sounds, CoordStruct const & coord
 DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 {
+	int incoming = 0;
 	if constexpr (Library::Points) {
+		// LIBRARY Delta6 PenetratesTransport.* (Phobos 0.5): the hit as it came.
+		incoming = *damage;
 		// LIBRARY Delta2 (Phobos 0.2): one already dead is not killed again.
 		if (Library::Delta2::Dead_Already(this)) {
 			*damage = 0;
@@ -348,6 +351,9 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 		if (result != DamageState::Unaffected) {
 			Library::Delta4::Reflect_Damage(this, *damage, warhead, attacker);
 		}
+		// LIBRARY Delta6 PenetratesTransport.* (Phobos 0.5): on into the
+		// passengers of a transport the hit hurt and left alive.
+		Library::Delta6::Penetrate_Transport(this, incoming, distance, warhead, attacker, result);
 	}
 	if (attacker != nullptr) {
 		// The owner's anger at the attacker's house: the share of Strength

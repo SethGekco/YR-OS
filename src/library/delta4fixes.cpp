@@ -305,6 +305,7 @@
 #include "library/alpha2.h"
 #include "library/delta3.h"
 #include "library/delta5.h"
+#include "library/delta6.h"
 #include "library/gamma2.h"
 #include "library/gamma4.h"
 #include "anim/animclass.h"
@@ -1195,8 +1196,9 @@ bool Engineer_Enters(TechnoClass const * engineer, BuildingClass const * buildin
 
 bool Friendly_Kept(TechnoClass * techno)
 {
+	// Delta 6 (Phobos 0.5): the weapon's AttackFriendlies= against it.
 	return In_Series() && techno != nullptr && techno->GetTechnoType() != nullptr
-		&& techno->GetTechnoType()->AttackFriendlies;
+		&& Delta6::Attack_Friendlies(techno, techno->Target, techno->GetTechnoType()->AttackFriendlies);
 }
 
 bool Bridge_Wreck(FootClass const * foot)

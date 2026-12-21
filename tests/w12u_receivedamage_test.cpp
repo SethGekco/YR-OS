@@ -25,6 +25,7 @@
 #include "library/library.h"
 #include "library/delta6.h"
 #include "radar/radareventclass.h"
+#include "scenario/scenarioclass.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -49,6 +50,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <vector>
 
 using namespace W10a;
@@ -1143,6 +1145,129 @@ void TestLibraryImmunityAndBounty()
 	std::memcpy(fx->warhead->ID, warheadID, sizeof(warheadID));
 }
 
+// LIBRARY Delta6 PenetratesTransport.* (Phobos 0.5): a hit on a transport
+// goes on into its passengers when the warhead's level is above the
+// transport's and the passenger's.
+void TestPenetrateTransport()
+{
+	ScenarioClass scenario;
+	ScenarioClass * const oldScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	static UnitTypeClass carrierType("D6PCARRY"), armouredType("D6PARMOUR");
+	carrierType.Strength = armouredType.Strength = 200;
+	static InfantryTypeClass riderType("D6PRIDER"), toughType("D6PTOUGH");
+	riderType.Strength = toughType.Strength = 100;
+	WarheadTypeClass * const plain = new WarheadTypeClass("D6PPLAIN"); // kept
+	WarheadTypeClass * const pierce = new WarheadTypeClass("D6PPIERCE"); // kept
+	WarheadTypeClass * const all = new WarheadTypeClass("D6PALL"); // kept
+	WarheadTypeClass * const blunt = new WarheadTypeClass("D6PBLUNT"); // kept
+	for (WarheadTypeClass * const warhead : {plain, pierce, all, blunt}) {
+		for (double & verses : warhead->Verses) {
+			verses = 1.0;
+		}
+		warhead->AffectsAllies = true;
+	}
+	CCINIClass ini;
+	ini.WriteString("D6PPIERCE", "PenetratesTransport.Level", "20");
+	ini.WriteString("D6PPIERCE", "PenetratesTransport.DamageMultiplier", "0.5");
+	ini.WriteString("D6PALL", "PenetratesTransport.Level", "20");
+	ini.WriteString("D6PALL", "PenetratesTransport.DamageAll", "yes");
+	ini.WriteString("D6PALL", "PenetratesTransport.FatalRate", "0.5");
+	ini.WriteString("D6PBLUNT", "PenetratesTransport.Level", "20");
+	ini.WriteString("D6PBLUNT", "PenetratesTransport.PassThrough", "0");
+	ini.WriteString("D6PCARRY", "PenetratesTransport.DamageMultiplier", "1.5");
+	ini.WriteString("D6PCARRY", "PenetratesTransport.FatalRateMultiplier", "2");
+	ini.WriteString("D6PARMOUR", "PenetratesTransport.Level", "25");
+	ini.WriteString("D6PTOUGH", "PenetratesTransport.Level", "30");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		for (WarheadTypeClass * const warhead : {plain, pierce, all, blunt}) {
+			Library::Read_Warhead_Type(warhead, &ini);
+		}
+		for (TechnoTypeClass * const type : std::initializer_list<TechnoTypeClass *>{&carrierType, &armouredType, &riderType, &toughType}) {
+			Library::Read_Techno_Type(type, &ini);
+		}
+	};
+	// A transport of `type` with two passengers at full health.
+	struct Load
+	{
+		Tank Carrier;
+		FakeInfantry One;
+		FakeInfantry Two;
+	};
+	auto board = [&](Load & load, UnitTypeClass * type, InfantryTypeClass * second) {
+		Ready(load.Carrier, 200);
+		load.Carrier.Type = type;
+		int index = 0;
+		for (FakeInfantry * rider : {&load.One, &load.Two}) {
+			rider->Owner = &fx->me;
+			rider->Type = index++ == 0 ? &riderType : second;
+			rider->Health = 100;
+			rider->IsAlive = true;
+			load.Carrier.Passengers.AddPassenger(rider);
+		}
+	};
+	auto hurt = [](Load const & load) {
+		return (load.One.Health != 100 ? 1 : 0) + (load.Two.Health != 100 ? 1 : 0);
+	};
+
+	read(Library::Id::Delta5);
+	{
+		Load load;
+		board(load, &carrierType, &riderType);
+		int damage = 40;
+		Hit(load.Carrier, damage, false, nullptr, pierce);
+		Check("delta5 penetrates: the passengers untouched", hurt(load) == 0 && load.Carrier.Health < 200);
+	}
+	read(Library::Id::Delta6);
+	{
+		Load load;
+		board(load, &carrierType, &riderType);
+		int damage = 40;
+		Hit(load.Carrier, damage, false, nullptr, plain);
+		Check("delta6 penetrates: a plain warhead stays out", hurt(load) == 0);
+		damage = 40;
+		Hit(load.Carrier, damage, false, nullptr, pierce);
+		// 40 x 0.5 (the warhead) x 1.5 (the transport) against Verses 1.0.
+		Check("delta6 penetrates: one passenger, 30", hurt(load) == 1
+			&& (load.One.Health == 70 || load.Two.Health == 70) && load.Carrier.Passengers.NumPassengers == 2);
+		damage = 40;
+		Hit(load.Carrier, damage, false, nullptr, blunt);
+		Check("delta6 penetrates: PassThrough=0: never", hurt(load) == 1);
+	}
+	{
+		Load load;
+		board(load, &armouredType, &riderType);
+		int damage = 40;
+		Hit(load.Carrier, damage, false, nullptr, pierce);
+		Check("delta6 penetrates: a transport of level 25 keeps 20 out", hurt(load) == 0);
+	}
+	{
+		Load load;
+		board(load, &carrierType, &toughType);
+		for (int i = 0; i < 4; ++i) {
+			int damage = 10;
+			Hit(load.Carrier, damage, false, nullptr, pierce);
+		}
+		// 10 x 0.75 = 7 each time, the tough one never.
+		Check("delta6 penetrates: a passenger of level 30 is spared", load.Two.Health == 100 && load.One.Health == 72);
+	}
+	{
+		Load load;
+		board(load, &carrierType, &riderType);
+		int damage = 10;
+		Hit(load.Carrier, damage, false, nullptr, all);
+		// FatalRate 0.5 x the transport's 2: every one killed.
+		Check("delta6 penetrates: DamageAll, fatal: both gone", load.One.UnInits == 1 && load.Two.UnInits == 1
+			&& load.Carrier.Passengers.FirstPassenger == nullptr && load.Carrier.Passengers.NumPassengers == 0);
+		Check("delta6 penetrates: the transport lives", load.Carrier.IsAlive && load.Carrier.Health < 200);
+	}
+	Library::Clear();
+	ScenarioClass::Instance = oldScenario;
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -1165,6 +1290,7 @@ int main()
 	TestScatter();
 	TestBaseCall();
 	TestLibraryImmunityAndBounty();
+	TestPenetrateTransport();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

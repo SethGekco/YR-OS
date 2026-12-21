@@ -470,7 +470,10 @@ int TechnoClass::GetFireError(AbstractClass * target, int weaponIndex, bool chec
 	if (GetTechnoType()->Organic && IsParalyzed()) { // +0xD97; slot 224
 		return ILLEGAL;
 	}
-	if (checkRange && !IsCloseEnough(target, weaponIndex)) { // slot 234
+	// LIBRARY Delta6 ExtraRange.*= (Phobos 0.5): in range with the bonuses
+	// that hold now (chasing, moving, pre-firing).
+	if (checkRange && !IsCloseEnough(target, weaponIndex) // slot 234
+		&& !(Library::Points && Library::Delta6::Extra_Range_Reach(this, target, weaponIndex))) {
 		return RANGE;
 	}
 	return OK;

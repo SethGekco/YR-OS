@@ -213,6 +213,8 @@ AnimClass::~AnimClass()
 		// AttachedSystem= ends.
 		Library::Delta4::Forget_Anim_Visibility(this);
 		Library::Delta4::Forget_Anim_System(this);
+		// LIBRARY Delta6 Anim.Update= (Phobos 0.5).
+		Library::Delta6::Forget_Firing_Anim(this);
 	}
 	if (Game::IsActive) { // 0xA8E9A0
 		if (OwnerObject != nullptr) { // +0xCC

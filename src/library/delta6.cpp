@@ -60,6 +60,11 @@ void Reset()
 	Reset_Lift();
 	Reset_Recruit();
 	Reset_Actions();
+	Reset_Penetrate();
+	Reset_Firing_Anim();
+	Reset_Extra_Range();
+	Reset_Friendlies();
+	Reset_No_Threat();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

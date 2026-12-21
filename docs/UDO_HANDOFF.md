@@ -5205,3 +5205,90 @@ ImbueLocomotor in BulletClass::Detonate, TeamClass's AddMember,
 CanAddMember, Recruit and LiberateMember, TActionClass::Execute's
 default case and LoadFromINI, HouseClass::UpdateRadar and AI's team
 timer restart; the call at the end of Change_Type.
+
+## 2026-12-20: Delta 6 (Phobos 0.5) penetration, firing anim, extra range, friendlies, no-threat
+
+**Files:** src/library/delta6penetrate.cpp (new: Read_Penetrate_Rules,
+Read_Penetrate_Warhead, Read_Penetrate_Techno, Penetrate_Transport),
+src/library/delta6firinganim.cpp (new: Read_Firing_Anim_Rules,
+Read_Firing_Anim_Weapon, Firing_Anim, Update_Firing_Anim,
+Forget_Firing_Anim), src/library/delta6extrarange.cpp (new:
+Read_Extra_Range_Rules, Read_Extra_Range_Weapon, Extra_Range,
+Extra_Range_Reach), src/library/delta6friendlies.cpp (new:
+Read_Friendlies_Weapon, Weapon_Friendlies, Weapon_Cursor_Friendlies,
+Attack_Friendlies), src/library/delta6nothreat.cpp (new:
+Read_No_Threat_Rules, Read_No_Threat_Weapon, Skips_No_Threat),
+src/library/delta6.h, src/library/delta6.cpp
+(resets), src/library/library.cpp (readers), src/library/delta4fixes.cpp
+(Friendly_Kept asks the weapon's); src/techno/technodeath.cpp
+(ReceiveDamage: the hit as it came, then after the transport's damage),
+src/techno/technoweapon.cpp (Fire, once the flash is attached),
+src/anim/animupdate.cpp (Update), src/anim/animclass.cpp (~AnimClass),
+src/techno/technofire.cpp (GetFireError's range test),
+src/techno/technoautotarget.cpp (CanAutoTargetObject: the friendlies
+and the unarmed-building test; TryAutoTargetObject), src/techno/technomouse.cpp (the cursor's friend
+test); tests/w12u_receivedamage_test.cpp, delta6firinganim_test.cpp
+(new), w8a_range_test.cpp, w13u_autotarget_test.cpp,
+w13a_mouseover_test.cpp. Game files only under Library::Points.
+
+**What:** PenetratesTransport.*= ([CombatDamage] Level= 10; [Warhead]
+Level= 0, PassThrough=, FatalRate=, DamageMultiplier=, DamageAll=,
+CleanSound=; [TechnoType] Level=, PassThroughMultiplier=,
+FatalRateMultiplier=, DamageMultiplier=): a hit that hurts a transport
+and leaves it alive goes on, when the warhead's level is above the
+transport's, with PassThrough x the multiplier, into one random
+passenger of a lower level (DamageAll: each), killed with FatalRate x
+the multiplier or hurt by the damage as it came x both
+DamageMultipliers against its own Verses; a passenger brought to 0 dies
+as the attacker's kill. FiringAnim.Update= ([AudioVisual]) and
+Anim.Update= ([Weapon]): a muzzle flash from the weapon's facing list
+follows the firer while it plays (its facing's entry, at the muzzle of
+the burst that fired). ExtraRange.TargetMoving=, .CloseRangeOnly=,
+ExtraRange.FirerMoving=, ExtraRange.Prefiring=, .IncludeBurst=
+([General] and per weapon): the fire test's range widens while the
+target moves, the firer moves, or the firer is in its firing sequence
+or mid-burst (the bonuses that hold add up); where a unit goes to fire
+is unchanged. [Weapon] AttackFriendlies= and AttackCursorOnFriendlies=:
+when set they take the firer's type's place for that weapon (the one
+it picks against the target in the auto-target tests and Delta 4's hold
+on an allied target; the cursor's weapon in the mouse test).
+AutoTarget.NoThreatBuildings= (no) and AutoTargetAI.NoThreatBuildings=
+(yes) ([General]), AttackNoThreatBuildings= ([Weapon], the weapon picked
+against the building, over both): whether a human's, or any other
+house's, technos outside a team take buildings that are not armed
+(gamemd: a human's leave them alone, the rest take them).
+
+**Checked:** w12u_receivedamage_test (penetration: none in Delta 5 or by
+a plain warhead, one passenger at the multiplied damage, PassThrough=0,
+an armoured transport's level, a passenger's level, DamageAll with a
+fatal rate, the transport alive), delta6firinganim_test (Delta 5, the
+switch off, the facing's entry and the muzzle of the burst that fired,
+the burst count put back, a Next= type kept, detached, forgotten, a
+flash not from the list, [AudioVisual]'s default), w8a_range_test (the
+target moving, mid-burst, IncludeBurst=no, CloseRangeOnly with and
+without CloseRange=yes, the weapon's own values, a moving and firing
+foot, the weapon's range put back), w13u_autotarget_test and
+w13a_mouseover_test (the weapon's yes in Delta 6, not read in Delta 5,
+its no over the type's yes; the no-threat keys for a human's and the
+computer's, not read in Delta 5, the weapon's yes and no over
+[General]'s, gamemd's answer when not chosen), plus
+w18u_technoupdate_test,
+delta3transports_test,
+delta4_test, delta2shields_test, gamma7_facings_test, delta3anims_test,
+w11u_fire_test, w12l_infantryfire_test, native and win32. The VC6
+byte-match of technodeath, technoweapon, animupdate, animclass,
+technofire, technoautotarget and technomouse is unchanged against
+HEAD's, and their VC6 objects are function for function the same as
+HEAD's (bytes and relocation targets; VC6's numbered local labels and
+file-hashed statics aside). The same object comparison proves the
+previous entry's houseupdate.cpp hook folds away too (7 functions the
+same), with its walk, hover, teammembers, teamclass, housepower,
+tactionexecute and triggerini objects. Not in a game.
+
+**Port:** the five new files; the Library::Points checks in
+TechnoClass::ReceiveDamage (a local taking the damage as it came, the
+call after Delta 4's Reflect_Damage), Fire (after SetOwnerObject),
+AnimClass::Update and ~AnimClass, GetFireError's range test, the three
+AttackFriendlies reads in technoautotarget.cpp and the cursor's in
+technomouse.cpp, the unarmed-building test's "a human's house" in
+CanAutoTargetObject (Skips_No_Threat); Friendly_Kept's call.

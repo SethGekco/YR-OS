@@ -23,6 +23,7 @@
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "mission/missioncontrolclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -277,6 +278,29 @@ void TestCanAutoTarget()
 	fx->mine->AttackFriendlies = true;
 	Check("ally, attack friendlies", Can(me, them, 0, threat));
 	fx->mine->AttackFriendlies = false;
+	// LIBRARY Delta6 [Weapon] AttackFriendlies= (Phobos 0.5): the weapon's
+	// own over the type's.
+	{
+		std::strcpy(fx->gun.ID, "D6AFAGUN");
+		CCINIClass ini;
+		ini.WriteString("D6AFAGUN", "AttackFriendlies", "yes");
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Weapon_Type(&fx->gun, &ini);
+		};
+		read(Library::Id::Delta5);
+		Check("delta5 ally: the weapon's AttackFriendlies not read", !Can(me, them, 0, threat));
+		read(Library::Id::Delta6);
+		Check("delta6 ally: the weapon's AttackFriendlies", Can(me, them, 0, threat));
+		ini.WriteString("D6AFAGUN", "AttackFriendlies", "no");
+		fx->mine->AttackFriendlies = true;
+		read(Library::Id::Delta6);
+		Check("delta6 ally: the weapon's no over the type's yes", !Can(me, them, 0, threat));
+		fx->mine->AttackFriendlies = false;
+		Library::Clear();
+		fx->gun.ID[0] = '\0';
+	}
 	fx->gun.Damage = -10;
 	Check("ally, healer vehicle against a vehicle", Can(me, them, 0, threat));
 	fx->Rules().unknown_double_16F8 = 0.5;
@@ -592,6 +616,51 @@ void TestWallTargetMargin()
 
 } // namespace
 
+// LIBRARY Delta6 AutoTarget.NoThreatBuildings=, AutoTargetAI.
+// NoThreatBuildings=, AttackNoThreatBuildings= (Phobos 0.5): whether a
+// techno leaves an unarmed building alone (CanAutoTargetObject asks it in
+// place of gamemd's "a human's house").
+void TestNoThreatBuildings()
+{
+	Gunner me;
+	Ready(me, fx->mine, &fx->me, 2, 2);
+	FakeUnit them;
+	Ready(them, fx->theirs, &fx->enemy, 10, 2);
+	std::strcpy(fx->gun.ID, "D6NTGUN");
+	CCINIClass ini;
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Weapon_Type(&fx->gun, &ini);
+	};
+	read(Library::Id::Delta5);
+	Check("delta5 no threat: a human's skips (gamemd)", Library::Delta6::Skips_No_Threat(&me, &them, true));
+	Check("delta5 no threat: the computer's takes", !Library::Delta6::Skips_No_Threat(&me, &them, false));
+	ini.WriteString("General", "AutoTarget.NoThreatBuildings", "yes");
+	ini.WriteString("General", "AutoTargetAI.NoThreatBuildings", "no");
+	read(Library::Id::Delta5);
+	Check("delta5 no threat: the keys not read", Library::Delta6::Skips_No_Threat(&me, &them, true));
+	read(Library::Id::Delta6);
+	Check("delta6 no threat: AutoTarget.NoThreatBuildings=yes: a human's takes",
+		!Library::Delta6::Skips_No_Threat(&me, &them, true));
+	Check("delta6 no threat: AutoTargetAI.NoThreatBuildings=no: the computer's skips",
+		Library::Delta6::Skips_No_Threat(&me, &them, false));
+	ini.WriteString("D6NTGUN", "AttackNoThreatBuildings", "no");
+	read(Library::Id::Delta6);
+	Check("delta6 no threat: the weapon's no over [General]'s yes", Library::Delta6::Skips_No_Threat(&me, &them, true));
+	ini.WriteString("D6NTGUN", "AttackNoThreatBuildings", "yes");
+	read(Library::Id::Delta6);
+	Check("delta6 no threat: the weapon's yes over [General]'s no", !Library::Delta6::Skips_No_Threat(&me, &them, false));
+	Library::Clear();
+	Check("not chosen: gamemd's", Library::Delta6::Skips_No_Threat(&me, &them, true)
+		&& !Library::Delta6::Skips_No_Threat(&me, &them, false));
+	fx->gun.ID[0] = '\0';
+	// The UnitClass destructor is real (tests/fakes.h).
+	RetireVehicle(them);
+	RetireVehicle(me);
+}
+
 int main()
 {
 	static World world;
@@ -602,6 +671,7 @@ int main()
 	TestCanAutoTarget();
 	TestTryAutoTarget();
 	TestWallTargetMargin();
+	TestNoThreatBuildings();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

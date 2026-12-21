@@ -704,6 +704,10 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			}
 			if (anim != nullptr && WhatAmI() != AbstractType::Building) {
 				anim->SetOwnerObject(this); // 0x424B50
+				if constexpr (Library::Points) {
+					// LIBRARY Delta6 Anim.Update= (Phobos 0.5): it follows.
+					Library::Delta6::Firing_Anim(this, weapon, weaponIndex, anim);
+				}
 			}
 		}
 

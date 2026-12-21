@@ -18,6 +18,7 @@
 #include "library/beta4.h"
 #include "library/delta3.h"
 #include "library/delta4.h"
+#include "library/delta6.h"
 #include "library/gamma11.h"
 #include "library/gamma4.h"
 #include "library/gamma6.h"
@@ -71,6 +72,9 @@ void AnimClass::Update()
 		// LIBRARY Delta3 Layer.UseObjectLayer= (Phobos 0.3): into its
 		// object's new layer.
 		Library::Delta3::Anim_Update(this);
+		// LIBRARY Delta6 Anim.Update= (Phobos 0.5): a firing anim follows
+		// its firer's facing and muzzle.
+		Library::Delta6::Update_Firing_Anim(this);
 	}
 
 	// The start sound follows the animation.
