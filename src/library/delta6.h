@@ -561,6 +561,18 @@ void Read_Temporal_Rules(CCINIClass * ini);
 void Read_Temporal_Warhead(WarheadTypeClass * warhead, INIClass * ini);
 int Temporal_Step(TechnoClass * owner, TechnoClass * target, WeaponTypeClass const * weapon, int damage);
 void Reset_Temporal();
+
+// AutoDeath.OnOwnerChange= and its keys (delta6autodeath.cpp): Owner_Changing
+// at TechnoClass::SetOwningHouse marks one whose death is due (Delta 3's
+// AutoDeath check asks Owner_Change_Due); Reverting_Owner around Delta 3's
+// giving a synced passenger its owner back.
+void Read_Owner_Death_Rules(CCINIClass * ini);
+void Read_Owner_Death_Techno(TechnoTypeClass * type, INIClass * ini);
+void Owner_Changing(TechnoClass const * techno, HouseClass const * from, HouseClass const * to);
+void Reverting_Owner(bool on);
+bool Owner_Change_Due(TechnoClass const * techno);
+void Forget_Owner_Change(TechnoClass const * techno);
+void Reset_Owner_Death();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

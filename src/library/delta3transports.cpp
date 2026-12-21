@@ -187,7 +187,10 @@ void Left(TechnoClass * techno)
 	Original const original = found->second;
 	originals.erase(found);
 	if (original.Revert && original.House != nullptr) {
+		// Delta 6 (Phobos 0.5): AutoDeath.OnOwnerChange.IgnoreRevertOnExit=.
+		Delta6::Reverting_Owner(true);
 		techno->SetOwningHouse(original.House, false);
+		Delta6::Reverting_Owner(false);
 	}
 }
 
@@ -380,6 +383,8 @@ bool Death_Comes(TechnoClass * techno, Keys const & keys)
 	bool due = keys.DeathNoAmmo && techno->GetTechnoType()->Ammo > 0 && techno->Ammo <= 0;
 	// Delta 4 (Phobos 0.4): AutoDeath.TechnosExist=, .TechnosDontExist=.
 	due = due || Delta4::Technos_Due(techno);
+	// Delta 6 (Phobos 0.5): AutoDeath.OnOwnerChange=.
+	due = due || Delta6::Owner_Change_Due(techno);
 	if (keys.DeathDelay > 0) {
 		auto const made = deathDue.try_emplace(techno, Unsorted::CurrentFrame + keys.DeathDelay);
 		due = due || Unsorted::CurrentFrame >= made.first->second;
@@ -419,6 +424,7 @@ bool Auto_Death(TechnoClass * techno, Keys const & keys)
 		return false;
 	}
 	deathDue.erase(techno);
+	Delta6::Forget_Owner_Change(techno);
 	if (keys.DeathBy == Death::Sell && techno->WhatAmI() == AbstractType::Building
 		&& static_cast<BuildingClass *>(techno)->HasBuildUp) {
 		// BuildingClass::Sell(-1) without its click (0.3.0.1).
@@ -570,6 +576,7 @@ bool Death_Due(TechnoClass * techno)
 		return false;
 	}
 	deathDue.erase(techno);
+	Delta6::Forget_Owner_Change(techno);
 	return true;
 }
 
@@ -647,6 +654,7 @@ bool Spare_Passengers(TechnoClass const * techno)
 
 void Forget_Transport(TechnoClass const * techno)
 {
+	Delta6::Forget_Owner_Change(techno); // Delta 6 (Phobos 0.5) AutoDeath.OnOwnerChange=
 	if (!deletions.empty() || !originals.empty() || !abducted.empty() || !deathDue.empty()) {
 		Gone(techno);
 	}

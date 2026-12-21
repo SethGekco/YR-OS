@@ -2463,7 +2463,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | CellSpread in cylinder shape (0.5) | tags | planned |
 | CellSpread damage check if victim is in air or on floor (0.5) | tags | planned |
 | OpenTopped range bonus and damage multiplier customization for passengers (0.5) | tags | planned |
-| AutoDeath upon ownership change (0.5) | tags | planned |
+| AutoDeath upon ownership change (0.5) | tags | built 12-20 (delta6autodeath.cpp; TechnoClass::SetOwningHouse marks the change, Delta 3's AutoDeath check carries it out with the type's AutoDeath.Behavior=: `AutoDeath.OnOwnerChange=`, `.HumanToComputer=` and `.ComputerToHuman=` (OnOwnerChange='s when not given; human is IsControlledByHuman), `.IgnoreRevertOnExit=` ([CombatDamage]'s) leaving out the owner a Passengers.SyncOwner= passenger gets back on leaving. Modelled: boarding a SyncOwner= transport is a change; the mark goes when it is acted on or the object goes; tests/delta3transports_test.cpp, tests/w11a_owner_test.cpp) |
 | Script Action 14004 for forcing all new actions to target only the main owner’s enemy (0.5) | tags | planned |
 | Allow merging AOE damage to buildings into one (0.5) | tags | planned |
 | Allow customizing whether to synchronously change the owner of the RadioLink-linked units when the owner of a building changes (0.5) | tags | built 12-20 (delta6keys.cpp Syncs_Links; BuildingClass::SetOwningHouse: from Delta 6, `[General]` and a BuildingType's `BuildingRadioLink.SyncOwner=` (yes): no, a building changing hands keeps its radio-linked units' owners; they are told to leave and unlinked, as gamemd does for links away from the dock; tests/w12a_buildingowner_test.cpp). Not checked in a game |

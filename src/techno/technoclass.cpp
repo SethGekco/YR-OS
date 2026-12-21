@@ -4179,6 +4179,8 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 		// LIBRARY Gamma2 (Ares 0.2): a slave master's slaves change hands
 		// with it.
 		Library::Gamma2::Slaves_Follow(this, house);
+		// LIBRARY Delta6 AutoDeath.OnOwnerChange= (Phobos 0.5).
+		Library::Delta6::Owner_Changing(this, Owner, house);
 	}
 	// LIBRARY Delta4 (Phobos 0.4, listed again in 0.5): a building in its
 	// buildup keeps its Construction mission (no Guard, no idle mode), so

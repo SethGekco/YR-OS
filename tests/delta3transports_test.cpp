@@ -29,6 +29,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "parasite/parasiteclass.h"
 #include "library/gamma7.h"
 #include "library/library.h"
@@ -509,6 +510,112 @@ void TestAutoDeath(HouseClass & house)
 	stall.Type = nullptr;
 }
 
+// A soldier whose slot 245 asks Delta 6 first, as TechnoClass::
+// SetOwningHouse does (tests/w11a_owner_test.cpp), then takes the house.
+struct Defector : FakeInfantry
+{
+	bool SetOwningHouse(HouseClass * to, bool announce) override
+	{
+		Library::Delta6::Owner_Changing(this, Owner, to);
+		FakeInfantry::SetOwningHouse(to, announce);
+		Owner = to;
+		return true;
+	}
+};
+
+// Library Delta 6 (Phobos 0.5) AutoDeath.OnOwnerChange=.
+void TestOwnerDeath(HouseClass & house, HouseClass & enemy)
+{
+	InfantryTypeClass & turncoat = *new InfantryTypeClass("D6XTURN"); // kept
+	InfantryTypeClass & loyal = *new InfantryTypeClass("D6XLOYAL");   // kept
+	UnitTypeClass & bus = *new UnitTypeClass("D6XBUS");               // kept
+	CCINIClass ini;
+	ini.WriteString("D6XTURN", "AutoDeath.Behavior", "kill");
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange", "yes");
+	ini.WriteString("D6XLOYAL", "AutoDeath.Behavior", "kill");
+	ini.WriteString("D6XLOYAL", "AutoDeath.OnOwnerChange", "yes");
+	ini.WriteString("D6XBUS", "Passengers.SyncOwner", "yes");
+	auto read = [&](Library::Id id) {
+		Series(id);
+		Library::Read_General(&ini);
+		Read(ini, {&turncoat, &loyal, &bus});
+	};
+
+	Defector & man = *new Defector; // kept
+	man.Type = &turncoat;
+	man.Owner = &house;
+	Place(man, 10, 10);
+	read(Library::Id::Delta5);
+	man.SetOwningHouse(&enemy, false);
+	Check("delta5 OnOwnerChange=yes: gamemd's, alive", !Library::Delta3::Update_Techno(&man) && man.DamagesReceived == 0);
+	read(Library::Id::Delta6);
+	Check("delta6: nothing due before a change", !Library::Delta3::Update_Techno(&man) && man.DamagesReceived == 0);
+	man.SetOwningHouse(&house, false);
+	Check("delta6: changed hands, killed at its update", Library::Delta3::Update_Techno(&man) && man.DamagesReceived == 1
+		&& man.LastDamageWarhead == RulesClass::Instance->C4Warhead && man.LastDamageIgnoredDefenses);
+	Check("delta6: once", !Library::Delta3::Update_Techno(&man) && man.DamagesReceived == 1);
+	man.SetOwningHouse(&house, false);
+	Check("delta6: the same house is no change", !Library::Delta6::Owner_Change_Due(&man));
+
+	// Human to computer and back.
+	house.IsHumanPlayer = true;
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange.HumanToComputer", "no");
+	read(Library::Id::Delta6);
+	man.SetOwningHouse(&enemy, false);
+	Check("delta6 HumanToComputer=no: human to computer, alive", !Library::Delta6::Owner_Change_Due(&man));
+	man.SetOwningHouse(&house, false);
+	Check("delta6: computer to human, OnOwnerChange='s", Library::Delta6::Owner_Change_Due(&man));
+	Library::Delta3::Forget_Transport(&man);
+	Check("delta6: forgotten when it goes", !Library::Delta6::Owner_Change_Due(&man));
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange", "no");
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange.HumanToComputer", "yes");
+	read(Library::Id::Delta6);
+	man.SetOwningHouse(&enemy, false);
+	Check("delta6 OnOwnerChange=no, HumanToComputer=yes: due", Library::Delta6::Owner_Change_Due(&man));
+	Library::Delta3::Forget_Transport(&man);
+	man.SetOwningHouse(&house, false);
+	Check("delta6 ComputerToHuman not given: OnOwnerChange=no's", !Library::Delta6::Owner_Change_Due(&man));
+	house.IsHumanPlayer = false;
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange", "yes");
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange.HumanToComputer", "");
+
+	// A synced passenger: boarding changes hands; the owner it gets back
+	// on leaving is a change unless IgnoreRevertOnExit=.
+	ini.WriteString("CombatDamage", "AutoDeath.OnOwnerChange.IgnoreRevertOnExit", "yes");
+	ini.WriteString("D6XTURN", "AutoDeath.OnOwnerChange.IgnoreRevertOnExit", "no");
+	read(Library::Id::Delta6);
+	FakeUnit & carrier = *new FakeUnit; // kept
+	carrier.Type = &bus;
+	carrier.Owner = &enemy;
+	Defector & rider = *new Defector; // kept
+	Defector & stays = *new Defector; // kept
+	rider.Type = &turncoat;
+	stays.Type = &loyal;
+	for (Defector * aboard : {&rider, &stays}) {
+		aboard->Owner = &house;
+		Place(*aboard, 11, 11);
+		aboard->InLimbo = true;
+		carrier.Passengers.AddPassenger(aboard);
+		aboard->Transporter = &carrier;
+	}
+	Library::Delta3::Sync_Passengers(&carrier);
+	Check("delta6: boarding a SyncOwner= transport changes hands", rider.Owner == &enemy && stays.Owner == &enemy
+		&& Library::Delta6::Owner_Change_Due(&rider) && Library::Delta6::Owner_Change_Due(&stays));
+	Library::Delta6::Forget_Owner_Change(&rider); // as if already asked (Delta 3's saved owners kept)
+	Library::Delta6::Forget_Owner_Change(&stays);
+	for (Defector * aboard : {&rider, &stays}) {
+		carrier.Passengers.RemovePassenger(aboard);
+		aboard->Transporter = nullptr;
+		Place(*aboard, 11, 11);
+	}
+	Check("delta6 the type's IgnoreRevertOnExit=no: the old owner back, killed",
+		Library::Delta3::Update_Techno(&rider) && rider.Owner == &house && rider.DamagesReceived == 1);
+	Check("delta6 [CombatDamage] IgnoreRevertOnExit=yes: the old owner back, alive",
+		!Library::Delta3::Update_Techno(&stays) && stays.Owner == &house && stays.DamagesReceived == 0);
+	Library::Clear();
+	Check("cleared", !Library::Delta6::Owner_Change_Due(&rider));
+}
+
 void TestOpenTopped()
 {
 	UnitTypeClass & open = *new UnitTypeClass("D3XOPEN");   // kept
@@ -621,6 +728,7 @@ int main()
 	TestSync(house, enemy);
 	TestAutoFire(house);
 	TestAutoDeath(house);
+	TestOwnerDeath(house, enemy);
 	TestOpenTopped();
 	Library::Clear();
 	if (failures != 0) {

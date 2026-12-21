@@ -87,6 +87,7 @@ void Reset()
 	Reset_Cloning();
 	Reset_Anim_ZAdjust();
 	Reset_Temporal();
+	Reset_Owner_Death();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

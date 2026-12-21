@@ -9,10 +9,14 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "ini/cciniclass.h"
+#include "library/delta6.h"
+#include "library/library.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
 #include "unittype/unittypeclass.h"
 
+#include <cstring>
 #include <string>
 
 using namespace W10a;
@@ -345,6 +349,39 @@ void TestOnMap()
 
 } // namespace
 
+// LIBRARY Delta6 AutoDeath.OnOwnerChange= (Phobos 0.5): the body marks the
+// change (Delta 3's AutoDeath update carries it out; delta3transports_test).
+void TestOwnerDeath()
+{
+	HouseClass::CurrentPlayer = nullptr;
+	char saved[sizeof fx.InfantryType.ID];
+	std::memcpy(saved, fx.InfantryType.ID, sizeof saved);
+	std::strcpy(fx.InfantryType.ID, "W11ATURN");
+	CCINIClass ini;
+	ini.WriteString("W11ATURN", "AutoDeath.Behavior", "kill");
+	ini.WriteString("W11ATURN", "AutoDeath.OnOwnerChange", "yes");
+	for (Library::Id id : {Library::Id::Delta5, Library::Id::Delta6}) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Techno_Type(&fx.InfantryType, &ini);
+		Recorder<FakeTechno> soldier(AbstractType::Infantry);
+		soldier.TypePtr = &fx.InfantryType;
+		soldier.Owner = &fx.From;
+		fx.From.AddTracking(&soldier);
+		Check("owner death: same house, no mark", !soldier.TechnoClass::SetOwningHouse(&fx.From, false)
+			&& !Library::Delta6::Owner_Change_Due(&soldier));
+		soldier.TechnoClass::SetOwningHouse(&fx.To, false);
+		bool const due = Library::Delta6::Owner_Change_Due(&soldier);
+		Check(id == Library::Id::Delta6 ? "owner death: delta6 marked" : "owner death: delta5 not marked",
+			soldier.Owner == &fx.To && due == (id == Library::Id::Delta6));
+		fx.To.RemoveTracking(&soldier);
+		Library::Delta6::Forget_Owner_Change(&soldier);
+	}
+	Library::Clear();
+	std::memcpy(fx.InfantryType.ID, saved, sizeof saved);
+}
+
 int main()
 {
 	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
@@ -373,6 +410,7 @@ int main()
 
 	TestInLimbo();
 	TestOnMap();
+	TestOwnerDeath();
 
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

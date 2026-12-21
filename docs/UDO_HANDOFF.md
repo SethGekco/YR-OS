@@ -5857,3 +5857,43 @@ there). Not in a game.
 **Port:** Temporal_Step and its readers; the Library::Points checks after
 the two WarpPerStep reads in TemporalClass.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) AutoDeath upon ownership change
+
+**Files:** src/library/delta6autodeath.cpp (new), src/library/delta3transports.cpp
+(Death_Comes asks the mark; Auto_Death and Death_Due drop it when they act;
+Left marks its revert; Forget_Transport drops it), src/library/delta6.h,
+delta6.cpp, library.cpp; src/techno/technoclass.cpp (TechnoClass::SetOwningHouse);
+tests/delta3transports_test.cpp, tests/w11a_owner_test.cpp.
+
+**What:** [TechnoType] AutoDeath.OnOwnerChange= (no), .HumanToComputer= and
+.ComputerToHuman= (OnOwnerChange='s when not given), .IgnoreRevertOnExit=
+([CombatDamage] AutoDeath.OnOwnerChange.IgnoreRevertOnExit=, no).
+TechnoClass::SetOwningHouse marks an object whose owner changes (after its
+same-house return, in the library block beside Ares' slave hand-over);
+Delta 3's AutoDeath check takes the mark as one more condition, so it acts
+only with AutoDeath.Behavior= set (kill, vanish, sell) at the object's next
+update.
+
+**Judgement calls:** human means HouseClass::IsControlledByHuman (the
+campaign's IsInPlayerControl too). A human-to-computer change asks
+HumanToComputer=, computer-to-human ComputerToHuman=, any other change
+OnOwnerChange=. Boarding a Passengers.SyncOwner= transport is a change;
+only the owner given back on leaving is left out by IgnoreRevertOnExit=.
+The mark stays until AutoDeath acts on it or the object is gone.
+
+**Checked:** delta3transports_test (a fake whose slot 245 asks Delta 6 first,
+as the real body does): Delta 5 alive; Delta 6 killed by the C4 warhead at
+the next update, once; human-to-computer with HumanToComputer=no alive,
+back to human due; OnOwnerChange=no with HumanToComputer=yes due, and
+computer-to-human then not; boarding marks both passengers; leaving, the
+type's IgnoreRevertOnExit=no is killed and [CombatDamage]'s yes is not.
+w11a_owner_test runs gamemd's own TechnoClass::SetOwningHouse body: marked
+in Delta 6, not in Delta 5, nothing for the same house. Native and win32.
+The VC6 object of technoclass.cpp has every function's bytes the same as
+HEAD's; six functions' relocations name VC6's local jump-table labels
+($L...) numbered 27 higher, the same tables. Not in a game.
+
+**Port:** the readers, Owner_Changing in the owner change, the mark as an
+AutoDeath condition, the revert flag around the synced passenger's owner
+coming back.
+
