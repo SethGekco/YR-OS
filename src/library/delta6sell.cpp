@@ -10,6 +10,14 @@
 // The selling mission is queued as the sell order queues it (without the
 // order's click); a sold UndeploysInto= building is told no cell, so it
 // sells rather than packs up (BuildingClass::Mission_Selling).
+//
+// Phobos 0.6, "Allowed repair and sell mode to be always toggleable instead
+// of relying on the presence of Insignificant=no buildings": the sell and
+// repair modes (DisplayClass::SetSellMode, SetRepairMode, from the sidebar's
+// buttons and the keys) turn on only while the player's house counts a
+// building (HouseClass::OwnedBuildings, which leaves Insignificant= and
+// DontScore= ones out). From Delta 6 Modes_Always lets them turn on
+// whatever the count; the power mode keeps gamemd's test.
 // BuildingUndeploy.Leave= (the low-threat cells) is not built: the unit
 // stays on the building's cell.
 
@@ -86,6 +94,11 @@ void Building_Hit(WarheadTypeClass const * warhead, TechnoClass * techno)
 	}
 	building->QueueMission(Mission::Selling, false);
 	building->NextMission();
+}
+
+bool Modes_Always()
+{
+	return In_Series();
 }
 
 void Reset_Sell()

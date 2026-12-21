@@ -662,6 +662,7 @@ bool Spare_Passengers(TechnoClass const * techno)
 void Forget_Transport(TechnoClass const * techno)
 {
 	Delta6::Forget_Owner_Change(techno); // Delta 6 (Phobos 0.5) AutoDeath.OnOwnerChange=
+	Delta6::Forget_Turret_Return(techno); // Delta 6 (Phobos 0.6) turret turning back
 	if (!deletions.empty() || !originals.empty() || !abducted.empty() || !deathDue.empty()) {
 		Gone(techno);
 	}

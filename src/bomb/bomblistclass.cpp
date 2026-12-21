@@ -47,6 +47,7 @@ void BombListClass::PointerGotInvalid(AbstractClass * invalid)
 
 #include "audio/vocclass.h"
 #include "house/houseclass.h"
+#include "library/delta6.h"
 #include "library/gamma1.h"
 #include "library/library.h"
 #include "runtime/fpu.h"
@@ -99,7 +100,9 @@ void BombListClass::Update()
 		BombClass * const bomb = Bombs.Items[i];
 		bool const wasVisible = bomb->Target->BombVisible; // +0x68
 		bool visible = false;
-		if (bomb->OwnerHouse->IsControlledByCurrentPlayer()) { // +0x28; 0x50B6F0
+		if (bomb->OwnerHouse->IsControlledByCurrentPlayer() // +0x28; 0x50B6F0
+			// LIBRARY Delta6 (Phobos 0.6): the observer sees every bomb.
+			|| (Library::Points && Library::Delta6::Observer_Sees_Bombs())) {
 			visible = true;
 		} else {
 			for (int j = 0; j < Detectors.Count; ++j) {

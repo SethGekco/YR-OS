@@ -43,6 +43,7 @@ class TActionClass;
 class TeamClass;
 class TeamTypeClass;
 class TechnoClass;
+class TiberiumClass;
 class TechnoTypeClass;
 class TerrainTypeClass;
 class WeaponTypeClass;
@@ -143,6 +144,9 @@ int Share_Health(int health, int from, int to, int gamemd);
 // An ElectricAssault= foot's idle charge of an Overpowerable= building
 // beside it: an ally's too (delta6fixes.cpp); false before Delta 6.
 bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building);
+// Observer_Sees_Bombs (Phobos 0.6, BombListClass::Update): the observer sees
+// every Ivan bomb.
+bool Observer_Sees_Bombs();
 
 // A hit on a building that does not put its owner on alert (LATime,
 // LAEnemy, the base's defence): `damage` not above 0, or the attacker's
@@ -866,6 +870,9 @@ bool Reverses(WarheadTypeClass const * warhead);
 void Reverse_Hit(WarheadTypeClass const * warhead, TechnoClass * techno, HouseClass * house);
 void Reset_Reverse();
 bool Sells_Buildings(WarheadTypeClass const * warhead);
+// Modes_Always (Phobos 0.6; DisplayClass::SetSellMode, SetRepairMode): the
+// sell and repair modes turn on without a counted building.
+bool Modes_Always();
 // Delta 2's Detonated: a building the effects reach sold or packed up.
 void Building_Hit(WarheadTypeClass const * warhead, TechnoClass * techno);
 void Reset_Sell();
@@ -1186,6 +1193,13 @@ void Reset_Health_Bar();
 void Read_Turret_Response_Techno(TechnoTypeClass * type, INIClass * ini);
 bool Turret_Responds(UnitClass const * unit);
 bool Turret_Stays(UnitClass const * unit);
+// Phobos 0.6 (UnitClass::UpdateRotation): Turret_Returning notes a turret
+// turning back; Turret_Retargets lets a target interrupt that turn;
+// Turret_Aimed and Forget_Turret_Return (a techno gone) drop the note.
+void Turret_Returning(UnitClass const * unit);
+bool Turret_Retargets(UnitClass const * unit);
+void Turret_Aimed(UnitClass const * unit);
+void Forget_Turret_Return(void const * techno);
 void Reset_Turret_Response();
 
 void Read_Burst_Weapon(WeaponTypeClass const * weapon, INIClass * ini);
@@ -1249,6 +1263,11 @@ bool Building_Unloads(BuildingClass const * building);
 // (WaveClass::Draw_NonMagnetic, Draw_Magnetic): no turn, no rise; Span_Limit
 // and Span_Full (ConvexPolygonSpans, ScanPolygonEdge): an edge stops at the
 // end of the rows allocated for it.
+// Read_Unlisted_Tiberiums (Phobos 0.6, delta6tiberium.cpp;
+// TiberiumClass::Read_All): the kinds a file does not list in [Tiberiums]
+// read their sections from it too (a map's or game mode's overrides).
+void Read_Unlisted_Tiberiums(INIClass * ini);
+
 int Ripple_Edge();
 bool Upright_Wave(double distance);
 bool Flat_Run(int run);

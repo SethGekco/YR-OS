@@ -5,6 +5,7 @@
 #include "house/houseclass.h"
 #include "library/alpha2cursor.h"
 #include "library/beta4.h"
+#include "library/delta6.h"
 #include "library/library.h"
 #include "runtime/systemtimer.h"
 #include "ui/wwmouseclass.h"
@@ -214,7 +215,9 @@ void DisplayClass::SetSellMode(int mode)
 	PlanningMode = false;    // +0x11B3
 	PlaceBeaconMode = false; // +0x11B4
 	// The player (0xA83D4C) is read unchecked; no player owns nothing here.
-	if (want && HouseClass::CurrentPlayer != nullptr && HouseClass::CurrentPlayer->OwnedBuildings > 0) { // +0x2F0
+	if (want && HouseClass::CurrentPlayer != nullptr && (HouseClass::CurrentPlayer->OwnedBuildings > 0 // +0x2F0
+		// LIBRARY Delta6 (Phobos 0.6): without a counted building too.
+		|| (Library::Points && Library::Delta6::Modes_Always()))) {
 		SellMode = true;
 		MapClass::UnselectAll(); // 0x48DC90
 		return;
@@ -359,7 +362,9 @@ void DisplayClass::SetRepairMode(int mode)
 	PlanningMode = false;    // +0x11B3
 	PlaceBeaconMode = false; // +0x11B4
 	SetCursor(0, false); // slot 18
-	if (want && HouseClass::CurrentPlayer != nullptr && HouseClass::CurrentPlayer->OwnedBuildings > 0) { // 0xA83D4C; +0x2F0
+	if (want && HouseClass::CurrentPlayer != nullptr && (HouseClass::CurrentPlayer->OwnedBuildings > 0 // 0xA83D4C; +0x2F0
+		// LIBRARY Delta6 (Phobos 0.6): without a counted building too.
+		|| (Library::Points && Library::Delta6::Modes_Always()))) {
 		RepairMode = true;
 		MapClass::UnselectAll(); // 0x48DC90
 		return;

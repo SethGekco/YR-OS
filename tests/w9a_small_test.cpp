@@ -26,6 +26,7 @@
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
+#include "library/library.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fixes.h"
@@ -192,6 +193,18 @@ void TestCursor()
 	player.OwnedBuildings = 0;
 	map.SetRepairMode(1);
 	Check("repair: no buildings, stays off", !map.RepairMode);
+	// LIBRARY Delta6 (Phobos 0.6): the sell and repair modes turn on
+	// without a counted building; the power mode does not.
+	Library::Select(Library::Id::Delta6);
+	map.SetRepairMode(1);
+	Check("delta6 repair: no buildings, on", map.RepairMode);
+	map.SetSellMode(1);
+	Check("delta6 sell: no buildings, on", map.SellMode && !map.RepairMode);
+	map.SetSellMode(0);
+	map.SetTogglePowerMode(1);
+	Check("delta6 power: no buildings, stays off", !map.PowerToggleMode);
+	map.SetTogglePowerMode(0);
+	Library::Clear();
 	selected.Deselect();
 	map.PowerToggleMode = false;
 	map.PlanningMode = false;

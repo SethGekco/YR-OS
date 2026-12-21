@@ -43,6 +43,7 @@
 #include "display/displayclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
+#include "library/library.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
@@ -485,6 +486,22 @@ void TestBombList()
 	list.UpdateDelay = 0;
 	list.Update();
 	Check("sight: unchanged, no redraw", seen.BombVisible && !seen.NeedsRedraw);
+	// LIBRARY Delta6 (Phobos 0.6): the observer sees every bomb.
+	HouseClass * const oldObserver = HouseClass::Observer;
+	HouseClass::Observer = &player;
+	list.UpdateDelay = 0;
+	list.Update();
+	Check("sight: the observer, before Delta 6: an enemy's bomb out of range unseen", !held.BombVisible);
+	Library::Select(Library::Id::Delta6);
+	held.NeedsRedraw = false;
+	list.UpdateDelay = 0;
+	list.Update();
+	Check("delta6 sight: the observer sees it", held.BombVisible && held.NeedsRedraw);
+	HouseClass::Observer = oldObserver;
+	list.UpdateDelay = 0;
+	list.Update();
+	Check("delta6 sight: a player who is not the observer does not", !held.BombVisible);
+	Library::Clear();
 
 	// Clear: both lists emptied, the storage kept, the delay at 45.
 	int const bombCapacity = list.Bombs.Capacity;

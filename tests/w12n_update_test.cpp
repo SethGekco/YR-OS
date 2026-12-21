@@ -150,6 +150,44 @@ void TestRotation(Things & t)
 	CheckIs("rotation: flag at +0x6AF skips the target", Desired(t.Unit.SecondaryFacing), 0);
 	Check("rotation: the flag clears", !t.Unit.unknown_bool_6AF);
 
+	// LIBRARY Delta6 (Phobos 0.6): a turret turning back to the body turns
+	// to a new target at once; gamemd's finishes the turn first.
+	// A vehicle that moves (Delta 6 keeps a Speed=0 one's turret still).
+	int const savedDelay = world->Rules.GuardAreaTargetingDelay;
+	int const savedSpeed = t.Type.Speed;
+	world->Rules.GuardAreaTargetingDelay = 0;
+	t.Type.Speed = 6;
+	for (bool const delta6 : {false, true}) {
+		if (delta6) {
+			Library::Select(Library::Id::Delta6);
+		}
+		Arm(t);
+		t.Unit.Target = nullptr;
+		t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+		t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 5;
+		t.Unit.UpdateRotation();
+		// The next frame, still turning: the flag at +0x6AF is up.
+		t.Unit.UpdateRotation();
+		Check(delta6 ? "delta6 rotation: turning back" : "rotation: turning back",
+			Desired(t.Unit.SecondaryFacing) == 0x3000 && t.Unit.unknown_bool_6AF);
+		t.Unit.Target = &t.Target;
+		t.Unit.UpdateRotation();
+		if (delta6) {
+			CheckIs("delta6 rotation: a new target at once", Desired(t.Unit.SecondaryFacing), 0x3FFF);
+			// A turn toward a target is still finished first.
+			Place(t.Target, Centre(5, 7));
+			t.Unit.UpdateRotation();
+			CheckIs("delta6 rotation: turning to a target, finished first", Desired(t.Unit.SecondaryFacing), 0x3FFF);
+			Place(t.Target, Centre(6, 5));
+		} else {
+			CheckIs("rotation: turning back, the new target waits", Desired(t.Unit.SecondaryFacing), 0x3000);
+		}
+	}
+	Library::Clear();
+	world->Rules.GuardAreaTargetingDelay = savedDelay;
+	t.Type.Speed = savedSpeed;
+	t.Unit.TurretIsRotating = 0;
+
 	// No turret, Track speed: the body is told only what it already does.
 	Arm(t);
 	t.Type.Turret = false;

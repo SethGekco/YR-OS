@@ -1,6 +1,7 @@
 #include "types/tiberiumclass.h"
 
 #include "library/delta3.h"
+#include "library/delta6.h"
 #include "library/gamma5.h"
 #include "library/library.h"
 #include "runtime/fixes.h"
@@ -903,6 +904,11 @@ bool TiberiumClass::Read_All(INIClass * ini)
 			// LIBRARY Delta3 MinimapColor= (Phobos 0.3).
 			Library::Delta3::Read_Ore_Keys(tiberium, ini);
 		}
+	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 (Phobos 0.6): the kinds this file does not list
+		// read their sections from it too.
+		Library::Delta6::Read_Unlisted_Tiberiums(ini);
 	}
 	return true;
 }

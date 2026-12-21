@@ -11,6 +11,17 @@
 //
 // Modelled: TurretResponse=yes turns a Speed=0 vehicle's turret back too
 // (Delta 2 kept it); a deployed simple deployer's stays as in gamemd.
+//
+// Phobos 0.6, "Fixed the issue where vehicles always finish turret
+// resetting first before turn to a new attack target": while the turret
+// turns, gamemd's turret update (UnitClass::UpdateRotation) does not aim it
+// at the target (the flag at +0x6AF), so one turning back to the body found
+// a new target only once it was back. From Delta 6 a turn back
+// (Turret_Returning, noted where the update turns the idle turret) gives
+// way to a target at once (Turret_Retargets); a turn toward a target is
+// still finished first, as gamemd's. Modelled: the note is kept per vehicle
+// until it aims (Turret_Aimed) or is gone (Forget_Turret_Return), not in a
+// saved game.
 
 #include "library/delta6.h"
 
@@ -19,6 +30,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <unordered_map>
+#include <unordered_set>
 
 namespace Library {
 namespace Delta6 {
@@ -26,6 +38,7 @@ namespace Delta6 {
 namespace {
 
 std::unordered_map<UnitTypeClass const *, bool> types; // TurretResponse=, when given
+std::unordered_set<void const *> returning; // vehicles whose turret turns back
 
 } // namespace
 
@@ -63,9 +76,36 @@ bool Turret_Stays(UnitClass const * unit)
 	return Cannot_Move(unit);
 }
 
+void Turret_Returning(UnitClass const * unit)
+{
+	if (In_Series() && unit != nullptr) {
+		returning.insert(unit);
+	}
+}
+
+bool Turret_Retargets(UnitClass const * unit)
+{
+	return In_Series() && !returning.empty() && returning.count(unit) != 0;
+}
+
+void Turret_Aimed(UnitClass const * unit)
+{
+	if (!returning.empty()) {
+		returning.erase(unit);
+	}
+}
+
+void Forget_Turret_Return(void const * techno)
+{
+	if (!returning.empty()) {
+		returning.erase(techno);
+	}
+}
+
 void Reset_Turret_Response()
 {
 	types.clear();
+	returning.clear();
 }
 
 } // namespace Delta6

@@ -26,6 +26,7 @@
 #include "w10a_world.h"
 
 #include "ini/iniclass.h"
+#include "library/library.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "runtime/fixes.h"
@@ -307,6 +308,25 @@ void TestReadAll(Things & things)
 	// The new ore stays (types announce themselves; it is never deleted);
 	// the list is cut back to the two of the test.
 	TiberiumClass::Array.Count = count;
+
+	// LIBRARY Delta6 (Phobos 0.6): a map's override of a kind it does not
+	// list. gamemd reads only the listed kinds.
+	INIClass map;
+	map.WriteString("Riparius", "Value", "40");
+	TiberiumClass::Read_All(&map);
+	Check("read all: an unlisted kind's section, before Delta 6: unread", things.Ore.Value == 25);
+	Library::Select(Library::Id::Delta6);
+	TiberiumClass::Read_All(&map);
+	Check("delta6 read all: an unlisted kind's section read", things.Ore.Value == 40 && things.Blue.Value == 50);
+	// Listed and unlisted together; the listed one is read once.
+	INIClass mode;
+	mode.WriteString("Tiberiums", "1", "Cruentus");
+	mode.WriteString("Cruentus", "Value", "60");
+	mode.WriteString("Riparius", "Value", "45");
+	TiberiumClass::Read_All(&mode);
+	Check("delta6 read all: listed and unlisted", things.Ore.Value == 45 && things.Blue.Value == 60
+		&& TiberiumClass::Array.Count == count);
+	Library::Clear();
 }
 
 } // namespace

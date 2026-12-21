@@ -31,6 +31,13 @@
 // deploy order (Game::DeploySelected, the D key or the command bar's
 // button). gamemd keeps the rules' field (+0x72C) but never reads the key,
 // so it stays -1 and nothing plays.
+//
+// Observer_Sees_Bombs (Phobos 0.6, "Observer can see IvanBomb that's
+// attached by any house"; BombListClass::Update): every 45 frames a bomb
+// is marked seen when the current player's house owns it or one of the
+// player's detectors is within its BombSight=; an observer owns none and
+// has no detectors, so it saw none. From Delta 6 the observer sees every
+// bomb (as Delta 4 lets it see the cloaked and the disguised).
 
 #include "library/delta6.h"
 
@@ -44,6 +51,7 @@
 #include "housetype/housetypeclass.h"
 #include "cell/cellclass.h"
 #include "library/delta3.h"
+#include "library/delta4.h"
 #include "scenario/scenarioclass.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
@@ -63,6 +71,11 @@ bool No_Threat(TechnoClass const * techno)
 	BuildingClass const * const building = static_cast<BuildingClass const *>(techno);
 	return building->Type != nullptr && building->Type->NeedsEngineer && techno->Owner != nullptr
 		&& techno->Owner->Type != nullptr && techno->Owner->Type->MultiplayPassive;
+}
+
+bool Observer_Sees_Bombs()
+{
+	return In_Series() && Delta4::Observer_Watching();
 }
 
 bool Charges_Ally(TechnoClass const * foot, TechnoClass const * building)

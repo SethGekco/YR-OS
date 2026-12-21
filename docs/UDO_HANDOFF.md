@@ -6888,3 +6888,47 @@ every name with the releases it covers, how to tell which a mod needs,
 combining families, LiveRules and Performance, and what to report.
 **Port:** if Udo's Revenge chooses plugins the same way, the same guide
 applies with its own names.
+
+## 2026-12-21: Phobos 0.6 the observer sees every Ivan bomb
+
+**Files:** src/library/delta6fixes.cpp, delta6.h,
+src/bomb/bomblistclass.cpp (BombListClass::Update),
+tests/w13l_slots2_test.cpp. **What:** with Delta 6, the bomb list's sight
+pass marks every bomb seen while the current player is the observer
+(Delta 4's Observer_Watching). **Checked:** see the commit (tests native
+and win32, byte-match of bomblistclass.cpp). Not checked in a game.
+**Port:** the same test in the sight pass.
+
+## 2026-12-21: Phobos 0.6 turrets turn to a new target at once
+
+**Files:** src/library/delta6turretresponse.cpp, delta6.h,
+src/library/delta3transports.cpp (the techno-gone note),
+src/unit/unitupdate.cpp (UnitClass::UpdateRotation),
+tests/w12n_update_test.cpp. **What:** with Delta 6, the idle turret's turn
+back (to the body or the destination) is noted per vehicle, and while
+that note stands a target is aimed at even though the turret is turning
+(+0x6AF set); aiming drops the note, so a turn toward a target is still
+finished first. **Checked:** see the commit (tests native and win32,
+byte-match of unitupdate.cpp). Not checked in a game. **Port:** the same
+note and condition.
+
+## 2026-12-21: Phobos 0.6 Tiberium overrides in map and game mode INIs
+
+**Files:** src/library/delta6tiberium.cpp (new), delta6.h,
+src/types/tiberiumclass.cpp (TiberiumClass::Read_All),
+tests/w18w_tiberium_test.cpp. **What:** with Delta 6, after the listed
+kinds, Read_All loads every existing kind the file does not list from its
+section in that file, if present, so a map's or game mode's [Riparius]
+override takes. **Checked:** see the commit (tests native and win32,
+byte-match of tiberiumclass.cpp). Not checked in a game. **Port:** the same
+loop at the end of Read_All.
+
+## 2026-12-21: Phobos 0.6 sell and repair modes always toggle
+
+**Files:** src/library/delta6sell.cpp, delta6.h,
+src/display/mousecursor.cpp (DisplayClass::SetSellMode, SetRepairMode),
+tests/w9a_small_test.cpp. **What:** with Delta 6, the sell and repair modes
+turn on even when HouseClass::OwnedBuildings is 0 (only Insignificant= or
+DontScore= buildings, or none). **Checked:** see the commit (tests native
+and win32, byte-match of mousecursor.cpp). Not checked in a game.
+**Port:** the same condition in both setters.

@@ -45,7 +45,13 @@ bool LocomotorIsMoving(ILocomotion * locomotor)
 // gamemd 0x736990 UnitClass::UpdateRotation()
 void UnitClass::UpdateRotation()
 {
-	if (Target != nullptr && !unknown_bool_6AF) { // +0x2B4, +0x6AF
+	if (Target != nullptr && (!unknown_bool_6AF // +0x2B4, +0x6AF
+		// LIBRARY Delta6 (Phobos 0.6): a turret turning back turns to a
+		// target at once.
+		|| (Library::Points && Library::Delta6::Turret_Retargets(this)))) {
+		if constexpr (Library::Points) {
+			Library::Delta6::Turret_Aimed(this);
+		}
 		DirStruct toTarget;
 		GetTargetDirection(&toTarget, Target); // 0x5F3DB0
 		if (Type->Turret) { // +0x6C4; type +0xCA1
@@ -96,6 +102,11 @@ void UnitClass::UpdateRotation()
 				bool const deployedSimple = (Type->IsSimpleDeployer && Deployed) // +0xE13, +0x6E0
 					|| (Library::Points && Library::Delta2::Stationary(this) && !Library::Delta6::Turret_Responds(this));
 				if (!deployedSimple && idle && !(Library::Points && Library::Delta6::Turret_Stays(this))) {
+					if constexpr (Library::Points) {
+						// LIBRARY Delta6 (Phobos 0.6): a turn back, which a
+						// target may interrupt.
+						Library::Delta6::Turret_Returning(this);
+					}
 					WeaponStruct * const weapon = GetTurretWeapon(); // slot 253
 					bool const locked = IsWeaponSlotFilled(weapon) && weapon->TurretLocked;
 					if (Destination != nullptr && !locked) {
