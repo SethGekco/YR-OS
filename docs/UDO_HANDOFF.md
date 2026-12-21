@@ -5975,3 +5975,36 @@ square root), the high-blast building case skipped for a cylinder,
 Spread_Spares in the damage loop after InvisibleInGame; the same two in
 Reached.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) warheads that affect only their invoker
+
+**Files:** src/library/delta6invoker.cpp (new), src/library/delta2warheads.cpp
+(Reached takes the firer), src/library/delta6.h, delta6.cpp, library.cpp;
+src/map/mapclass.cpp (MapClass::DamageArea's damage loop, beside the
+AffectsAir/AffectsGround check); tests/w11a_damage_test.cpp,
+tests/delta2warheads_test.cpp.
+
+**What:** [WarheadType] AffectsInvokerOnly= (no): the damage and Phobos'
+warhead effects reach only the techno that fired it (the damage area's
+source); .Reverse= (no): everything but it. .IgnoreInvokerState=
+([CombatDamage] AffectsInvokerOnly.IgnoreInvokerState=, yes): with yes the
+rule holds when the firer is gone (null) or dead, so the warhead reaches
+nothing (Reverse: everything); with no it then reaches as without the key.
+
+**Judgement calls:** Reverse= only works with AffectsInvokerOnly=yes (it is
+that key's option). The firer's DamageSelf= and Phobos' AllowDamageOnSelf=
+are still asked first, so without either the warhead hurts nobody, as the
+docs' hint says. The effects that ApplyPerTargetEffectsOnDetonate=no moves to
+the damage follow it, since a passed-over target is never damaged.
+Shrapnel.ObeyWarheadTriggerConditions= (the shrapnel's use of these checks)
+is not built.
+
+**Checked:** w11a_damage_test: Delta 5 both hit; Delta 6 only the firer;
+without DamageSelf nobody; no invoker or a dead one nobody (yes);
+[CombatDamage] no: no invoker, both; the warhead's yes over it: nobody;
+Reverse all but the firer. delta2warheads_test: a crit's effects only on the
+firer, Reverse all but it, Delta 5 the whole spread. Native and win32. The
+VC6 object of mapclass.cpp: see the CellSpread entry above (the same check
+again). Not in a game.
+
+**Port:** the readers; Invoker_Spares in the damage loop and in Reached.
+

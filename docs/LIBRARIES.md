@@ -2539,7 +2539,7 @@ crush-tilt keys `TiltsWhenCrushes.Vehicles` and `.Overlays`, where the
 | Dynamic team delays (0.5) | tags | planned |
 | Allow customizing whether animation uses theater / tile palette (0.5) | tags | planned |
 | Dehardcode of parasites unlimboing after killing naval targets (0.5) | tags | planned |
-| Allow warhead to only affect invoker (0.5) | tags | planned |
+| Allow warhead to only affect invoker (0.5) | tags | built 12-20 (delta6invoker.cpp Invoker_Spares in MapClass::DamageArea's damage loop and Delta 2's Reached: `AffectsInvokerOnly=` reaches only the firer, `.Reverse=` all but it, `.IgnoreInvokerState=` ([CombatDamage]'s, yes) keeps the rule when the firer is gone or dead; DamageSelf= and AllowDamageOnSelf= still apply, as the docs' hint says; effects that follow the damage (ApplyPerTargetEffectsOnDetonate=no) follow it here too. Modelled: Reverse= is an option of AffectsInvokerOnly=yes; tests/w11a_damage_test.cpp, tests/delta2warheads_test.cpp) |
 | Allow customizing whether the creation of shrapnel weapon is controlled by the new target check on the warhead of the parent weapon (0.5) | tags | planned |
 | Animation transparency customization settings (0.5) | tags | planned |
 | Customize Tiled drawing interval and centering (0.5) | tags | planned |

@@ -593,6 +593,13 @@ bool Spread_Flat(WarheadTypeClass const * warhead);
 int Spread_Height(WarheadTypeClass const * warhead, int height);
 bool Spread_Spares(WarheadTypeClass const * warhead, ObjectClass const * target);
 void Reset_Spread();
+
+// AffectsInvokerOnly= and its keys (delta6invoker.cpp): Invoker_Spares for
+// MapClass::DamageArea's damage loop and Delta 2's Reached.
+void Read_Invoker_Rules(CCINIClass * ini);
+void Read_Invoker_Warhead(WarheadTypeClass * warhead, INIClass * ini);
+bool Invoker_Spares(WarheadTypeClass const * warhead, TechnoClass const * invoker, ObjectClass const * target);
+void Reset_Invoker();
 // Blowfish.dll not needed (delta6blowfish.cpp): WinMain's cipher class
 // that could not be made, after Delta 2's in-process DLL, is YR OS's own
 // Blowfish (the DLL's behaviour, checked against it), registered for this

@@ -227,6 +227,33 @@ void TestDetonation()
 		ini.WriteString("D2CTUBE", "AffectsAir", "no");
 		hit(Library::Id::Delta6);
 		Check("delta6 AffectsAir=no: only the one on the ground", Blows_On(&high) == 0 && Blows_On(&near) == 1);
+		// AffectsInvokerOnly=: the effects reach only the firer (.Reverse=:
+		// all but it).
+		WarheadTypeClass & self = *new WarheadTypeClass("D2CSELF"); // kept
+		self.CellSpread = 2.0f;
+		ini.WriteString("D2CSELF", "Crit.Chance", "1.0");
+		ini.WriteString("D2CSELF", "Crit.ExtraDamage", "5");
+		ini.WriteString("D2CSELF", "AffectsInvokerOnly", "yes");
+		Struck mate;
+		Place(mate, tank, 1200, 1000);
+		mate.Owner = victims.get();
+		auto fire = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_Warhead_Type(&self, &ini);
+			Library::Read_Techno_Type(&tank, &ini);
+			Library::Read_Techno_Type(&armored, &ini);
+			blows.clear();
+			Library::Delta2::Detonated(&self, CoordStruct{1000, 1000, 0}, &near, nullptr);
+		};
+		fire(Library::Id::Delta5);
+		Check("delta5 AffectsInvokerOnly=yes: the spread", Blows_On(&near) == 1 && Blows_On(&mate) == 1);
+		fire(Library::Id::Delta6);
+		Check("delta6 AffectsInvokerOnly: only the firer", Blows_On(&near) == 1 && Blows_On(&mate) == 0);
+		ini.WriteString("D2CSELF", "AffectsInvokerOnly.Reverse", "yes");
+		fire(Library::Id::Delta6);
+		Check("delta6 Reverse: all but the firer", Blows_On(&near) == 0 && Blows_On(&mate) == 1);
+
 		Library::Clear();
 		Library::Select(Library::Id::Delta2);
 		for (WarheadTypeClass * warhead : {&crit, &point, &none}) {

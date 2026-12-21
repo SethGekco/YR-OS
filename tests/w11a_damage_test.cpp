@@ -633,6 +633,67 @@ void TestSpread()
 	Clear();
 }
 
+// LIBRARY Delta6 AffectsInvokerOnly=, .Reverse=, .IgnoreInvokerState= (Phobos 0.5).
+void TestInvoker()
+{
+	WarheadTypeClass & warhead = *new WarheadTypeClass("W11AINVOKE"); // kept
+	CCINIClass ini;
+	ini.WriteString("W11AINVOKE", "AffectsInvokerOnly", "yes");
+	auto read = [&](Library::Id id) {
+		Library::Clear();
+		Library::Select(id);
+		Library::Read_General(&ini);
+		Library::Read_Warhead_Type(&warhead, &ini);
+	};
+	Clear();
+	warhead.CellSpread = 1.0f;
+	Struck source(AbstractType::Unit);
+	source.TypePtr = &things.UnitType;
+	Place(source, Centre(5, 5));
+	Struck other(AbstractType::Infantry);
+	Place(other, Centre(6, 5));
+	things.UnitType.DamageSelf = true;
+	auto blast = [&](TechnoClass * by) {
+		blows.clear();
+		MapClass::DamageArea(Centre(5, 5), 100, by, &warhead, true, nullptr);
+	};
+
+	read(Library::Id::Delta5);
+	blast(&source);
+	Check("delta5 AffectsInvokerOnly=yes: both", Hits(source) == 1 && Hits(other) == 1);
+	read(Library::Id::Delta6);
+	blast(&source);
+	Check("delta6 AffectsInvokerOnly: only the firer", Hits(source) == 1 && Hits(other) == 0);
+	things.UnitType.DamageSelf = false;
+	blast(&source);
+	Check("delta6: without DamageSelf, nobody (the docs' hint)", blows.empty());
+	things.UnitType.DamageSelf = true;
+	blast(nullptr);
+	Check("delta6 IgnoreInvokerState (yes): no invoker, nobody", blows.empty());
+	source.IsAlive = false;
+	blast(&source);
+	source.IsAlive = true;
+	Check("delta6: a dead invoker, nobody", Hits(other) == 0);
+	ini.WriteString("CombatDamage", "AffectsInvokerOnly.IgnoreInvokerState", "no");
+	read(Library::Id::Delta6);
+	blast(nullptr);
+	Check("delta6 [CombatDamage] IgnoreInvokerState=no: no invoker, as without the key", Hits(source) == 1 && Hits(other) == 1);
+	ini.WriteString("W11AINVOKE", "AffectsInvokerOnly.IgnoreInvokerState", "yes");
+	read(Library::Id::Delta6);
+	blast(nullptr);
+	Check("delta6 the warhead's yes over it: nobody", blows.empty());
+	ini.WriteString("W11AINVOKE", "AffectsInvokerOnly.Reverse", "yes");
+	read(Library::Id::Delta6);
+	blast(&source);
+	Check("delta6 Reverse: all but the firer", Hits(source) == 0 && Hits(other) == 1);
+
+	Library::Clear();
+	things.UnitType.DamageSelf = false;
+	world.At(5, 5).FirstObject = nullptr;
+	world.At(6, 5).FirstObject = nullptr;
+	Clear();
+}
+
 void TestNullified()
 {
 	WarheadTypeClass & warhead = things.Warhead;
@@ -1292,6 +1353,7 @@ int main()
 	TestBuildings();
 	TestAir();
 	TestSpread();
+	TestInvoker();
 	TestNullified();
 	TestOverlays();
 	TestRocker();

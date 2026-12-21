@@ -261,10 +261,12 @@ void Play_Crit_Anims(WarheadKeys const & keys, WarheadTypeClass const * warhead,
 // Whether Crit_Anim's last answer was a critical hit's animation.
 bool lastPickCrit = false;
 
-// The technos the keys reach. Modelled: those within CellSpread= of the
-// detonation; with no spread the target when it is a techno (from Delta 4
-// within a cell of the detonation).
-std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct const & coords, AbstractClass * target)
+// The technos the keys reach (`firer` for Delta 6's AffectsInvokerOnly=).
+// Modelled: those within CellSpread= of the detonation; with no spread the
+// target when it is a techno (from Delta 4 within a cell of the
+// detonation).
+std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct const & coords, AbstractClass * target,
+	TechnoClass const * firer)
 {
 	std::vector<TechnoClass *> reached;
 	int const reach = static_cast<int>(warhead->CellSpread * 256.0f);
@@ -276,7 +278,7 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 			// every foundation cell of a building.
 			// Delta 6 (Phobos 0.5): AffectsAir=, AffectsGround=.
 			if (Hit(techno) && (Delta_Series() < 4 || Delta4::Spread_Reaches(techno, coords, 256))
-				&& !Delta6::Spread_Spares(warhead, techno)) {
+				&& !Delta6::Spread_Spares(warhead, techno) && !Delta6::Invoker_Spares(warhead, firer, techno)) {
 				reached.push_back(techno);
 			}
 		}
@@ -294,8 +296,9 @@ std::vector<TechnoClass *> Reached(WarheadTypeClass const * warhead, CoordStruct
 			centre.Z = at.Z;
 		}
 		// Delta 4 (Phobos 0.4): a building through any foundation cell.
+		// Delta 6 (Phobos 0.5): AffectsAir=, AffectsGround=, AffectsInvokerOnly=.
 		if (Hit(techno) && (Distance(centre, techno) <= reach || Delta4::Spread_Reaches(techno, centre, reach))
-			&& !Delta6::Spread_Spares(warhead, techno)) {
+			&& !Delta6::Spread_Spares(warhead, techno) && !Delta6::Invoker_Spares(warhead, firer, techno)) {
 			reached.push_back(techno);
 		}
 	}
@@ -373,7 +376,7 @@ void Detonated_3(WarheadKeys const & keys, WarheadTypeClass * warhead, CoordStru
 	}
 	HouseClass const * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
 		: (firer != nullptr ? firer->Owner : nullptr);
-	std::vector<TechnoClass *> const reached = Reached(warhead, coords, target);
+	std::vector<TechnoClass *> const reached = Reached(warhead, coords, target, firer);
 	for (TechnoClass * const techno : reached) {
 		if (!Present(techno) || !Hit(techno)) {
 			continue; // gone with an earlier one's damage
@@ -488,7 +491,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 	if (!onDamage && Delta_Series() >= 3 && Has_Shield_Keys(warhead)) {
 		// Delta 3 shields (Phobos 0.3): Shield.AttachTypes= and the rest on
 		// each techno the warhead reaches.
-		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+		for (TechnoClass * const techno : Reached(warhead, coords, target, firer)) {
 			if (Present(techno) && Hit(techno)) {
 				Shield_Warhead_Hit(warhead, techno);
 			}
@@ -498,7 +501,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		// Delta 4 (Phobos 0.4): ConvertN.*= on each techno the effects
 		// reach, by the firer's houses.
 		HouseClass const * const house = firer != nullptr ? firer->Owner : nullptr;
-		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+		for (TechnoClass * const techno : Reached(warhead, coords, target, firer)) {
 			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
 				Delta4::Warhead_Convert(warhead, house, techno);
 			}
@@ -509,7 +512,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		// AttachEffect.AttachTypes= on each techno the effects reach.
 		HouseClass * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
 			: (firer != nullptr ? firer->Owner : nullptr);
-		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+		for (TechnoClass * const techno : Reached(warhead, coords, target, firer)) {
 			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
 				Delta4::Warhead_Effect_Hit(warhead, firer, house, techno);
 			}
@@ -518,7 +521,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 	if (!onDamage && Delta_Series() >= 6 && Delta6::Sells_Buildings(warhead)) {
 		// Delta 6 (Phobos 0.5): BuildingSell= and BuildingUndeploy= on each
 		// building the effects reach.
-		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+		for (TechnoClass * const techno : Reached(warhead, coords, target, firer)) {
 			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
 				Delta6::Building_Hit(warhead, techno);
 			}
@@ -529,7 +532,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		// effects reach, for the attacking house.
 		HouseClass * const house = bullet != nullptr ? Delta3::Bullet_House(bullet)
 			: (firer != nullptr ? firer->Owner : nullptr);
-		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+		for (TechnoClass * const techno : Reached(warhead, coords, target, firer)) {
 			if (Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
 				Delta6::Reverse_Hit(warhead, techno, house);
 			}
@@ -539,7 +542,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 		// Delta 6 (Phobos 0.5): ReturnWarhead= from each techno the
 		// effects reach, back at the firer.
 		bool const rolled = Delta6::Return_Roll(warhead);
-		for (TechnoClass * const techno : Reached(warhead, coords, target)) {
+		for (TechnoClass * const techno : Reached(warhead, coords, target, firer)) {
 			if (rolled && Present(firer) && Present(techno) && Hit(techno) && Delta4::Effects_Reach(warhead, techno)) {
 				Delta6::Return_From(warhead, techno, firer, rolled);
 			}
@@ -563,7 +566,7 @@ void Detonated(WarheadTypeClass * warhead, CoordStruct const & coords, TechnoCla
 	// is off by default). Modelled: the chance in steps of 1/10000.
 	bool const critical = keys->CritChance > 0.0
 		&& ScenarioClass::Instance->Random.RandomRanged(0, 9999) < static_cast<int>(keys->CritChance * 10000.0);
-	std::vector<TechnoClass *> const reached = Reached(warhead, coords, target);
+	std::vector<TechnoClass *> const reached = Reached(warhead, coords, target, firer);
 	for (TechnoClass * const techno : reached) {
 		if (!Present(techno) || !Hit(techno)) {
 			continue; // gone with an earlier one's damage

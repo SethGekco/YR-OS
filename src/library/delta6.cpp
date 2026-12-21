@@ -90,6 +90,7 @@ void Reset()
 	Reset_Owner_Death();
 	Reset_Open();
 	Reset_Spread();
+	Reset_Invoker();
 	Reset_Harvest();
 	Reset_Fall();
 	Reset_Range();

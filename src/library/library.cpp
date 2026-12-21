@@ -969,6 +969,7 @@ void Read_Warhead_Type(WarheadTypeClass * warhead, INIClass * ini)
 			Delta6::Read_Anim_ZAdjust_Warhead(warhead, ini);
 			Delta6::Read_Temporal_Warhead(warhead, ini);
 			Delta6::Read_Spread_Warhead(warhead, ini);
+			Delta6::Read_Invoker_Warhead(warhead, ini);
 			Delta6::Read_Taunt_Warhead(warhead, ini);
 			Delta6::Read_Lift_Warhead(warhead, ini);
 			Delta6::Read_Reverse_Warhead(warhead, ini);
@@ -1340,6 +1341,7 @@ void Read_General(CCINIClass * ini)
 			Delta6::Read_Temporal_Rules(ini);
 			Delta6::Read_Owner_Death_Rules(ini);
 			Delta6::Read_Open_Rules(ini);
+			Delta6::Read_Invoker_Rules(ini);
 			Delta6::Read_Firing_Anim_Rules(ini);
 			Delta6::Read_Extra_Range_Rules(ini);
 			Delta6::Read_No_Threat_Rules(ini);

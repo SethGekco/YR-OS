@@ -2555,8 +2555,8 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 			continue;
 		}
 		if constexpr (Library::Points) {
-			// LIBRARY Delta6 AffectsAir=, AffectsGround= (Phobos 0.5).
-			if (Library::Delta6::Spread_Spares(warhead, target)) {
+			// LIBRARY Delta6 AffectsAir=, AffectsGround=, AffectsInvokerOnly= (Phobos 0.5).
+			if (Library::Delta6::Spread_Spares(warhead, target) || Library::Delta6::Invoker_Spares(warhead, source, target)) {
 				continue;
 			}
 		}
