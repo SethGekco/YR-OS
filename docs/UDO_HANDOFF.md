@@ -6037,3 +6037,34 @@ game.
 **Port:** the readers and Shrapnel_Withheld, asked in BulletClass::Shrapnel
 after the empty-cell/building test and before the scan.
 
+## 2026-12-20: Delta 6 (Phobos 0.5) parasites getting out onto water
+
+**Files:** src/library/delta6parasite.cpp (Read_Parasite_Exit_Rules,
+Read_Parasite_Techno, Parasite_Water_Exit), src/library/delta6.h,
+library.cpp; src/parasite/parasiteclass.cpp (CanExistOnVictimCell,
+ExitCoords); tests/w23u_parasite_test.cpp.
+
+**What:** [General] Parasite.AllowWaterExit= and a TechnoType's own (over
+it): yes, the parasite gets out onto water, a beach or rock as a Naval= one
+does (the bridge checks are skipped); no, it is checked as one that is not
+Naval=, even when it is. Not given anywhere: gamemd's (the type's Naval=).
+
+**Judgement calls:** the key stands in for gamemd's Naval= test in both
+places that test the land (the victim's own cell, CanExistOnVictimCell,
+and the cell beside it, ExitCoords). ExitUnit's letting go (suppressed by a
+SuppressionThreshold=) also asks CanExistOnVictimCell, so the key counts
+there too; ExitUnit's Naval= choice of the cell beside, a Naval= one's
+water-only victims (CanInfect) and the squid are unchanged. A vehicle owner
+still gives up on a cell with terrain.
+
+**Checked:** w23u_parasite_test: [General] no with a Naval= owner, Delta 5
+into the water, Delta 6 zero; the type's yes over it with a non-Naval= one:
+into the water; the victim's own water cell: yes may stay, no (Naval=) may
+not, Delta 5 (Naval=) may. Native and win32. The VC6 objects of
+parasiteclass.cpp: 72 functions the same as HEAD's, 1 differing only in an
+anonymous-namespace symbol's per-file number (the bytes are the same). Not
+in a game.
+
+**Port:** the readers; Parasite_Water_Exit(owner, its Naval=) in place of
+the Naval= read in CanExistOnVictimCell and ExitCoords.
+

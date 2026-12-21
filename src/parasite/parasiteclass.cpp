@@ -182,6 +182,10 @@ bool ParasiteClass::CanExistOnVictimCell() const
 	} else {
 		naval = Owner->GetTechnoType()->Naval; // +0x24, slot 33: unchecked
 	}
+	if constexpr (Library::Points) {
+		// LIBRARY Delta6 Parasite.AllowWaterExit= (Phobos 0.5).
+		naval = Library::Delta6::Parasite_Water_Exit(Owner, naval);
+	}
 	if (!naval) {
 		if (Owner != nullptr && Owner->WhatAmI() == AbstractType::Unit) {
 			if (Victim->GetCell()->GetTerrain(false) != nullptr) {
@@ -831,7 +835,9 @@ CoordStruct * ParasiteClass::ExitCoords(CoordStruct * result) const
 	int const direction = Direction8(Victim->PrimaryFacing.Current().Raw); // +0x388; 0x4C93D0
 	CellClass * const victimCell = Victim->GetCell(); // slot 111
 	CellClass * const beside = victimCell->GetNeighbourCell(static_cast<FacingType>(direction)); // 0x481810
-	if (!owned || !Owner->GetTechnoType()->Naval) { // slot 33; +0xCCE
+	// LIBRARY Delta6 Parasite.AllowWaterExit= (Phobos 0.5).
+	if (!owned || !(Library::Points ? Library::Delta6::Parasite_Water_Exit(Owner, Owner->GetTechnoType()->Naval)
+								   : Owner->GetTechnoType()->Naval)) { // slot 33; +0xCCE
 		LandType const land = beside->Land; // +0xEC
 		if (land == LandType::Water || land == LandType::Beach || land == LandType::Rock) {
 			// Quirk kept: the land is the cell beside's, the bridge test the

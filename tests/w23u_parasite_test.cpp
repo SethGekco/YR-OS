@@ -266,6 +266,42 @@ void TestExitCoords()
 		// A Naval owner goes into water.
 		scene.DroneType.Naval = true;
 		Check("Naval owner: into the water", At(scene.Exit(), 1920, 1664, 0));
+
+		// LIBRARY Delta6 Parasite.AllowWaterExit= (Phobos 0.5): yes gets
+		// out as a Naval= owner, no as one not Naval=; the type's over
+		// [General]'s; not given, gamemd's.
+		std::strcpy(scene.DroneType.ID, "W23UDRONE");
+		world.At(7, 6).Land = LandType::Water;
+		CCINIClass ini;
+		auto read = [&](Library::Id id) {
+			Library::Clear();
+			Library::Select(id);
+			Library::Read_General(&ini);
+			Library::Read_Techno_Type(&scene.DroneType, &ini);
+		};
+		ini.WriteString("General", "Parasite.AllowWaterExit", "no");
+		read(Library::Id::Delta5);
+		Check("delta5 [General] =no, Naval: into the water", At(scene.Exit(), 1920, 1664, 0));
+		read(Library::Id::Delta6);
+		Check("delta6 [General] =no, Naval: zero", At(scene.Exit(), 0, 0, 0));
+		ini.WriteString("W23UDRONE", "Parasite.AllowWaterExit", "yes");
+		read(Library::Id::Delta6);
+		scene.DroneType.Naval = false;
+		Check("delta6 the type's =yes over it, not Naval: into the water", At(scene.Exit(), 1920, 1664, 0));
+		// Where it may stay: the victim's own cell is water, the victim
+		// on the ground.
+		world.At(7, 6).Land = LandType::Clear;
+		scene.Victim.Height = 0;
+		world.At(7, 7).Land = LandType::Water;
+		Check("delta6 =yes, the victim's cell water: may stay", scene.Parasite->CanExistOnVictimCell());
+		ini.WriteString("W23UDRONE", "Parasite.AllowWaterExit", "no");
+		read(Library::Id::Delta6);
+		scene.DroneType.Naval = true;
+		Check("delta6 =no, Naval, the victim's cell water: may not", !scene.Parasite->CanExistOnVictimCell());
+		read(Library::Id::Delta5);
+		Check("delta5: Naval, may", scene.Parasite->CanExistOnVictimCell());
+		Library::Clear();
+		world.At(7, 7).Land = LandType::Clear;
 		world.At(7, 6).Land = LandType::Clear;
 	}
 	// Quirk: a vehicle in the cell beside makes the infantry spot zero,

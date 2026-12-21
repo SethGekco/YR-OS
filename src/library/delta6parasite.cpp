@@ -11,6 +11,12 @@
 // - [AudioVisual] Parasite.GrappleAnim= (SQDG) and a warhead's own: the
 //   animation a squid's grab plays on the victim (ParasiteClass::
 //   UpdateSquid).
+// - [General] Parasite.AllowWaterExit= and a TechnoType's own (over it;
+//   not given: gamemd's): with yes a parasite gets out onto water, a beach
+//   or rock as a Naval= one does (the bridge checks skipped), with no it is
+//   checked as one not Naval= is (ParasiteClass::CanExistOnVictimCell and
+//   ExitCoords, the cell it gets out onto when its victim dies). Modelled:
+//   ExitUnit's letting go asks CanExistOnVictimCell too, and so the key.
 
 #include "library/delta6.h"
 
@@ -20,6 +26,7 @@
 #include "particle/particlesystemtypeclass.h"
 #include "platform/stricmp.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
 
 #include <cstring>
@@ -180,12 +187,53 @@ AnimTypeClass * Grapple_Anim(WarheadTypeClass const * warhead, AnimTypeClass * s
 	return hasGrapple ? grapple : stock;
 }
 
+namespace {
+
+int waterExitGeneral = -1; // [General] Parasite.AllowWaterExit= (-1: not given)
+std::unordered_map<TechnoTypeClass const *, bool> waterExit; // a TechnoType's
+
+} // namespace
+
+void Read_Parasite_Exit_Rules(CCINIClass * ini)
+{
+	if (!In_Series() || ini == nullptr || !ini->Exists("General", "Parasite.AllowWaterExit")) {
+		return;
+	}
+	waterExitGeneral = ini->ReadBool("General", "Parasite.AllowWaterExit", waterExitGeneral == 1) ? 1 : 0;
+}
+
+void Read_Parasite_Techno(TechnoTypeClass * type, INIClass * ini)
+{
+	if (!In_Series() || type == nullptr || ini == nullptr || !ini->Exists(type->ID, "Parasite.AllowWaterExit")) {
+		return;
+	}
+	auto const found = waterExit.find(type);
+	waterExit[type] = ini->ReadBool(type->ID, "Parasite.AllowWaterExit",
+		found != waterExit.end() ? found->second : waterExitGeneral == 1);
+}
+
+bool Parasite_Water_Exit(TechnoClass const * owner, bool naval)
+{
+	if (!In_Series() || owner == nullptr) {
+		return naval;
+	}
+	if (!waterExit.empty()) {
+		auto const found = waterExit.find(owner->GetTechnoType());
+		if (found != waterExit.end()) {
+			return found->second;
+		}
+	}
+	return waterExitGeneral >= 0 ? waterExitGeneral == 1 : naval;
+}
+
 void Reset_Parasite()
 {
 	disableSparks = false;
 	hasGrapple = false;
 	grapple = nullptr;
 	keysOf.clear();
+	waterExitGeneral = -1;
+	waterExit.clear();
 }
 
 } // namespace Delta6

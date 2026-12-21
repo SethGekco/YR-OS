@@ -678,6 +678,12 @@ ParticleSystemTypeClass * Parasite_Sparks(WarheadTypeClass const * warhead, Part
 bool Parasite_Culls(WarheadTypeClass const * warhead, TechnoClass const * victim, bool gamemd);
 // The squid's grab animation (`stock`: SQDG).
 AnimTypeClass * Grapple_Anim(WarheadTypeClass const * warhead, AnimTypeClass * stock);
+// Parasite.AllowWaterExit= ([General]'s and the parasite type's):
+// Parasite_Water_Exit, whether the parasite gets out as a Naval= one does
+// (`naval`, gamemd's, when neither is given).
+void Read_Parasite_Exit_Rules(CCINIClass * ini);
+void Read_Parasite_Techno(TechnoTypeClass * type, INIClass * ini);
+bool Parasite_Water_Exit(TechnoClass const * owner, bool naval);
 void Reset_Parasite();
 
 // delta6kill.cpp: a warhead's KillWeapon=, KillWeapon.OnFirer= and their
